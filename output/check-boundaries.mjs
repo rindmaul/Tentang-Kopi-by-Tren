@@ -1,0 +1,2 @@
+import {chromium} from 'playwright';
+const b=await chromium.launch({headless:true});const p=await b.newPage({viewport:{width:1440,height:1000}});await p.goto('http://127.0.0.1:3100',{waitUntil:'networkidle'});for(const id of ['cerita','tren','kopi']){await p.locator('#'+id).evaluate(e=>scrollTo({top:e.getBoundingClientRect().top+scrollY-innerHeight*.5,behavior:'instant'}));await p.waitForTimeout(900);await p.screenshot({path:`output/boundary-final-${id}.png`});}await b.close();

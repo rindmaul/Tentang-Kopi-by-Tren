@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { CaretDownIcon, ListIcon, XIcon } from "@phosphor-icons/react";
+
+const links = [
+  { href: "/#beranda", label: "Beranda" },
+  { href: "/#produk-tren", label: "Produk" },
+  { href: "/#kemitraan", label: "Kemitraan" },
+  { href: "/#kopi", label: "Tentang Kopi" },
+  { href: "/#menu", label: "Menu" },
+  { href: "/#lokasi", label: "Lokasi" },
+];
+
+export function Header() {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [lightSurface, setLightSurface] = useState(path === "/");
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const lightSections = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-nav-surface='light']"),
+    );
+    const update = () => {
+      const y = window.innerWidth > 900 ? 42 : 38;
+      setLightSurface(
+        lightSections.some((section) => {
+          const rect = section.getBoundingClientRect();
+          return rect.top <= y && rect.bottom > y;
+        }),
+      );
+    };
+    let observer: IntersectionObserver;
+    let frame = 0;
+    const observe = () => {
+      observer?.disconnect();
+      const y = window.innerWidth > 900 ? 42 : 38;
+      observer = new IntersectionObserver(update, {
+        rootMargin: `-${y - 1}px 0px -${Math.max(0, window.innerHeight - y - 1)}px 0px`,
+      });
+      lightSections.forEach((section) => observer.observe(section));
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    observe();
+    window.addEventListener("resize", observe);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", observe);
+    };
+  }, [path]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+  const standardLinks = links.map((link) => (
+    <Link
+      key={link.href}
+      href={link.href}
+      aria-current={path === link.href ? "page" : undefined}
+      onClick={() => setOpen(false)}
+    >
+      {link.label}
+    </Link>
+  ));
+  const trenNavigation = (
+    <div className="nav-dropdown">
+      <Link
+        href="/#tren"
+        className="nav-dropdown-trigger"
+        aria-current={path === "/#tren" ? "page" : undefined}
+        onClick={() => setOpen(false)}
+      >
+        TREN <CaretDownIcon size={14} aria-hidden="true" />
+      </Link>
+      <div className="nav-dropdown-menu">
+        <Link href="/galeri" onClick={() => setOpen(false)}>
+          Galeri
+        </Link>
+        <Link href="/meeting-room" onClick={() => setOpen(false)}>
+          Meeting Room
+        </Link>
+      </div>
+    </div>
+  );
+  return (
+    <header
+      className="site-header"
+      data-ink={lightSurface && !open ? "dark" : "light"}
+    >
+      <div className="header-grid">
+        <div className="header-balance">
+          <button
+            className="mobile-toggle"
+            aria-label={open ? "Tutup menu navigasi" : "Buka menu navigasi"}
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            onClick={() => setOpen(!open)}
+            ref={toggle}
+            type="button"
+          >
+            {open ? <XIcon size={23} /> : <ListIcon size={23} />}
+            <span>Menu</span>
+          </button>
+        </div>
+        <nav className="desktop-nav" aria-label="Navigasi utama">
+          {standardLinks.slice(0, 1)}
+          {trenNavigation}
+          {standardLinks.slice(1)}
+        </nav>
+      </div>
+      <nav
+        id="mobile-navigation"
+        className="mobile-nav"
+        aria-label="Navigasi mobile"
+        hidden={!open}
+      >
+        {standardLinks.slice(0, 1)}
+        <Link href="/#tren" onClick={() => setOpen(false)}>
+          TREN
+        </Link>
+        <Link href="/galeri" onClick={() => setOpen(false)}>
+          Galeri TREN
+        </Link>
+        <Link href="/meeting-room" onClick={() => setOpen(false)}>
+          Meeting Room
+        </Link>
+        {standardLinks.slice(1)}
+      </nav>
+      <noscript>
+        <nav className="noscript-nav" aria-label="Navigasi alternatif">
+          <Link href="/#beranda">Beranda</Link>
+          <Link href="/#tren">TREN</Link>
+          <Link href="/galeri">Galeri TREN</Link>
+          <Link href="/meeting-room">Meeting Room</Link>
+          {links.slice(1).map((link) => (
+            <a href={link.href} key={link.href}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </noscript>
+    </header>
+  );
+}

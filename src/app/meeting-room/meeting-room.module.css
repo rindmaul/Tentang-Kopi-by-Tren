@@ -1,0 +1,96 @@
+.page {
+  min-height: 100svh;
+  background: #070707;
+  color: #f2ece2;
+}
+.hero {
+  position: relative;
+  display: grid;
+  min-height: min(760px, 88svh);
+  overflow: hidden;
+  align-items: end;
+  background: #171717;
+}
+.heroImage { object-fit: cover; object-position: center; }
+.heroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #050505e8 3%, #0505059e 43%, #05050522 82%), linear-gradient(0deg, #050505a8, transparent 60%);
+}
+.heroContent {
+  position: relative;
+  z-index: 1;
+  padding-bottom: clamp(72px, 10vw, 130px);
+}
+.heroContent > p, .packageIntro > p, .benefits header > p, .spaces header > p, .closing p {
+  color: #e1be67;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .18em;
+}
+.hero h1 {
+  max-width: 750px;
+  margin: 18px 0 32px;
+  font-size: clamp(46px, 7vw, 92px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -.06em;
+}
+.heroButton, .closing a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 20px;
+  background: #d7b35e;
+  color: #16120d;
+  font-size: 14px;
+  font-weight: 500;
+}
+.package {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, .62fr);
+  gap: clamp(52px, 12vw, 180px);
+  padding-block: clamp(86px, 12vw, 160px);
+}
+.packageIntro h2, .benefits h2, .spaces h2, .closing h2 {
+  max-width: 700px;
+  margin: 18px 0 22px;
+  font-size: clamp(36px, 4.6vw, 66px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -.05em;
+}
+.packageIntro > span { color: #aaa39a; font-size: 14px; }
+.priceCard {
+  align-self: center;
+  padding: clamp(30px, 4vw, 48px);
+  border: 1px solid #d7b35e73;
+  background: linear-gradient(135deg, #d7b35e1b, transparent 50%), #111;
+}
+.priceCard > span, .priceCard small { display: block; color: #c6bfb5; font-size: 14px; }
+.priceCard strong { display: block; margin: 12px 0 5px; color: #e1be67; font-size: clamp(40px, 4vw, 58px); font-weight: 500; letter-spacing: -.06em; }
+.priceCard a { display: inline-block; margin-top: 30px; padding-bottom: 8px; border-bottom: 1px solid #d7b35e; color: #e1be67; font-size: 14px; }
+.benefits, .spaces { padding-block: clamp(76px, 10vw, 130px); border-top: 1px solid #ffffff1e; }
+.benefits { display: grid; grid-template-columns: minmax(0, .84fr) minmax(290px, 1fr); gap: clamp(44px, 10vw, 150px); }
+.benefits ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid #ffffff22; }
+.benefits li { display: flex; gap: 14px; align-items: center; padding: 20px 0; border-bottom: 1px solid #ffffff22; color: #d7d0c6; font-size: 16px; }
+.benefits li svg { flex: 0 0 auto; color: #d7b35e; }
+.spaces header { margin-bottom: 46px; }
+.spaceGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.spaceCard { padding-bottom: 28px; border: 1px solid #ffffff20; background: #111; }
+.spaceImage { position: relative; aspect-ratio: 1.42; overflow: hidden; }
+.spaceImage img { object-fit: cover; filter: saturate(.76) contrast(1.04); }
+.spaceCard h3 { margin: 26px 26px 12px; font-size: 26px; font-weight: 400; letter-spacing: -.035em; }
+.spaceCard p { max-width: 480px; margin: 0 26px; color: #c6bfb5; font-size: 15px; line-height: 1.75; }
+.closing { margin-top: clamp(76px, 11vw, 150px); padding-block: clamp(76px, 10vw, 132px); background: radial-gradient(circle at 78% 20%, #d7b35e2b, transparent 30%), #12110e; text-align: center; }
+.closing h2 { margin-inline: auto; }
+.closing span { display: block; max-width: 530px; margin: 0 auto; color: #c6bfb5; line-height: 1.7; }
+.closing a { margin-top: 30px; }
+@media (max-width: 767px) {
+  .hero { min-height: 680px; }
+  .heroContent { padding-bottom: 72px; }
+  .heroShade { background: linear-gradient(90deg, #050505dd, #0505054b), linear-gradient(0deg, #050505b8, transparent 70%); }
+  .package, .benefits { grid-template-columns: 1fr; gap: 42px; padding-block: 72px; }
+  .benefits, .spaces { padding-block: 72px; }
+  .spaceGrid { grid-template-columns: 1fr; }
+}

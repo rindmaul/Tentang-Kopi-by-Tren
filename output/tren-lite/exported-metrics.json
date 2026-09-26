@@ -1,0 +1,833 @@
+{
+  "actions": [],
+  "blender": {
+    "background": true,
+    "build_hash": "d13f752e3b9c",
+    "version": "5.2.2 LTS",
+    "version_tuple": [
+      5,
+      2,
+      2
+    ]
+  },
+  "hard_gate_pass": true,
+  "input": "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-lite\\tren-lite.glb",
+  "issues": [],
+  "material_details": [
+    {
+      "image_texture_nodes": 2,
+      "images": [
+        "plastic-normal",
+        "plastic-roughness"
+      ],
+      "name": "Blue_molded_polymer",
+      "node_count": 11,
+      "use_nodes": true
+    },
+    {
+      "image_texture_nodes": 0,
+      "images": [],
+      "name": "Charcoal_edge_band",
+      "node_count": 2,
+      "use_nodes": true
+    },
+    {
+      "image_texture_nodes": 0,
+      "images": [],
+      "name": "Factory_label_stock",
+      "node_count": 2,
+      "use_nodes": true
+    },
+    {
+      "image_texture_nodes": 0,
+      "images": [],
+      "name": "Label_black_ink",
+      "node_count": 2,
+      "use_nodes": true
+    },
+    {
+      "image_texture_nodes": 1,
+      "images": [
+        "TREN-logo-HD-transparent"
+      ],
+      "name": "TREN_white_logo",
+      "node_count": 4,
+      "use_nodes": true
+    },
+    {
+      "image_texture_nodes": 0,
+      "images": [],
+      "name": "White_pad_print",
+      "node_count": 2,
+      "use_nodes": true
+    }
+  ],
+  "materials": [
+    "Blue_molded_polymer",
+    "Charcoal_edge_band",
+    "Factory_label_stock",
+    "Label_black_ink",
+    "TREN_white_logo",
+    "White_pad_print"
+  ],
+  "meshes": [
+    {
+      "boundary_edges": 24,
+      "connected_components": 6,
+      "data_name": "Factory_label_Mesh",
+      "degenerate_faces": 0,
+      "edges": 30,
+      "flat_polygons": 12,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Factory_label_stock"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Factory_label",
+      "non_manifold_edges": 24,
+      "polygons": 12,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.0,
+      "smooth_polygons": 0,
+      "source_polygons": 12,
+      "source_vertices": 24,
+      "triangles": 12,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 24,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.026,
+          0.0085,
+          0.03425
+        ],
+        [
+          0.026,
+          0.00859,
+          0.05775
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 4,
+      "connected_components": 1,
+      "data_name": "Front_brand_print_Mesh",
+      "degenerate_faces": 0,
+      "edges": 5,
+      "flat_polygons": 2,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "TREN_white_logo"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Front_brand_print",
+      "non_manifold_edges": 4,
+      "polygons": 2,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.0,
+      "smooth_polygons": 0,
+      "source_polygons": 2,
+      "source_vertices": 4,
+      "triangles": 2,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 4,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.034,
+          -0.008542,
+          0.02823
+        ],
+        [
+          0.036,
+          -0.008542,
+          0.04777
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 272,
+      "connected_components": 3,
+      "data_name": "Front_shell_Mesh",
+      "degenerate_faces": 0,
+      "edges": 1150,
+      "flat_polygons": 132,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Blue_molded_polymer"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Front_shell",
+      "non_manifold_edges": 272,
+      "polygons": 676,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.804734,
+      "smooth_polygons": 544,
+      "source_polygons": 676,
+      "source_vertices": 476,
+      "triangles": 676,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 476,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.07,
+          -0.0085,
+          0.0
+        ],
+        [
+          0.07,
+          -0.0014,
+          0.076
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 18,
+      "connected_components": 1,
+      "data_name": "Indicator_diagonal_seam",
+      "degenerate_faces": 0,
+      "edges": 33,
+      "flat_polygons": 0,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Charcoal_edge_band"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Indicator_diagonal_seam",
+      "non_manifold_edges": 18,
+      "polygons": 16,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 1.0,
+      "smooth_polygons": 16,
+      "source_polygons": 16,
+      "source_vertices": 18,
+      "triangles": 16,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 18,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.066056,
+          -0.008615,
+          0.059936
+        ],
+        [
+          -0.048944,
+          -0.008445,
+          0.075064
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 272,
+      "connected_components": 3,
+      "data_name": "Middle_band_Mesh",
+      "degenerate_faces": 0,
+      "edges": 538,
+      "flat_polygons": 132,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Charcoal_edge_band"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Middle_band",
+      "non_manifold_edges": 272,
+      "polygons": 268,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.507463,
+      "smooth_polygons": 136,
+      "source_polygons": 268,
+      "source_vertices": 272,
+      "triangles": 268,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 272,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.0699,
+          -0.0012,
+          0.0001
+        ],
+        [
+          0.0699,
+          0.0012,
+          0.0759
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 864,
+      "connected_components": 218,
+      "data_name": "Power_button_Mesh",
+      "degenerate_faces": 0,
+      "edges": 1074,
+      "flat_polygons": 207,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Charcoal_edge_band"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Power_button",
+      "non_manifold_edges": 864,
+      "polygons": 428,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.516355,
+      "smooth_polygons": 221,
+      "source_polygons": 428,
+      "source_vertices": 864,
+      "triangles": 428,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 864,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.03425,
+          -0.0019,
+          0.07565
+        ],
+        [
+          -0.02575,
+          0.0019,
+          0.07675
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 1491,
+      "connected_components": 265,
+      "data_name": "Rear_label_ink_Mesh",
+      "degenerate_faces": 0,
+      "edges": 2229,
+      "flat_polygons": 989,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Label_black_ink"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Rear_label_ink",
+      "non_manifold_edges": 1491,
+      "polygons": 989,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.0,
+      "smooth_polygons": 0,
+      "source_polygons": 989,
+      "source_vertices": 1491,
+      "triangles": 989,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 1491,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.021385,
+          0.008605,
+          0.036287
+        ],
+        [
+          0.022947,
+          0.008621,
+          0.05655
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 272,
+      "connected_components": 3,
+      "data_name": "Rear_shell_Mesh",
+      "degenerate_faces": 0,
+      "edges": 1150,
+      "flat_polygons": 132,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "Blue_molded_polymer"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "Rear_shell",
+      "non_manifold_edges": 272,
+      "polygons": 676,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.804734,
+      "smooth_polygons": 544,
+      "source_polygons": 676,
+      "source_vertices": 476,
+      "triangles": 676,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 476,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.07,
+          0.0014,
+          0.0
+        ],
+        [
+          0.07,
+          0.0085,
+          0.076
+        ]
+      ],
+      "zero_length_edges": 0
+    },
+    {
+      "boundary_edges": 1215,
+      "connected_components": 73,
+      "data_name": "White_device_markings_Mesh",
+      "degenerate_faces": 0,
+      "edges": 3927,
+      "flat_polygons": 789,
+      "invalid_vertices": 0,
+      "isolated_vertices": 0,
+      "material_slots": [
+        "White_pad_print"
+      ],
+      "missing_material_faces": 0,
+      "modifiers": [],
+      "name": "White_device_markings",
+      "non_manifold_edges": 1215,
+      "polygons": 2213,
+      "refinement_modifiers": [],
+      "shape_keys": 0,
+      "smooth_polygon_ratio": 0.64347,
+      "smooth_polygons": 1424,
+      "source_polygons": 2213,
+      "source_vertices": 1768,
+      "triangles": 2213,
+      "uv_layers": 1,
+      "vertex_groups": 0,
+      "vertices": 1768,
+      "weighted_vertices": 0,
+      "wire_edges": 0,
+      "world_bounds": [
+        [
+          -0.06008,
+          -0.00864,
+          0.009597
+        ],
+        [
+          0.028291,
+          0.008605,
+          0.076825
+        ]
+      ],
+      "zero_length_edges": 0
+    }
+  ],
+  "objects": [
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.052,
+        9e-05,
+        0.0235
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.008545,
+        0.046
+      ],
+      "name": "Factory_label",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.07,
+        0.0,
+        0.019539
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "Front_brand_print",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.14,
+        0.0071,
+        0.076
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "Front_shell",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.017112,
+        0.00017,
+        0.015127
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "Indicator_diagonal_seam",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.1398,
+        0.0024,
+        0.0758
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "Middle_band",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.0085,
+        0.0038,
+        0.0011
+      ],
+      "hidden_render": false,
+      "location": [
+        -0.03,
+        -0.0,
+        0.0762
+      ],
+      "name": "Power_button",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.044332,
+        1.6e-05,
+        0.020263
+      ],
+      "hidden_render": false,
+      "location": [
+        -0.005,
+        0.008613,
+        0.0548
+      ],
+      "name": "Rear_label_ink",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.14,
+        0.0071,
+        0.076
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "Rear_shell",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "TREN_Lite",
+      "parent": null,
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "EMPTY"
+    },
+    {
+      "action": null,
+      "collections": [
+        "Scene Collection"
+      ],
+      "dimensions": [
+        0.088371,
+        0.017245,
+        0.067227
+      ],
+      "hidden_render": false,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "White_device_markings",
+      "parent": "TREN_Lite",
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transform_is_finite": true,
+      "type": "MESH"
+    }
+  ],
+  "scene": {
+    "bounds": {
+      "dimensions": [
+        0.14,
+        0.017261,
+        0.076825
+      ],
+      "max": [
+        0.07,
+        0.008621,
+        0.076825
+      ],
+      "min": [
+        -0.07,
+        -0.00864,
+        0.0
+      ]
+    },
+    "fps": 24.0,
+    "frame_end": 250,
+    "frame_start": 1,
+    "name": "Scene"
+  },
+  "schema_version": 3,
+  "totals": {
+    "actions": 0,
+    "armatures": 0,
+    "bones": 0,
+    "boundary_edges": 4432,
+    "cameras": 0,
+    "constraints": 0,
+    "degenerate_faces": 0,
+    "edges": 10136,
+    "flat_polygons": 2395,
+    "geometry_nodes_modifiers": 0,
+    "images": 3,
+    "invalid_vertices": 0,
+    "isolated_vertices": 0,
+    "lights": 0,
+    "materials": 6,
+    "mesh_objects": 9,
+    "missing_material_faces": 0,
+    "node_materials": 6,
+    "non_manifold_edges": 4432,
+    "objects": 10,
+    "polygons": 5280,
+    "refinement_modifiers": 0,
+    "rigid_body_objects": 0,
+    "shape_keys": 0,
+    "simulation_modifiers": 0,
+    "smooth_polygons": 2885,
+    "textured_materials": 2,
+    "triangles": 5280,
+    "uv_mapped_meshes": 9,
+    "vertices": 5393,
+    "weighted_meshes": 0,
+    "wire_edges": 0,
+    "zero_length_edges": 0
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "errors": [],
+  "colors": [
+    {
+      "id": "menu",
+      "background": "rgb(242, 236, 226)"
+    },
+    {
+      "id": "space",
+      "background": "rgb(242, 236, 226)"
+    },
+    {
+      "id": "lokasi",
+      "background": "rgb(242, 236, 226)"
+    }
+  ],
+  "widths": [
+    {
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "width": 390,
+      "overflow": 0
+    },
+    {
+      "width": 768,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "overflow": 0
+    }
+  ],
+  "links": [
+    {
+      "href": "/menu#kopi-dingin-cafe-latte",
+      "target": "Cafe Latte\nRp 18.500"
+    },
+    {
+      "href": "/menu#kopi-dingin-americano",
+      "target": "Americano\nRp 17.500"
+    },
+    {
+      "href": "/menu#kopi-dingin-caramel-latte",
+      "target": "Caramel Latte\nRp 23.000"
+    }
+  ],
+  "accessibility": []
+}

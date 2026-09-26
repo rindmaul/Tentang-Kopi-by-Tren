@@ -1,0 +1,106 @@
+.background {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+.background[data-scene="produk"],
+.background[data-scene="kemitraan"] {
+  opacity: 1;
+}
+.background[data-scene="tren"][data-intro-ready="true"] {
+  opacity: 1;
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(#b9c0c60e 1px, transparent 1px),
+    linear-gradient(90deg, #b9c0c60e 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(circle at 72% 42%, #000 0%, #000a 38%, transparent 78%);
+  mask-image: radial-gradient(circle at 72% 42%, #000 0%, #000a 38%, transparent 78%);
+}
+.particles {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  transition: opacity 900ms ease;
+}
+.background[data-scene="produk"] .particles {
+  opacity: 0.35;
+}
+.globe {
+  position: absolute;
+  width: min(54vw, 760px);
+  aspect-ratio: 1;
+  top: 50%;
+  right: clamp(-150px, -6vw, -44px);
+  transform: translateY(-50%);
+  border: 1px solid #b9c0c642;
+  border-radius: 50%;
+  opacity: 0.78;
+  transition: opacity 900ms ease, transform 900ms ease;
+}
+.background[data-scene="produk"] .globe,
+.background[data-scene="kemitraan"] .globe {
+  opacity: 0;
+  transform: translateY(-50%) scale(0.82);
+}
+.globeRing,
+.equator {
+  position: absolute;
+  inset: 8%;
+  display: block;
+  border: 1px solid #b9c0c65e;
+  border-radius: 50%;
+  animation: globeSpin 36s linear infinite;
+}
+.globeRing:nth-child(2) {
+  transform: rotateY(62deg) rotateX(18deg);
+  animation-direction: reverse;
+}
+.globeRing:nth-child(3) {
+  transform: rotateY(-62deg) rotateX(35deg);
+  animation-duration: 43s;
+}
+.globeRing:nth-child(4) {
+  inset: 18%;
+  transform: rotateX(72deg);
+  animation-duration: 29s;
+}
+.equator {
+  inset: 21% 7%;
+  border-color: #c9a24ab8;
+  box-shadow: 0 0 18px #c9a24a4f;
+  transform: rotateX(75deg);
+  animation: none;
+}
+.globeNode {
+  position: absolute;
+  z-index: 1;
+  width: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #b9c0c6;
+  box-shadow: 0 0 0 6px #b9c0c615, 0 0 16px #b9c0c67d;
+  animation: nodePulse 2.8s ease-in-out infinite;
+}
+.globeNode:nth-last-child(4) { top: 16%; left: 31%; }
+.globeNode:nth-last-child(3) { top: 32%; right: 10%; background: #c9a24a; box-shadow: 0 0 0 6px #c9a2418, 0 0 18px #c9a24ac7; animation-delay: -1s; }
+.globeNode:nth-last-child(2) { bottom: 17%; left: 23%; background: #c9a24a; box-shadow: 0 0 0 6px #c9a2418, 0 0 18px #c9a24ac7; animation-delay: -1.7s; }
+.globeNode:last-child { bottom: 27%; right: 16%; animation-delay: -0.5s; }
+@keyframes globeSpin { to { rotate: 1 0.2 0.4 360deg; } }
+@keyframes nodePulse { 0%, 100% { scale: 0.72; opacity: 0.6; } 50% { scale: 1.2; opacity: 1; } }
+@media (max-width: 900px) {
+  .grid { background-size: 48px 48px; opacity: 0.22; }
+  .globe { width: min(92vw, 560px); right: -35vw; opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globeRing,
+  .globeNode { animation: none; }
+}

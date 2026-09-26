@@ -1,0 +1,27 @@
+{
+  "errors": [],
+  "overflow": [],
+  "violations": [],
+  "states": [
+    {
+      "landscape": 1,
+      "stream": 1,
+      "cup": 0
+    },
+    {
+      "landscape": 0.2944,
+      "stream": 1,
+      "cup": 0.6705
+    },
+    {
+      "landscape": 0,
+      "stream": 0.65,
+      "cup": 1
+    }
+  ],
+  "staticMode": {
+    "position": "relative",
+    "landscape": "1",
+    "copy": "visible"
+  }
+}

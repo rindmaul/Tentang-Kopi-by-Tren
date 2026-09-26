@@ -1,0 +1,13 @@
+{
+  "product": "mobile",
+  "blender": "5.2.2 LTS",
+  "dimensions_m": [
+    0.082,
+    0.017,
+    0.152
+  ],
+  "dimensions_status": "inferred",
+  "bytes": 1425772,
+  "duration_seconds": 30.3,
+  "build_sha256": "527e923a008a0d6e95a5c78fbcfb917445e201a8c45efdfcd3b3fc3fe863d22c"
+}

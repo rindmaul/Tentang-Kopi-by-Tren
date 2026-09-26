@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "evidence_settings_version": 2,
+  "studio": {
+    "presentation": "neutral",
+    "floor_color": [
+      0.025,
+      0.032,
+      0.045,
+      1.0
+    ],
+    "light_powers": [
+      16.84281626222992,
+      6.737126504891968,
+      25.264224393344882
+    ],
+    "camera_distance": 0.4719600036740303,
+    "ortho_scale": 0.2975400023162365,
+    "floor_size": 41.040000319480896,
+    "floor_offset": 0.001231200009584427,
+    "clip_start": 0.00020520000159740447,
+    "clip_end": 205.20000159740448
+  },
+  "requested_presentation": "neutral",
+  "subject_luminance_hint": 0.12768898750903246,
+  "render_engine": "BLENDER_EEVEE",
+  "view_transform": "AgX",
+  "exposure": 0.0,
+  "input": "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\tren-router.glb",
+  "blender_version": "5.2.2 LTS",
+  "resolution": 640,
+  "requested_views": [
+    "perspective",
+    "front",
+    "back",
+    "left",
+    "right",
+    "top"
+  ],
+  "evidence_scope": "full_multiview",
+  "material_mode": "source",
+  "hidden_objects": [],
+  "head_texture": null,
+  "bounds": {
+    "min": [
+      -0.045,
+      -0.03803,
+      0.0
+    ],
+    "max": [
+      0.045,
+      0.0375,
+      0.2052
+    ],
+    "dimensions": [
+      0.09,
+      0.07553,
+      0.2052
+    ]
+  },
+  "views": [
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\perspective.png",
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\front.png",
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\back.png",
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\left.png",
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\right.png",
+    "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\top.png"
+  ],
+  "contact_sheet": "C:\\Users\\ASUS\\Downloads\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\Tentang Kopi by Tren\\output\\tren-router\\evidence\\contact_sheet.png",
+  "animation_frames": [],
+  "animation_contact_sheet": null
+}

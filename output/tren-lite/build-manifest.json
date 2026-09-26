@@ -1,0 +1,25 @@
+{
+  "blender": "5.2.2 LTS",
+  "engine": "CYCLES",
+  "device": "CPU",
+  "samples": 32,
+  "denoise": true,
+  "color_management": "AgX",
+  "hero_resolution": [
+    1400,
+    1000
+  ],
+  "rear_resolution": [
+    1100,
+    800
+  ],
+  "duration_seconds": 26.81,
+  "dimensions_m": [
+    0.14,
+    0.017,
+    0.076
+  ],
+  "dimensions_status": "inferred",
+  "glb_bytes": 1298076,
+  "build_sha256": "6d6bc68834fd5368d984e55a00b093e1a12a9d668908ea9288f15d8443a89eb7"
+}

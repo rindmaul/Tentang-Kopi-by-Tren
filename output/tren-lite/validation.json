@@ -1,0 +1,17 @@
+{
+  "authored_hard_gate": true,
+  "exported_hard_gate": true,
+  "required_names_preserved": true,
+  "missing_names": [],
+  "triangle_budget": true,
+  "payload_budget": true,
+  "triangle_counts_match": true,
+  "product_material_names_match": true,
+  "bounds_match": true,
+  "no_degenerate_faces": true,
+  "no_zero_length_edges": true,
+  "excluded_unused_studio_materials": [
+    "Material",
+    "Studio_floor"
+  ]
+}

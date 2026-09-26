@@ -1,0 +1,30 @@
+{
+  "tool": "built-in image_gen",
+  "purpose": "Front and rear modeling reference sheets; not production texture maps.",
+  "assets": [
+    {
+      "key": "tren-home",
+      "paths": [
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.32.46.jpeg",
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.32.55.jpeg"
+      ],
+      "prompt": "Use case: product-mockup. Create a high-resolution photorealistic 3D MODELING REFERENCE SHEET from the supplied photographs. Pure white background, TWO views only, front on the left and rear on the right, both straight-on with near orthographic projection, parallel verticals, identical scale and baseline, generous separation, complete uncropped silhouettes. Neutral soft studio lighting with restrained highlights so material color and small details remain readable. Remove cafe, table, perspective distortion and environmental color cast. Preserve the actual industrial design, proportions, branding, seams and visible details; do not redesign or beautify into a different product. No invented side/top views, no extra ports, no measurement annotations, no decorative layout, no captions or watermark. This is a reference image, not a UV map. Product: tall bright emerald-green TREN home router with smooth curved cylindrical/oval housing. Reference 1 is REAR and reference 2 is FRONT. Left front: preserve small black rounded badge with white symbol below body midpoint, three tiny vertically arranged indicators and markings 4G, WiFi, SYS below it. Right rear: preserve black long inset capsule panel in lower-middle portion, white brand symbol at top, exactly THREE stacked RJ45 sockets labeled WAN, LAN1, LAN2, reset pinhole and DC IN connector below. Preserve thin dark base. Green shell is gently glossy plastic with subtle real surface variation, no heavy fake scratches, no metallic chrome. Match height/width ratio from supplied photos; do not make a short fat cylinder. Show no additional unseen top hardware."
+    },
+    {
+      "key": "tren-lite",
+      "paths": [
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.33.09.jpeg",
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.33.06.jpeg"
+      ],
+      "prompt": "Use case: product-mockup. Create a high-resolution photorealistic 3D MODELING REFERENCE SHEET from the supplied photographs. Pure white background, TWO views only, front on the left and rear on the right, both straight-on with near orthographic projection, parallel verticals, identical scale and baseline, generous separation, complete uncropped silhouettes. Neutral soft studio lighting with restrained highlights so material color and small details remain readable. Remove cafe, table, perspective distortion and environmental color cast. Preserve the actual industrial design, proportions, branding, seams and visible details; do not redesign or beautify into a different product. No invented side/top views, no extra ports, no measurement annotations, no decorative layout, no captions or watermark. This is a reference image, not a UV map. Product: TREN LITE blue-teal slim wide rectangular mobile wifi device with rounded corners, lying in LANDSCAPE orientation in both views. Use wide landscape sheet. Reference 1 FRONT, reference 2 REAR. Front: preserve actual large white TREN symbol and outlined lowercase tren wordmark centered across blue face, tiny indicator icons near upper-left diagonal corner accent. Rear: same blue face with small white rectangular factory sticker around upper center and fine white specifications near bottom. Sticker should retain visual proportions, but remove individual identifying data: do not reproduce IMEI, serial number, SSID or password, leave those data fields blank; no fake identifiers. Preserve real casing shape, slim dark top/edge strip and subtle plastic grain. Do not add a screen, feet, antennas or new ports. Both views same physical proportions."
+    },
+    {
+      "key": "tren-mobile",
+      "paths": [
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.33.06 (1).jpeg",
+        "C:/Users/ASUS/Downloads/WhatsApp Image 2026-09-18 at 16.33.01.jpeg"
+      ],
+      "prompt": "Use case: product-mockup. Create a high-resolution photorealistic 3D MODELING REFERENCE SHEET from the supplied photographs. Pure white background, TWO views only, front on the left and rear on the right, both straight-on with near orthographic projection, parallel verticals, identical scale and baseline, generous separation, complete uncropped silhouettes. Neutral soft studio lighting with restrained highlights so material color and small details remain readable. Remove cafe, table, perspective distortion and environmental color cast. Preserve the actual industrial design, proportions, branding, seams and visible details; do not redesign or beautify into a different product. No invented side/top views, no extra ports, no measurement annotations, no decorative layout, no captions or watermark. This is a reference image, not a UV map. Product: TREN mobile smart device, tall rectangular smartphone-like shape with bright lime/yellow-green rear casing and narrow lime frame around black front glass. Reference 1 REAR, reference 2 FRONT. Left front: accurately preserve black glass bezel, small horizontal earpiece at upper center, screen with cyan TREN mark, time 15:59 and small blue connected-globe graphic on dark background. Preserve original aspect ratio and thick black bottom bezel. Right rear: lime green panel with subtle darker tone-on-tone TREN symbol high on panel and outlined tren wordmark lower down, small faint specification text near bottom, thin dark edge. No rear camera exists in supplied reference: do not invent cameras, lenses, buttons, fingerprint sensors, extra ports. Preserve subtly rounded corners and small edge bevel, softly glossy plastic and glass, not metallic. Keep same height and width across front and rear."
+    }
+  ]
+}

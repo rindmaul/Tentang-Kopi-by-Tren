@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "width": 390,
+      "entering": {
+        "opacity": 0,
+        "visibility": "hidden"
+      },
+      "flowing": {
+        "opacity": 0.9164,
+        "visibility": "visible"
+      },
+      "reversing": {
+        "opacity": 0.5242,
+        "visibility": "hidden"
+      }
+    },
+    {
+      "width": 1440,
+      "entering": {
+        "opacity": 0,
+        "visibility": "hidden"
+      },
+      "flowing": {
+        "opacity": 0.9164,
+        "visibility": "visible"
+      },
+      "reversing": {
+        "opacity": 0.2775,
+        "visibility": "hidden"
+      }
+    }
+  ],
+  "overflow": [],
+  "accessibility": [],
+  "errors": []
+}

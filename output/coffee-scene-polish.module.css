@@ -1,0 +1,33 @@
+/* One sticky scene owns the garden, the pour, and the cup. Layer order:
+   landscape (0), stream (1), product and copy (2); header is global. */
+.journey{--coffee-ground:#170d07;background:var(--coffee-ground);color:#f6e9d6;position:relative}
+.stage{position:relative;isolation:isolate;overflow:hidden;background:var(--coffee-ground)}
+.landscape{position:relative;height:760px;color:#211a16;overflow:hidden}
+.landscapeImage{object-fit:cover;object-position:center}
+.landscapeShade{position:absolute;inset:0;background:linear-gradient(180deg,#000 0%,#000a 7%,transparent 24%),linear-gradient(0deg,#170d07 0%,#170d07bb 12%,transparent 40%),linear-gradient(90deg,#f8e9c54d,transparent 65%)}
+.landscapeCopy{position:relative;z-index:2;padding:210px 10vw 0}
+.landscapeCopy>p,.label{font-size:11px;font-weight:500;letter-spacing:.17em}
+.landscapeCopy h2{font-size:clamp(44px,5vw,76px);line-height:1.1;letter-spacing:-.045em;margin-top:25px}
+.landscapeCopy em,.copy em{font-family:Georgia,serif;font-weight:400}
+.landscapeNote{position:absolute;z-index:2;right:10vw;top:255px;max-width:320px;line-height:1.9;font-size:16px;font-weight:400}
+.stream{position:absolute;z-index:1;pointer-events:none;left:49%;top:130px;height:calc(760px + 28vh);width:70px;transform-origin:50% 0;transform:translateX(-22vw);background:linear-gradient(90deg,#211006,#7c431e 18%,#bd874d 31%,#52260e 47%,#9b5e2a 66%,#281207 90%);clip-path:polygon(5% 0,96% 0,86% 10%,70% 22%,58% 35%,48% 50%,51% 64%,67% 80%,85% 100%,14% 100%,35% 79%,39% 64%,36% 50%,38% 35%,35% 20%,20% 10%);mask-image:linear-gradient(transparent,#000 3%,#000 88%,transparent)}
+.productScene{position:relative;z-index:2;height:100svh;min-height:860px;background:radial-gradient(ellipse at 45% 43%,#59331d55,transparent 65%)}
+.art{position:absolute;width:min(740px,65vw);height:90%;left:50%;top:7%;margin-left:max(-370px,-32.5vw);transform:translateX(-22vw) scale(.9)}
+.cup{object-fit:contain;filter:drop-shadow(0 25px 35px #0006)}
+.bean{position:absolute;width:23px;height:35px;background:linear-gradient(100deg,#5c321c 45%,#bc864e 48%,#391c0e 56%);border-radius:50%;box-shadow:3px 6px 7px #14080399}
+.copy{position:absolute;left:57%;right:7%;top:28%}
+.copy h2{font-size:clamp(43px,5vw,74px);line-height:1.1;letter-spacing:-.04em;margin:24px 0}
+.copy>p:not(.label){font-size:17px;line-height:1.8;max-width:380px;color:#e3cdb8}
+.copy a{display:inline-block;margin-top:25px;padding:14px 0;border-bottom:1px solid #d9bda0;font-size:14px}
+.corner{position:absolute;bottom:32px;left:6vw;font-size:10px;line-height:1.6;letter-spacing:.15em;color:#c6aa8f}
+.journey[data-motion="active"]{height:390svh}
+.journey[data-motion="active"] .stage{position:sticky;top:0;height:100svh;min-height:860px}
+.journey[data-motion="active"] .landscape{position:absolute;inset:0;height:100%}
+.journey[data-motion="active"] .productScene{position:absolute;inset:0;height:100%;min-height:0}
+.journey[data-motion="active"] .stream{height:66%;top:0}
+@media(max-width:767px){
+ .landscape{height:780px}.landscapeImage{object-position:42% center}.landscapeCopy{padding:155px 24px 0}.landscapeCopy h2{font-size:43px}.landscapeShade{background:linear-gradient(180deg,#000,#0008 8%,transparent 23%),linear-gradient(0deg,#170d07,transparent 40%),linear-gradient(90deg,#f8e9c5aa,transparent 85%)}
+ .landscapeNote{top:400px;left:24px;right:24px;font-size:14px;max-width:240px;background:#f6e3bdd9;padding:12px}.stream{left:56%;width:42px;height:calc(780px + 30vh);transform:none;z-index:1}.landscapeCopy,.landscapeNote{z-index:2}
+ .productScene{min-height:880px}.art{width:480px;height:600px;left:50%;top:7%;margin-left:-240px;transform:translateY(-13vh) scale(.78)}.bean:nth-of-type(n+5){display:none}.copy{left:24px;right:24px;top:57%}.copy h2{font-size:40px;margin:15px 0}.copy>p:not(.label){font-size:15px;line-height:1.7;max-width:340px}.copy a{margin-top:8px}.corner{display:none}
+ .journey[data-motion="active"]{height:290svh}.journey[data-motion="active"] .stage{min-height:880px}.journey[data-motion="active"] .stream{height:48%}
+}

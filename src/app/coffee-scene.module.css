@@ -1,0 +1,48 @@
+/* Coffee scene following the black TREN chapter. */
+.journey { --coffee-ground: #f2ece2; background: var(--coffee-ground); color: #302116; position: relative; }
+.stage { position: relative; isolation: isolate; overflow: hidden; background: var(--coffee-ground); }
+.bridge { position: relative; z-index: 5; background: #000; color: #f2ece2; padding: 130px 24px 190px; text-align: center; overflow: hidden; }
+.bridge::after { content: ""; position: absolute; inset: auto 0 0; height: 110px; background: linear-gradient(transparent, #f2ece2); }
+.bridge p { position: relative; z-index: 1; font-size: clamp(30px, 4vw, 60px); line-height: 1.2; letter-spacing: -0.035em; }
+.bridgeSecond { margin-top: 55px; }
+.bridgeSecond span { color: #e4ba87; }
+.warmth { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 85%, #a36d36 0%, #3e2515 45%, #000 80%); opacity: 0.3; }
+.firstDrop, .spray { position: absolute; pointer-events: none; visibility: hidden; opacity: 0; background: radial-gradient(ellipse at 30% 25%, #d28d4c, #743510 30%, #291105 72%); border-radius: 60% 40% 55% 45%; }
+.firstDrop { z-index: 3; width: 17px; height: 28px; top: 0; left: calc(50% - 8px); }
+.spray { top: 30%; left: 52%; z-index: 3; }
+.label { font-size: 11px; font-weight: 500; letter-spacing: 0.17em; }
+.copy em { font-family: Georgia, serif; font-weight: 400; }
+.stream { opacity: 0; visibility: hidden; position: absolute; z-index: 1; pointer-events: none; left: calc(50% - 50px); top: 0; width: 100px; height: 40%; overflow: visible; }
+.journey:not([data-pour-visible]) .stream { visibility: hidden !important; }
+.productScene { position: relative; z-index: 2; height: 100svh; min-height: 860px; background: radial-gradient(ellipse at 45% 43%, #c9a77922, transparent 65%); }
+.navSurface { position: absolute; inset: 0; pointer-events: none; }
+.art { position: absolute; width: min(740px, 65vw); height: 90%; left: 50%; top: 7%; margin-left: max(-370px, -32.5vw); transform: translateX(-22vw) scale(0.9); }
+.cup { object-fit: contain; filter: drop-shadow(0 25px 35px #62391933); }
+.copy { position: absolute; left: 57%; right: 7%; top: 28%; }
+.copy h2 { font-size: clamp(43px, 5vw, 74px); line-height: 1.1; letter-spacing: -0.04em; margin: 24px 0; }
+.copy > p:not(.label) { font-size: 17px; line-height: 1.8; max-width: 380px; color: #684c36; }
+.copy a { display: inline-block; margin-top: 25px; padding: 14px 0; border-bottom: 1px solid #79583a; font-size: 14px; }
+.corner { position: absolute; bottom: 32px; left: 6vw; font-size: 10px; line-height: 1.6; letter-spacing: 0.15em; color: #79583a; }
+.journey[data-motion="active"] { height: 430svh; }
+.journey[data-motion="active"] .stage { position: sticky; top: 0; height: 100svh; min-height: 700px; }
+.journey[data-motion="active"] .productScene { position: absolute; inset: 0; height: 100%; min-height: 0; }
+.journey[data-motion="active"] .bridge { position: absolute; inset: 0; padding: 0; }
+.journey[data-motion="active"] .bridge::after { display: none; }
+.journey[data-motion="active"] .bridge p { position: absolute; inset: 0; margin: 0; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.journey[data-motion="active"] .bridgeSecond { visibility: hidden; }
+.journey[data-motion="active"] .stream { height: 35%; }
+
+@media (max-width: 767px) {
+  .stream { left: calc(50% - 35px); width: 70px; }
+  .productScene { min-height: 880px; }
+  .art { width: 480px; height: 600px; left: 50%; top: 7%; margin-left: -240px; transform: translateY(-13vh) scale(0.78); }
+  .copy { left: 24px; right: 24px; top: 57%; }
+  .copy h2 { font-size: 40px; margin: 15px 0; }
+  .copy > p:not(.label) { font-size: 15px; line-height: 1.7; max-width: 340px; }
+  .copy a { margin-top: 8px; }
+  .corner { display: none; }
+  .journey[data-motion="active"] { height: 360svh; }
+  .journey[data-motion="active"] .stage { min-height: 880px; }
+  .journey[data-motion="active"] .stream { height: 27%; }
+  .spray:nth-of-type(n + 4) { display: none; }
+}
