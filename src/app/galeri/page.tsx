@@ -9,36 +9,32 @@ export const metadata: Metadata = { title: "Galeri TREN" };
 // Tambahkan foto cabang baru di sini. Setiap foto otomatis tampil besar secara bergantian kiri dan kanan.
 const photos = [
   {
-    src: "/images/outlet.png",
-    alt: "Placeholder foto eksterior kantor cabang TREN",
+    src: "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.51.jpeg",
+    alt: "Foto suasana TREN",
     title: "Ruang yang menyambut setiap koneksi.",
     copy: "Setiap cabang menjadi titik temu untuk aktivitas, percakapan, dan peluang baru.",
   },
   {
-    src: "/images/interior.png",
-    alt: "Placeholder foto suasana kantor cabang TREN",
+    src: "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.56.jpeg",
+    alt: "Foto suasana TREN",
     title: "Tempat untuk bertemu dan bertumbuh.",
     copy: "Suasana yang dibangun untuk berbagi ide, pengalaman, dan langkah berikutnya bersama.",
   },
   {
-    src: "/images/counter.png",
-    alt: "Placeholder foto aktivitas kantor cabang TREN",
+    src: "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.563.jpeg",
+    alt: "Foto suasana TREN",
     title: "Cerita yang terus bergerak.",
     copy: "Galeri ini dapat terus bertambah seiring hadirnya aktivitas dan cabang TREN berikutnya.",
   },
 ] as const;
 
-// Template sembilan foto untuk koleksi tambahan. Ganti sumber dan alt setiap item saat dokumentasi cabang siap.
 const galleryGrid = [
-  ["/images/outlet.png", "Placeholder foto fasad kantor cabang TREN"],
-  ["/images/interior.png", "Placeholder foto ruang kantor cabang TREN"],
-  ["/images/counter.png", "Placeholder foto aktivitas kantor cabang TREN"],
-  ["/images/bg dasboard.jpeg", "Placeholder foto suasana cabang TREN"],
-  ["/images/coffee-landscape.png", "Placeholder foto area pertemuan TREN"],
-  ["/images/coffee-world-v2.png", "Placeholder foto kegiatan komunitas TREN"],
-  ["/images/tentang-kopi-pixel-hero.png", "Placeholder foto detail ruang TREN"],
-  ["/images/product-americano.png", "Placeholder foto produk di cabang TREN"],
-  ["/images/product-cafe-latte.png", "Placeholder foto aktivitas layanan TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2009.26.36.jpeg", "Dokumentasi suasana TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2009.26.50.jpeg", "Dokumentasi suasana TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2009.26.53.jpeg", "Dokumentasi suasana TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2009.26.56.jpeg", "Dokumentasi suasana TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2009.26.563.jpeg", "Dokumentasi suasana TREN"],
+  ["/images/foto-foto/foto%20foto/Galeri%20Tren/WhatsApp%20Image%202026-09-26%20at%2017.11.13.jpeg", "Dokumentasi suasana TREN"],
 ] as const;
 
 export default function GalleryPage() {
