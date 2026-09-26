@@ -13,20 +13,31 @@ const benefits = [
   ["Waktu fleksibel", "Atur aktivitas bisnis sesuai keseharianmu."],
   ["Sistem & dukungan", "Materi, pelatihan, dan pendampingan untuk bertumbuh."],
 ];
-// Ganti `image`, `branch`, dan `city` saat foto cabang TREN sudah siap.
-const branchGallery = [
+// Foto utama TREN — sama dengan 3 foto utama di halaman galeri.
+type BranchPhoto = {
+  image: string;
+  alt: string;
+  featured?: boolean;
+  position?: string;
+};
+const branchGallery: BranchPhoto[] = [
   {
-    image: "/images/outlet.png",
-    alt: "Placeholder foto eksterior kantor cabang TREN",
+    image:
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.51.jpeg",
+    alt: "Sudut dinding kayu dengan logo TREN dan kursi kayu",
     featured: true,
+    position: "50% 0%",
   },
   {
-    image: "/images/interior.png",
-    alt: "Placeholder foto suasana kantor cabang TREN",
+    image:
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.56.jpeg",
+    alt: "Ruangan presentasi TREN dengan TV dan logo TREN",
   },
   {
-    image: "/images/counter.png",
-    alt: "Placeholder foto aktivitas kantor cabang TREN",
+    image:
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.563.jpeg",
+    alt: "Ruang pertemuan TREN dengan kursi dan logo TREN di dinding",
+    position: "75% 50%",
   },
 ];
 export function TrenPartnership() {
@@ -57,8 +68,8 @@ export function TrenPartnership() {
       <section className={s.gallery} aria-labelledby="branch-gallery-title">
         <div className={s.galleryHeading}>
           <div>
-            <p className={s.label}>TREN DI BERBAGAI KOTA</p>
-            <h3 id="branch-gallery-title">Ruang untuk tumbuh bersama.</h3>
+            <p className={s.label}>GALERI TREN</p>
+            <h3 id="branch-gallery-title">Bersama TREN semakin NGETREN.</h3>
           </div>
           <Link className={s.galleryLink} href="/galeri">
             Lihat galeri lengkap
@@ -79,6 +90,11 @@ export function TrenPartnership() {
                   branch.featured
                     ? "(max-width: 767px) 100vw, 58vw"
                     : "(max-width: 767px) 100vw, 42vw"
+                }
+                style={
+                  branch.position
+                    ? { objectPosition: branch.position }
+                    : undefined
                 }
               />
             </figure>
