@@ -14,8 +14,8 @@ export default function Home() {
     <main id="main" className={s.page}>
       <section id="beranda" className={s.hero} aria-labelledby="hero-title">
         <Image
-          src="/images/outlet-senja.png"
-          alt="Tampak depan Tentang Kopi by TREN saat senja dengan lampu kedai yang hangat"
+          src="/images/outlet-malam.png"
+          alt="Tampak depan Tentang Kopi by TREN pada malam hari dengan pencahayaan hangat"
           fill
           preload
           sizes="(max-width: 767px) max(1350px, 178svh), 100vw"
