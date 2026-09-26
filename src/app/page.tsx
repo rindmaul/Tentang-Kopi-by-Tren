@@ -14,11 +14,11 @@ export default function Home() {
     <main id="main" className={s.page}>
       <section id="beranda" className={s.hero} aria-labelledby="hero-title">
         <Image
-          src="/images/bg dasboard.jpeg"
-          alt="Outlet Tentang Kopi pada malam hari dengan cahaya hangat dari dalam"
+          src="/images/outlet-senja.png"
+          alt="Tampak depan Tentang Kopi by TREN saat senja dengan lampu kedai yang hangat"
           fill
           preload
-          sizes="100vw"
+          sizes="(max-width: 767px) max(1350px, 178svh), 100vw"
           className={s.heroImage}
         />
         <div className={s.shade} />
