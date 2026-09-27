@@ -1,7 +1,7 @@
 [
   {
     "id": "kopi-dingin",
-    "label": "Kopi Dingin",
+    "label": "Ice Coffee",
     "items": [
       {
         "id": "kopi-dingin-americano",
@@ -64,8 +64,8 @@
         "price": 23000
       },
       {
-        "id": "kopi-dingin-mocchaccino",
-        "name": "Mocchaccino",
+        "id": "kopi-dingin-mochaccino",
+        "name": "Mochaccino",
         "price": 23000
       },
       {
@@ -77,7 +77,7 @@
   },
   {
     "id": "minuman-panas",
-    "label": "Minuman Panas",
+    "label": "Hot Drinks",
     "items": [
       {
         "id": "minuman-panas-espresso",
@@ -163,7 +163,7 @@
   },
   {
     "id": "non-kopi",
-    "label": "Non-Kopi",
+    "label": "Non Coffee",
     "items": [
       {
         "id": "non-kopi-orange-squash",
@@ -186,8 +186,8 @@
         "price": 15000
       },
       {
-        "id": "non-kopi-cocopandang-squash",
-        "name": "Cocopandang Squash",
+        "id": "non-kopi-cocopandan-squash",
+        "name": "Cocopandan Squash",
         "price": 15000
       },
       {
@@ -214,21 +214,6 @@
         "id": "non-kopi-ice-green-matcha-latte",
         "name": "Ice Green Matcha Latte",
         "price": 21000
-      },
-      {
-        "id": "non-kopi-vanilla-ice-cream",
-        "name": "Vanilla Ice Cream",
-        "price": 10000
-      },
-      {
-        "id": "non-kopi-chocolate-ice-cream",
-        "name": "Chocolate Ice Cream",
-        "price": 10000
-      },
-      {
-        "id": "non-kopi-strawberry-ice-cream",
-        "name": "Strawberry Ice Cream",
-        "price": 10000
       }
     ]
   },
@@ -238,12 +223,12 @@
     "items": [
       {
         "id": "makanan-indomie-varian-telur",
-        "name": "Indomie Varian + Telur",
+        "name": "Indomie varian + telur",
         "price": 15000
       },
       {
         "id": "makanan-indomie-varian",
-        "name": "Indomie Varian",
+        "name": "Indomie varian",
         "price": 10000
       },
       {
@@ -252,49 +237,59 @@
         "price": 17000
       },
       {
+        "id": "makanan-doubel-indomie-varian-telur",
+        "name": "Doubel Indomie Varian + Telur",
+        "price": 20000
+      },
+      {
         "id": "makanan-nasi-goreng-jawa",
-        "name": "Nasi Goreng Jawa",
+        "name": "Nasi goreng Jawa",
         "price": 25000
       },
       {
         "id": "makanan-nasi-ayam-penut",
-        "name": "Nasi Ayam Penut",
+        "name": "Nasi ayam penut",
         "price": 28000
       },
       {
         "id": "makanan-nasi-ayam-lombok-ijo",
-        "name": "Nasi Ayam Lombok Ijo",
+        "name": "Nasi ayam lombok ijo",
         "price": 30000
       },
       {
         "id": "makanan-nasi-ayam-pedas",
-        "name": "Nasi Ayam Pedas",
+        "name": "Nasi ayam pedas",
         "price": 28000
       },
       {
-        "id": "makanan-chicken-katsu",
-        "name": "Chicken Katsu",
+        "id": "makanan-chiken-katsu",
+        "name": "Chiken Katsu",
         "price": 25000
       }
     ]
   },
   {
     "id": "camilan",
-    "label": "Camilan",
+    "label": "Snacks",
     "items": [
       {
         "id": "camilan-french-fries",
-        "name": "French Fries",
+        "name": "French fries",
         "price": 15000
       },
       {
         "id": "camilan-fried-sausage",
-        "name": "Fried Sausage",
+        "name": "Fried sausage",
         "price": 15000
       },
       {
-        "id": "camilan-krispy-chiken-wings",
-        "name": "Krispy Chiken Wings",
+        "id": "camilan-paket-fried-sausage",
+        "name": "Paket Fried Sausage",
+        "price": 18000
+      },
+      {
+        "id": "camilan-chiken-wings",
+        "name": "Chiken Wings",
         "price": 20000
       },
       {
@@ -317,6 +312,87 @@
         "id": "camilan-pisang-goreng-krispi",
         "name": "Pisang Goreng Krispi",
         "price": 15000
+      }
+    ]
+  },
+  {
+    "id": "tambahan",
+    "label": "Additional Menu",
+    "items": [
+      {
+        "id": "tambahan-telor-ceplok-atau-dadar",
+        "name": "Telor Ceplok Atau Dadar",
+        "price": 5000
+      },
+      {
+        "id": "tambahan-teh-tawar",
+        "name": "Teh Tawar",
+        "price": 4000
+      },
+      {
+        "id": "tambahan-varian-soda-extra",
+        "name": "Varian Soda Extra",
+        "price": 15000
+      },
+      {
+        "id": "tambahan-mineral-water",
+        "name": "Mineral Water",
+        "price": 6000
+      },
+      {
+        "id": "tambahan-varian-soda",
+        "name": "Varian Soda",
+        "price": 8000
+      },
+      {
+        "id": "tambahan-nasi-putih",
+        "name": "Nasi Putih",
+        "price": 6000
+      },
+      {
+        "id": "tambahan-es-batu",
+        "name": "Es Batu",
+        "price": 3000
+      },
+      {
+        "id": "tambahan-gula-cair",
+        "name": "Gula Cair",
+        "price": 2500
+      },
+      {
+        "id": "tambahan-gula-aren",
+        "name": "Gula Aren",
+        "price": 3500
+      },
+      {
+        "id": "tambahan-sauce",
+        "name": "Sauce",
+        "price": 2000
+      },
+      {
+        "id": "tambahan-varian-sambal",
+        "name": "Varian Sambal",
+        "price": 5000
+      },
+      {
+        "id": "tambahan-extra-shoot-espresso",
+        "name": "Extra Shoot Espresso",
+        "price": 7000
+      },
+      {
+        "id": "tambahan-vanilla-ice-cream",
+        "name": "Vanilla Ice Cream",
+        "price": 10000
+      },
+      {
+        "id": "tambahan-chocolate-ice-cream",
+        "name": "Chocolate Ice Cream",
+        "price": 10000
+      },
+      {
+        "id": "tambahan-strawberry-ice-cream",
+        "name": "Strawberry Ice Cream",
+        "price": 10000
       }
     ]
   }

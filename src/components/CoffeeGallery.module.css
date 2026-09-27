@@ -1,7 +1,7 @@
 .gallery {
-  --gallery-background: #21140d;
-  --gallery-text: #f2ece2;
-  --gallery-muted: #c8ad93;
+  --gallery-background: #f2ece2;
+  --gallery-text: #211a16;
+  --gallery-muted: #69574a;
   min-height: 100dvh;
   padding: 126px 4.5vw 88px;
   background: var(--gallery-background);
@@ -47,7 +47,7 @@
 .description {
   max-width: 430px;
   padding-left: 36px;
-  border-left: 1px solid #c8ad934d;
+  border-left: 1px solid #69574a4d;
   color: var(--gallery-muted);
   font-size: 15px;
   line-height: 1.8;
@@ -68,7 +68,7 @@
   min-height: 0;
   margin: 0;
   overflow: hidden;
-  background: #372a21;
+  background: #ded0be;
 }
 
 .photo img {

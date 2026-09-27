@@ -26,7 +26,7 @@ const photos = {
 
 export function CoffeeGallery() {
   return (
-    <main id="main" className={s.gallery}>
+    <main id="main" className={s.gallery} data-nav-surface="light">
       <div className={s.container}>
         <header className={s.intro}>
           <div>
