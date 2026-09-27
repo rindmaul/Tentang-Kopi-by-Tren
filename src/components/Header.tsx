@@ -93,6 +93,26 @@ export function Header() {
       </div>
     </div>
   );
+  const coffeeNavigation = (
+    <div className="nav-dropdown">
+      <Link
+        href="/#kopi"
+        className="nav-dropdown-trigger"
+        onClick={() => setOpen(false)}
+      >
+        Tentang Kopi <CaretDownIcon size={14} aria-hidden="true" />
+      </Link>
+      <div className="nav-dropdown-menu">
+        <Link
+          href="/galeri-kopi"
+          aria-current={path === "/galeri-kopi" ? "page" : undefined}
+          onClick={() => setOpen(false)}
+        >
+          Galeri
+        </Link>
+      </div>
+    </div>
+  );
   return (
     <header
       className="site-header"
@@ -116,7 +136,9 @@ export function Header() {
         <nav className="desktop-nav" aria-label="Navigasi utama">
           {standardLinks.slice(0, 1)}
           {trenNavigation}
-          {standardLinks.slice(1)}
+          {standardLinks.slice(1, 3)}
+          {coffeeNavigation}
+          {standardLinks.slice(4)}
         </nav>
       </div>
       <nav
@@ -135,7 +157,15 @@ export function Header() {
         <Link href="/meeting-room" onClick={() => setOpen(false)}>
           Meeting Room
         </Link>
-        {standardLinks.slice(1)}
+        {standardLinks.slice(1, 4)}
+        <Link
+          href="/galeri-kopi"
+          aria-current={path === "/galeri-kopi" ? "page" : undefined}
+          onClick={() => setOpen(false)}
+        >
+          Galeri Tentang Kopi
+        </Link>
+        {standardLinks.slice(4)}
       </nav>
       <noscript>
         <nav className="noscript-nav" aria-label="Navigasi alternatif">
@@ -148,6 +178,7 @@ export function Header() {
               {link.label}
             </a>
           ))}
+          <Link href="/galeri-kopi">Galeri Tentang Kopi</Link>
         </nav>
       </noscript>
     </header>

@@ -133,6 +133,7 @@ img {
   gap: 5px;
 }
 .nav-dropdown-menu {
+  color: #f2ece2;
   position: absolute;
   top: calc(100% + 2px);
   left: -10px;
@@ -189,6 +190,9 @@ img {
   gap: 8px;
 }
 .mobile-nav {
+  max-height: calc(100dvh - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 18px 24px 28px;
   border-top: 1px solid var(--line);
   text-align: center;
