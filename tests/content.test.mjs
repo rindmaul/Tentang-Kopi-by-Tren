@@ -8,17 +8,30 @@ const categories = JSON.parse(
   ).replace(/^\uFEFF/, ""),
 );
 const items = categories.flatMap((category) => category.items);
-test("menu matches the approved source and sausage correction", () => {
-  assert.equal(categories.length, 5);
-  assert.equal(items.length, 58);
+test("menu covers all six groups in the supplied Daftar Menu sheet", () => {
+  assert.equal(categories.length, 6);
+  assert.equal(items.length, 72);
+  assert.deepEqual(
+    categories.map((category) => category.items.length),
+    [14, 16, 10, 9, 8, 15],
+  );
   assert.equal(new Set(items.map((item) => item.id)).size, items.length);
-  const sausage = items.filter((item) => item.name === "Fried Sausage");
+  const sausage = items.filter((item) => item.id === "camilan-fried-sausage");
   assert.equal(sausage.length, 1);
   assert.equal(sausage[0].price, 15000);
   for (const item of items) {
     assert.ok(Number.isInteger(item.price) && item.price > 0);
     if (item.maxPrice) assert.ok(item.maxPrice >= item.price);
   }
+});
+test("additional rows and mixed-format source prices are preserved", () => {
+  const byId = Object.fromEntries(items.map((item) => [item.id, item]));
+  assert.equal(byId["makanan-doubel-indomie-varian-telur"].price, 20000);
+  assert.equal(byId["camilan-paket-fried-sausage"].price, 18000);
+  assert.equal(byId["tambahan-gula-cair"].price, 2500);
+  assert.equal(byId["tambahan-extra-shoot-espresso"].price, 7000);
+  assert.equal(byId["camilan-varian-pastry"].price, 10000);
+  assert.equal(byId["camilan-varian-pastry"].maxPrice, 25000);
 });
 test("featured prices are consistent with the first menu", () => {
   for (const [id, price] of [
