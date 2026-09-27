@@ -1,0 +1,244 @@
+.gallery {
+  --gallery-background: #21140d;
+  --gallery-text: #f2ece2;
+  --gallery-muted: #c8ad93;
+  min-height: 100dvh;
+  padding: 126px 4.5vw 88px;
+  background: var(--gallery-background);
+  color: var(--gallery-text);
+}
+
+.container {
+  max-width: 1400px;
+  margin-inline: auto;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  margin: 0 3% 38px;
+}
+
+.eyebrow {
+  margin-bottom: 14px;
+  color: var(--gallery-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+}
+
+/* The reference uses editorial serif headlines; Georgia also appears in the coffee chapter. */
+.intro h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(56px, 5.7vw, 82px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+}
+
+.subtitle {
+  margin-top: 12px;
+  font-size: clamp(16px, 1.5vw, 21px);
+  font-weight: 300;
+}
+
+.description {
+  max-width: 430px;
+  padding-left: 36px;
+  border-left: 1px solid #c8ad934d;
+  color: var(--gallery-muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* A compact collage, with the lower portrait layered over the panoramic closing photo. */
+.collage {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  grid-template-rows: repeat(24, clamp(18px, 1.85vw, 28px));
+  gap: 12px;
+  isolation: isolate;
+}
+
+.photo {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #372a21;
+}
+
+.photo img {
+  object-fit: cover;
+}
+
+.firstLandscape {
+  grid-column: 2 / 12;
+  grid-row: 2 / 10;
+}
+
+.firstPortrait {
+  grid-column: 12 / 17;
+  grid-row: 1 / 10;
+}
+
+.secondLandscape {
+  grid-column: 17 / 25;
+  grid-row: 6 / 14;
+}
+
+.secondPortrait {
+  grid-column: 4 / 9;
+  grid-row: 10 / 19;
+  z-index: 1;
+  outline: 8px solid var(--gallery-background);
+}
+
+.statement {
+  grid-column: 9 / 17;
+  grid-row: 10 / 17;
+  align-self: center;
+  text-align: center;
+}
+
+.statement h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(27px, 2.9vw, 44px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+}
+
+.statement em {
+  font-weight: 400;
+}
+
+.statement p {
+  max-width: 230px;
+  margin: 24px auto 0;
+  color: var(--gallery-muted);
+  font-size: 11px;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+}
+
+.wide {
+  grid-column: 1 / -1;
+  grid-row: 17 / 25;
+}
+
+.wide img {
+  object-position: center 61%;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .intro {
+    gap: 24px;
+    margin-inline: 0;
+  }
+
+  .description {
+    padding-left: 24px;
+    font-size: 14px;
+  }
+
+  .collage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .firstLandscape,
+  .secondLandscape {
+    grid-column: 1;
+    grid-row: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  .firstPortrait,
+  .secondPortrait {
+    grid-column: 2;
+    grid-row: auto;
+    aspect-ratio: 3 / 4;
+  }
+
+  .secondLandscape {
+    grid-row: 3;
+  }
+
+  .statement {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-block: 24px;
+  }
+
+  .statement h2 {
+    font-size: 44px;
+  }
+
+  .secondPortrait {
+    grid-row: 3;
+    outline: 0;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    aspect-ratio: 2 / 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .gallery {
+    padding: 112px 24px 56px;
+  }
+
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin: 0 0 32px;
+  }
+
+  .description {
+    max-width: 440px;
+    padding-left: 0;
+    border: 0;
+    font-size: 14px;
+  }
+
+  .collage {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .photo {
+    aspect-ratio: 16 / 9;
+  }
+
+  .firstPortrait,
+  .secondPortrait {
+    aspect-ratio: 3 / 4;
+  }
+
+  .secondPortrait {
+    outline: 0;
+  }
+
+  .statement {
+    align-self: stretch;
+    padding-block: 24px;
+  }
+
+  .statement h2 {
+    font-size: clamp(29px, 7.6vw, 48px);
+  }
+
+  .statement p {
+    margin-top: 20px;
+  }
+}
