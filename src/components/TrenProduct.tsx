@@ -151,7 +151,6 @@ export function TrenProduct() {
             ))}
           </div>
           <div className={s.selectedProduct} aria-live="polite">
-            <p className={s.productColor}>{product.accent}</p>
             <h3>{product.name}</h3>
             <p>{product.copy}</p>
           </div>

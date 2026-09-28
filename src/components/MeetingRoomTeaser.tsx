@@ -16,8 +16,7 @@ export function MeetingRoomTeaser() {
         <span>MEETING ROOM TREN</span>
       </div>
       <div className={s.meetingTeaserCopy}>
-        <p className={s.label}>RUANG UNTUK BERKUMPUL</p>
-        <h3 id="meeting-teaser-title">Satu ruang untuk banyak ide.</h3>
+        <h3 id="meeting-teaser-title">Meeting Room by TREN</h3>
         <p>
           Meeting, gathering, arisan, hingga acara spesial dalam ruang indoor
           maupun outdoor yang siap disesuaikan dengan kebutuhanmu.

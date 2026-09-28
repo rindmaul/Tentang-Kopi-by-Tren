@@ -441,12 +441,21 @@
   letter-spacing: -0.02em;
   margin-bottom: 15px;
 }
-.productColor {
-  color: #c9a24a !important;
-  font-size: 12px !important;
+.selectedProduct .productColor {
+  color: #c9a24a;
+  font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   margin-bottom: 7px;
+}
+.selectedProduct .productColor[data-accent="Biru"] {
+  color: #60a5fa;
+}
+.selectedProduct .productColor[data-accent="Kuning"] {
+  color: #facc15;
+}
+.selectedProduct .productColor[data-accent="Hijau"] {
+  color: #4ade80;
 }
 .selectedProduct p {
   color: #bbb;
@@ -633,7 +642,9 @@
 .galleryCard img {
   object-fit: cover;
   filter: saturate(0.78) contrast(1.05);
-  transition: transform 500ms ease, filter 500ms ease;
+  transition:
+    transform 500ms ease,
+    filter 500ms ease;
 }
 .galleryCard::after {
   content: "";
