@@ -23,21 +23,21 @@ type BranchPhoto = {
 const branchGallery: BranchPhoto[] = [
   {
     image:
-      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.51.jpeg",
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/foto%201.jpeg",
     alt: "Sudut dinding kayu dengan logo TREN dan kursi kayu",
     featured: true,
     position: "50% 0%",
   },
   {
     image:
-      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.56.jpeg",
+      "/images/foto-foto/foto%20foto/Galeri%20Tren/foto%208.jpeg",
     alt: "Ruangan presentasi TREN dengan TV dan logo TREN",
   },
   {
     image:
-      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/WhatsApp%20Image%202026-09-26%20at%2009.26.563.jpeg",
-    alt: "Ruang pertemuan TREN dengan kursi dan logo TREN di dinding",
-    position: "75% 50%",
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/foto%203%20perangkat%20tren.jpeg",
+    alt: "Perangkat TREN di atas meja kayu",
+    position: "75% 55%",
   },
 ];
 export function TrenPartnership() {

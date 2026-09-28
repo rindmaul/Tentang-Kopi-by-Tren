@@ -90,7 +90,6 @@ export function Footer() {
         <Link href="/" className="footer-brand">
           Tentang Kopi<span>by TREN</span>
         </Link>
-        <p>Kopi, pertemuan, dan percakapan.</p>
         <a href={site.tren} className="text-link">
           Kenali TREN
           <ArrowRightIcon size={18} aria-hidden="true" />
