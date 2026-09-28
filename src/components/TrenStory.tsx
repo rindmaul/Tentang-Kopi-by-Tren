@@ -133,7 +133,7 @@ export function TrenStory() {
             <h3>Koneksi yang membaca sekitar.</h3>
             <p>
               Saat kondisi jaringan berubah, TREN mencari opsi yang paling
-              kuat agar koneksi tetap terasa lancar—tanpa langkah tambahan dari
+              kuat agar koneksi tetap terasa lancar tanpa langkah tambahan dari
               pengguna.
             </p>
             <div className={s.techTags}>
