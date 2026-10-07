@@ -6,3 +6,8 @@ out/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+
+# Backend Go
+backend/.env
+backend/api
+backend/bin/

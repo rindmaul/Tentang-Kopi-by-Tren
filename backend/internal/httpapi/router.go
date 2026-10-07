@@ -1,0 +1,25 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/tentang-kopi/backend/internal/config"
+	"github.com/tentang-kopi/backend/internal/dokunotify"
+)
+
+// NewRouter menyusun seluruh route.
+//
+// Pola routing memakai prefix literal, bukan wildcard, supaya jelas endpoint
+// mana yang ada. Tidak ada route yang dibuat dari input user.
+func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", h.Health)
+	mux.HandleFunc("GET /v1/menu", h.Menu)
+	mux.HandleFunc("GET /v1/site", h.Site)
+	mux.HandleFunc("POST /v1/orders", h.CreateOrder)
+	mux.HandleFunc("GET /v1/orders/{id}", h.GetOrder)
+	if notify != nil {
+		mux.HandleFunc("POST /v1/payments/doku/notification", notify.Serve)
+	}
+	return logging(cors(mux, cfg.AllowedOrigins))
+}

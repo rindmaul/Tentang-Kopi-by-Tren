@@ -1,0 +1,30 @@
+{
+  "name": "Tentang Kopi by TREN",
+  "address": "Ruko Allerton Lane Blok CCI No.02, Sawah Lima, Ciputat, Serua Indah, Tangerang Selatan, Banten 15413, Indonesia.",
+  "instagram": "https://www.instagram.com/tentangkopibytren/",
+  "whatsapp": null,
+  "maps": null,
+  "hours": [
+    {
+      "day": "Senin–Kamis",
+      "time": "10.00–21.00"
+    },
+    {
+      "day": "Jumat",
+      "time": "10.00–22.00"
+    },
+    {
+      "day": "Sabtu",
+      "time": "08.00–22.00"
+    },
+    {
+      "day": "Minggu",
+      "time": "08.00–21.00"
+    }
+  ],
+  "featuredIds": [
+    "kopi-dingin-palm-sugar-coffee-latte",
+    "makanan-nasi-ayam-lombok-ijo",
+    "non-kopi-ice-chocolate"
+  ]
+}
