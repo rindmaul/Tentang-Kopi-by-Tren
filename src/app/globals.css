@@ -88,10 +88,6 @@ img {
   background: linear-gradient(#0b0b0b85, #0b0b0b00);
   transition: background-color 0.25s;
 }
-.site-header.solid {
-  background: #171816fa;
-  border-bottom: 1px solid #ffffff0d;
-}
 .header-grid {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -147,7 +143,9 @@ img {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity 180ms ease, transform 180ms ease;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
 }
 .site-header .desktop-nav .nav-dropdown-menu a {
   padding: 8px 10px;
@@ -160,24 +158,6 @@ img {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
-}
-.kopi-logo {
-  width: 60px;
-  height: 43px;
-  object-fit: contain;
-  background: white;
-  border-radius: 2px;
-}
-.tren-logo {
-  width: 82px;
-  height: 30px;
-  object-fit: contain;
-  mix-blend-mode: screen;
-}
-.brand-cross {
-  font-size: 20px;
-  color: #eee2d1;
-  font-weight: 300;
 }
 .mobile-toggle {
   display: none;
@@ -215,67 +195,6 @@ img {
   justify-content: center;
   flex-wrap: wrap;
 }
-.hero {
-  position: relative;
-  overflow: clip;
-  min-height: min(900px, 100svh);
-  display: grid;
-  place-items: center;
-  isolation: isolate;
-  background: #30251d;
-}
-.hero-photo {
-  object-fit: cover;
-  object-position: 50% 45%;
-  z-index: -3;
-}
-.hero-shade {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background:
-    linear-gradient(
-      180deg,
-      #15130f35 0%,
-      #15130f40 30%,
-      #14120f55 65%,
-      #171816 100%
-    ),
-    linear-gradient(90deg, #15130f20, #15130f08 50%, #15130f20);
-}
-.hero-content {
-  padding: 110px 24px 100px;
-  width: 100%;
-  text-align: center;
-}
-.hero h1 {
-  font-size: clamp(64px, 8.7vw, 126px);
-  font-weight: 300;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
-  text-shadow: 0 3px 30px #00000028;
-}
-.hero h1 span {
-  display: block;
-  font-size: 21px;
-  letter-spacing: 0.2em;
-  font-weight: 400;
-  line-height: 1.4;
-  margin-top: 21px;
-}
-.hero p {
-  font-size: 18px;
-  color: #f2eae0;
-  letter-spacing: 0.015em;
-  margin-top: 30px;
-}
-.hero-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 32px;
-}
 .button {
   display: inline-flex;
   min-height: 48px;
@@ -302,21 +221,6 @@ img {
 }
 .button-primary:hover {
   background: #e6c59f;
-}
-.button-secondary {
-  color: var(--text);
-  background: #1b181448;
-  border-color: #f1e9df75;
-}
-.button-secondary:hover {
-  background: #1b1814a6;
-  border-color: var(--text);
-}
-.hero-end {
-  position: absolute;
-  bottom: 0;
-  height: 2px;
-  width: 100%;
 }
 .eyebrow {
   display: block;
@@ -348,134 +252,6 @@ h2 {
 .text-link:hover {
   color: var(--accent);
   border-color: var(--accent);
-}
-.tren-section {
-  padding-top: 94px;
-  padding-bottom: 110px;
-}
-.tren-grid {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  align-items: center;
-  gap: 90px;
-}
-.tren-copy p {
-  font-size: 18px;
-  color: var(--muted);
-  line-height: 1.7;
-  max-width: 440px;
-  margin-top: 25px;
-  margin-bottom: 26px;
-}
-.tren-mark {
-  padding: 70px 30px;
-  text-align: center;
-  border-left: 1px solid var(--line);
-}
-.tren-mark img {
-  margin: 0 auto 34px;
-  width: min(310px, 85%);
-  height: auto;
-  mix-blend-mode: screen;
-}
-.tren-services {
-  display: flex;
-  justify-content: center;
-  gap: 30px;
-  color: #e6e2dc;
-  font-size: 15px;
-}
-.tren-mark p {
-  color: #b3ada5;
-  font-size: 13px;
-  margin-top: 23px;
-}
-.story-section {
-  background: linear-gradient(var(--background), #211e19 55%, #211e19);
-  padding-top: 100px;
-}
-.story-intro {
-  margin-bottom: 64px;
-}
-.story-intro h2 {
-  font-size: clamp(36px, 4vw, 56px);
-}
-.story-intro span {
-  color: #c6b49c;
-}
-.story-grid {
-  display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
-  gap: 82px;
-  align-items: center;
-}
-.interior-frame {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 1.12;
-  border-radius: 8px;
-  background: #353025;
-}
-.interior-frame img {
-  object-fit: cover;
-  object-position: 63% 43%;
-  transform: scale(1.3);
-}
-.story-copy h3 {
-  font-size: 32px;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-  margin-bottom: 23px;
-}
-.story-copy p {
-  font-size: 17px;
-  color: var(--muted);
-  line-height: 1.75;
-  margin-bottom: 22px;
-}
-.story-arrow {
-  color: var(--accent);
-  margin-bottom: 33px;
-}
-.featured-section {
-  background: #211e19;
-}
-.featured-heading p {
-  margin-top: 22px;
-  color: var(--muted);
-  font-size: 18px;
-}
-.featured-list {
-  margin: 54px 0 28px;
-}
-.featured-item {
-  display: grid;
-  grid-template-columns: 140px 1fr auto 30px;
-  align-items: center;
-  gap: 28px;
-  border-bottom: 1px solid var(--line);
-  padding: 28px 0;
-  transition: color 0.2s;
-}
-.featured-item:first-child {
-  border-top: 1px solid var(--line);
-}
-.featured-item:hover {
-  color: var(--accent);
-}
-.featured-category {
-  font-size: 13px;
-  color: var(--muted);
-}
-.featured-item h3 {
-  font-size: clamp(22px, 2.6vw, 34px);
-  font-weight: 300;
-  letter-spacing: -0.02em;
-}
-.featured-price {
-  font-size: 17px;
-  font-weight: 400;
-  white-space: nowrap;
 }
 .visit {
   background: linear-gradient(#211e19, #1b1a17);
@@ -602,59 +378,6 @@ h2 {
 .page-intro .button {
   margin-top: 28px;
 }
-.category-nav {
-  display: flex;
-  gap: 12px 30px;
-  flex-wrap: wrap;
-  padding-bottom: 34px;
-  border-bottom: 1px solid var(--line);
-}
-.category-nav a {
-  padding: 10px 0;
-  font-size: 15px;
-  color: var(--accent);
-}
-.category-nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 7px;
-}
-.menu-category {
-  padding-top: 65px;
-  scroll-margin-top: 100px;
-}
-.menu-category h2 {
-  font-size: 34px;
-  margin-bottom: 30px;
-}
-.menu-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 70px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.menu-grid li {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  font-size: 17px;
-  padding: 14px 0;
-  color: #e3ded6;
-}
-.menu-price {
-  color: var(--accent);
-  white-space: nowrap;
-  font-size: 15px;
-  padding-top: 2px;
-}
-.page-closing {
-  padding: 75px 0;
-}
-.page-closing p {
-  font-size: 24px;
-  margin-bottom: 15px;
-}
 .about-grid {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -680,19 +403,6 @@ h2 {
   html {
     scroll-behavior: smooth;
   }
-  .hero-content {
-    animation: hero-in 0.9s ease-out both;
-  }
-  @keyframes hero-in {
-    from {
-      opacity: 0.35;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 }
 @media (min-width: 901px) {
   .mobile-nav {
@@ -709,18 +419,6 @@ h2 {
   .desktop-nav {
     gap: 25px;
   }
-  .kopi-logo {
-    width: 48px;
-    height: 34px;
-  }
-  .tren-logo {
-    width: 66px;
-    height: 24px;
-  }
-  .tren-grid,
-  .story-grid {
-    gap: 48px;
-  }
   .visit-grid {
     gap: 70px;
   }
@@ -736,24 +434,11 @@ h2 {
   .mobile-toggle {
     display: flex;
   }
-  .hero {
-    min-height: 88svh;
-  }
-  .hero h1 {
-    font-size: clamp(64px, 11vw, 98px);
-  }
-  .featured-item {
-    grid-template-columns: 100px 1fr auto 25px;
-    gap: 18px;
-  }
   .footer-grid {
     grid-template-columns: 1fr auto;
   }
   .footer-grid p {
     display: none;
-  }
-  .menu-grid {
-    gap: 0 35px;
   }
   .inner-page {
     padding-top: 72px;
@@ -766,109 +451,15 @@ h2 {
   .section-pad {
     padding-block: 70px;
   }
-  .hero {
-    min-height: 88svh;
-  }
-  .hero-photo {
-    object-position: 50% 43%;
-    transform: scale(1.35);
-    transform-origin: 50% 30%;
-  }
-  .hero-shade {
-    background: linear-gradient(180deg, #14120f35, #14120f65 45%, #171816 100%);
-  }
-  .hero-content {
-    padding: 110px 18px 70px;
-  }
-  .hero h1 {
-    font-size: clamp(48px, 12vw, 76px);
-    letter-spacing: -0.045em;
-  }
-  .hero h1 span {
-    font-size: 16px;
-    margin-top: 17px;
-  }
-  .hero p {
-    font-size: 15px;
-    margin-top: 28px;
-  }
-  .hero-actions {
-    gap: 10px;
-    margin-top: 27px;
-  }
   .button {
     padding: 12px 17px;
     gap: 14px;
     font-size: 13px;
   }
-  .tren-grid,
-  .story-grid,
   .visit-grid,
   .about-grid {
     grid-template-columns: 1fr;
     gap: 40px;
-  }
-  .tren-copy p {
-    font-size: 17px;
-  }
-  .tren-mark {
-    padding: 30px 0 10px;
-    border: none;
-    text-align: left;
-  }
-  .tren-mark img {
-    width: 210px;
-    margin: 0 0 24px;
-  }
-  .tren-services {
-    justify-content: flex-start;
-  }
-  .story-intro {
-    margin-bottom: 36px;
-  }
-  .story-intro h2 {
-    font-size: 34px;
-  }
-  .story-grid {
-    gap: 33px;
-  }
-  .interior-frame {
-    aspect-ratio: 1.12;
-  }
-  .story-arrow {
-    display: none;
-  }
-  .story-copy h3 {
-    font-size: 30px;
-  }
-  .featured-list {
-    margin-top: 34px;
-  }
-  .featured-item {
-    grid-template-columns: 1fr auto;
-    gap: 11px 12px;
-    padding: 24px 0;
-  }
-  .featured-category {
-    grid-column: 1;
-    font-size: 12px;
-  }
-  .featured-item h3 {
-    grid-row: 2;
-    font-size: 25px;
-  }
-  .featured-price {
-    grid-column: 1;
-    grid-row: 3;
-    font-size: 15px;
-    color: var(--accent);
-  }
-  .featured-item > svg {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .featured-heading p {
-    font-size: 16px;
   }
   .visit h2 {
     margin-bottom: 40px;
@@ -899,22 +490,6 @@ h2 {
   .page-intro p {
     font-size: 17px;
   }
-  .menu-grid {
-    grid-template-columns: 1fr;
-  }
-  .menu-grid li {
-    font-size: 16px;
-    gap: 16px;
-  }
-  .category-nav {
-    gap: 6px 24px;
-  }
-  .menu-category {
-    padding-top: 46px;
-  }
-  .menu-category h2 {
-    font-size: 30px;
-  }
   .about-copy h2 {
     font-size: 33px;
   }
@@ -932,28 +507,8 @@ h2 {
   .container {
     padding-inline: 18px;
   }
-  .hero h1 {
-    font-size: 46px;
-  }
-  .hero-actions {
-    flex-direction: column;
-  }
-  .hero-actions .button {
-    width: 165px;
-  }
   .page-intro h1 {
     font-size: 41px;
-  }
-  .menu-grid li {
-    font-size: 15px;
-  }
-  .menu-price {
-    font-size: 13px;
-  }
-}
-@media (max-height: 550px) and (orientation: landscape) {
-  .hero {
-    min-height: 540px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

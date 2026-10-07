@@ -1,1 +1,0 @@
-Blender 5.2.2 LTS | background scripting OK
