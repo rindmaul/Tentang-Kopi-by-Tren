@@ -1,7 +1,7 @@
 // Package model berisi tipe domain dan kontrak API.
 //
 // Bentuk di sini adalah bentuk yang dikontrak dengan frontend
-// (src/content/site.ts dan src/content/menu.json). Jangan ubah nama field
+// (src/content/types.ts dan parser API frontend). Jangan ubah nama field
 // tanpa memperbarui FEATURE.md dan handoff.
 package model
 

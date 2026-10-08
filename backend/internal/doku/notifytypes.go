@@ -1,77 +1,128 @@
 package doku
 
-// StatusResponse adalah respons Check Status SNAP.
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// wib adalah zona waktu yang dipakai DOKU pada expired_date dan created_date.
+//
+// DOKU mengirim waktu dalam WIB (UTC+7), bukan UTC. Menganggapnya UTC membuat
+// masa berlaku VA bergeser tujuh jam.
+var wib = time.FixedZone("WIB", 7*60*60)
+
+// StatusResponse adalah respons Check Status DOKU non-SNAP.
+//
+// HTTP Notification memakai skema yang sama persis, jadi type ini juga dipakai
+// untuk notifikasi lewat alias Notification. Field tidak dideklarasikan ketat:
+// DOKU menyatakan field baru bisa ditambahkan kapan saja.
 type StatusResponse struct {
-	ResponseCode    string      `json:"responseCode"`
-	ResponseMessage string      `json:"responseMessage"`
-	Data            *StatusData `json:"data"`
+	Order              OrderStatus          `json:"order"`
+	Transaction        Transaction          `json:"transaction"`
+	Service            ServiceID            `json:"service"`
+	Acquirer           ServiceID            `json:"acquirer"`
+	Channel            ServiceID            `json:"channel"`
+	VirtualAccountInfo VirtualAccountStatus `json:"virtual_account_info"`
 }
 
-// StatusData adalah pembungkus data pada respons check status.
-type StatusData struct {
-	Order       *StatusOrder       `json:"order"`
-	VA          *VirtualAccount    `json:"virtualAccountData"`
-	Transaction *TransactionStatus `json:"transaction"`
+// Notification adalah payload HTTP Notification DOKU.
+type Notification = StatusResponse
+
+// ServiceID adalah pembungkus {"id": ...} untuk service, acquirer, dan channel.
+type ServiceID struct {
+	ID string `json:"id"`
 }
 
-// StatusOrder adalah order pada respons check status.
-type StatusOrder struct {
+// OrderStatus adalah order pada respons dan notifikasi DOKU.
+//
+// Field identitasnya `invoice_number`, bukan `id`. Versi lama memakai `id` dan
+// membuat notifikasi tidak pernah menemukan order.
+type OrderStatus struct {
 	InvoiceNumber string `json:"invoice_number"`
-	Amount        string `json:"amount"`
+	Amount        Amount `json:"amount"`
 }
 
-// VirtualAccount adalah data virtual account pada check status.
-type VirtualAccount struct {
-	PaymentFlagReason struct {
-		English   string `json:"english"`
-		Indonesia string `json:"indonesia"`
-	} `json:"paymentFlagReason"`
-	VirtualAccountNo string `json:"virtualAccountNo"`
-	PaidAmount       Amount `json:"paidAmount"`
+// Transaction adalah status transaksi terakhir beserta waktu completion.
+type Transaction struct {
+	Status            string `json:"status"`
+	Date              string `json:"date"`
+	OriginalRequestID string `json:"original_request_id"`
 }
 
-// TransactionStatus adalah status transaksi terakhir.
-type TransactionStatus struct {
-	Status       string `json:"status"`
-	StatusDesc   string `json:"transactionStatusDesc"`
-	OriginalCode string `json:"originalResponseCode"`
+// VirtualAccountStatus adalah detail virtual account pada respons dan
+// notifikasi.
+type VirtualAccountStatus struct {
+	VirtualAccountNumber string `json:"virtual_account_number"`
+	CreatedDate          string `json:"created_date"`
+	ExpiredDate          string `json:"expired_date"`
+	ReusableStatus       bool   `json:"reusable_status"`
 }
 
-// Amount adalah nilai uang berformat dua desimal dari DOKU.
-type Amount struct {
-	Value    string `json:"value"`
-	Currency string `json:"currency"`
+// ExpiresAt mengubah expired_date DOKU menjadi RFC3339 UTC.
+//
+// Mengembalikan string kosong kalau DOKU tidak mengirimnya atau formatnya tidak
+// dikenali, supaya pemanggil memakai expiry miliknya sendiri.
+func (v VirtualAccountStatus) ExpiresAt() string {
+	if v.ExpiredDate == "" {
+		return ""
+	}
+	t, err := time.ParseInLocation("20060102150405", v.ExpiredDate, wib)
+	if err != nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
-// Notification adalah payload notifikasi pembayaran DOKU.
-// Field tidak dimarshal ketat: DOKU boleh menambah field baru.
-type Notification struct {
-	Order struct {
-		ID     string `json:"id"`
-		Amount string `json:"amount"`
-		Status string `json:"status"`
-	} `json:"order"`
-	Payment struct {
-		Type    string `json:"type"`
-		Status  string `json:"status"`
-		Date    string `json:"date"`
-		Channel string `json:"channel"`
-	} `json:"payment"`
-	AdditionalInfo struct {
-		Channel   string `json:"channel"`
-		PaymentID string `json:"payment_id"`
-	} `json:"additional_info"`
+// Status transaksi DOKU non-SNAP.
+//
+// Penting: nilai ini adalah kata, bukan kode numerik. Kode numerik "00".."07"
+// milik skema lain dan tidak boleh dipakai di sini.
+const (
+	DokuStatusPending  = "PENDING"
+	DokuStatusSuccess  = "SUCCESS"
+	DokuStatusFailed   = "FAILED"
+	DokuStatusExpired  = "EXPIRED"
+	DokuStatusRefunded = "REFUNDED"
+	DokuStatusTimeout  = "TIMEOUT"
+	DokuStatusRedirect = "REDIRECT"
+)
+
+// Amount adalah nominal rupiah dari DOKU.
+//
+// DOKU tidak konsisten: sebagian channel mengirim angka (`150000`), sebagian
+// mengirim string dengan desimal (`"150000.00"`). Keduanya harus diterima;
+// kalau tidak, satu payload yang tidak dikenali dikira gagal parse dan order
+// menggantung selamanya.
+type Amount int64
+
+// UnmarshalJSON menerima angka maupun string, dengan atau tanpa desimal.
+func (a *Amount) UnmarshalJSON(raw []byte) error {
+	s := strings.TrimSpace(strings.Trim(string(raw), `"`))
+	if s == "" || s == "null" {
+		*a = 0
+		return nil
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		*a = Amount(n)
+		return nil
+	}
+	// Ada desimal: rupiah tidak pernah punya pecahan, jadi potong.
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return err
+	}
+	*a = Amount(int64(f))
+	return nil
 }
+
+// MarshalJSON selalu menulis angka, supaya signature stabil saat request
+// di-marshal ulang.
+func (a Amount) MarshalJSON() ([]byte, error) { return json.Marshal(int64(a)) }
 
 // Ack adalah balasan notifikasi. DOKU hanya butuh HTTP 200, body opsional.
 type Ack struct {
 	ResponseCode    string `json:"responseCode"`
 	ResponseMessage string `json:"responseMessage"`
 }
-
-// Kode status transaksi DOKU.
-const (
-	DokuStatusSuccess = "00"
-	DokuStatusPending = "03"
-	DokuStatusFailed  = "06"
-)

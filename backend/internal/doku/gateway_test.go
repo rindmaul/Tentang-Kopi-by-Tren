@@ -6,59 +6,48 @@ import (
 	"github.com/tentang-kopi/backend/internal/payments"
 )
 
-// TestFromDokuStatus memetakan kode status DOKU ke status internal.
+// TestFromDokuStatus memetakan transaction.status DOKU ke status internal.
+//
+// Nilai DOKU non-SNAP adalah kata. TIMEOUT dan REDIRECT belum final, jadi
+// keduanya pending dan bukan failed.
 func TestFromDokuStatus(t *testing.T) {
 	cases := map[string]payments.Status{
-		"00": payments.StatusPaid,
-		"01": payments.StatusPending,
-		"02": payments.StatusPending,
-		"03": payments.StatusPending,
-		"05": payments.StatusFailed,
-		"06": payments.StatusFailed,
-		"04": payments.StatusUnknown,
-		"07": payments.StatusUnknown,
-		"":   payments.StatusUnknown,
+		DokuStatusSuccess:  payments.StatusPaid,
+		DokuStatusPending:  payments.StatusPending,
+		DokuStatusTimeout:  payments.StatusPending,
+		DokuStatusRedirect: payments.StatusPending,
+		DokuStatusExpired:  payments.StatusExpired,
+		DokuStatusFailed:   payments.StatusFailed,
+		DokuStatusRefunded: payments.StatusRefunded,
+		"  success  ":      payments.StatusPaid,
+		"":                 payments.StatusUnknown,
+		"00":               payments.StatusUnknown,
+		"SEJAHTERA":        payments.StatusUnknown,
 	}
-	for code, want := range cases {
-		if got := FromDokuStatus(code); got != want {
-			t.Errorf("kode %q: harap %s, dapat %s", code, want, got)
+	for status, want := range cases {
+		if got := FromDokuStatus(status); got != want {
+			t.Errorf("status %q: harap %s, dapat %s", status, want, got)
 		}
 	}
 }
 
-// TestLatestStatusKosong memastikan respons tanpa data tidak panicked.
+// TestLatestStatusKosong memastikan respons tanpa transaksi memberi status
+// kosong, bukan panic.
 func TestLatestStatusKosong(t *testing.T) {
 	if got := latestStatus(nil); got != "" {
 		t.Fatalf("respons nil harus memberi status kosong, dapat %q", got)
 	}
 	if got := latestStatus(&StatusResponse{}); got != "" {
-		t.Fatalf("respons tanpa data harus memberi status kosong, dapat %q", got)
-	}
-	if got := latestStatus(&StatusResponse{Data: &StatusData{}}); got != "" {
-		t.Fatalf("data tanpa transaksi harus memberi status kosong, dapat %q", got)
+		t.Fatalf("respons tanpa transaksi harus memberi status kosong, dapat %q", got)
 	}
 }
 
 // TestLatestStatusPrefersTransaction memastikan status dibaca dari field
-// transaction ketika ada.
+// transaction.
 func TestLatestStatusPrefersTransaction(t *testing.T) {
-	res := &StatusResponse{Data: &StatusData{
-		Transaction: &TransactionStatus{Status: DokuStatusSuccess},
-	}}
+	res := &StatusResponse{Transaction: Transaction{Status: DokuStatusSuccess}}
 	if got := latestStatus(res); got != DokuStatusSuccess {
 		t.Fatalf("harap %s, dapat %q", DokuStatusSuccess, got)
-	}
-}
-
-// TestInvoiceNumberShape menjaga panjang nomor invoice tetap di bawah batas
-// DOKU yaitu 24 karakter.
-func TestInvoiceNumberShape(t *testing.T) {
-	got := NewInvoiceNumber()
-	if len(got) > 24 {
-		t.Fatalf("nomor invoice terlalu panjang (%d): %s", len(got), got)
-	}
-	if NewInvoiceNumber() == got {
-		t.Fatal("dua nomor invoice berturut-turut tidak boleh sama")
 	}
 }
 

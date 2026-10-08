@@ -9,7 +9,7 @@ import (
 
 // TestDuplicatePaidIgnored memastikan notifikasi ulang tidak menimpa paid.
 func TestDuplicatePaidIgnored(t *testing.T) {
-	store := &fakeStore{exists: true, order: model.Order{ID: "INV-1", Status: model.StatusPaid}}
+	store := &fakeStore{exists: true, order: model.Order{ID: "ord_INV-1", Status: model.StatusPaid, Total: 20000}}
 	h := &Handler{Verify: fakeVerify{}, Orders: store}
 	post(h.Serve, paidPayload())
 	if store.calls != 0 {
@@ -19,9 +19,9 @@ func TestDuplicatePaidIgnored(t *testing.T) {
 
 // TestPendingDoesNotOverwrite memastikan status pending tidak menimpa paid.
 func TestPendingDoesNotOverwrite(t *testing.T) {
-	store := &fakeStore{exists: true, order: model.Order{ID: "INV-1", Status: model.StatusPaid}}
+	store := &fakeStore{exists: true, order: model.Order{ID: "ord_INV-1", Status: model.StatusPaid, Total: 20000}}
 	h := &Handler{Verify: fakeVerify{}, Orders: store}
-	body := `{"order":{"id":"INV-1","status":"Pending"},"payment":{"status":"Pending"}}`
+	body := `{"order":{"invoice_number":"INV-1","amount":20000},"transaction":{"status":"PENDING"}}`
 	post(h.Serve, body)
 	if store.calls != 0 {
 		t.Fatal("notifikasi pending tidak boleh menimpa status paid")
@@ -30,9 +30,10 @@ func TestPendingDoesNotOverwrite(t *testing.T) {
 
 // TestUnknownFieldIgnored memastikan field tambahan DOKU tidak menggagalkan.
 func TestUnknownFieldIgnored(t *testing.T) {
-	store := &fakeStore{exists: true, order: model.Order{ID: "INV-1", Status: model.StatusPending}}
+	store := &fakeStore{exists: true, order: model.Order{ID: "ord_INV-1", Status: model.StatusPending, Total: 20000}}
 	h := &Handler{Verify: fakeVerify{}, Orders: store}
-	body := `{"order":{"id":"INV-1","status":"Paid"},"fieldBaru":{"x":1}}`
+	body := `{"order":{"invoice_number":"INV-1","amount":20000},"transaction":{"status":"SUCCESS"},` +
+		`"jdm":{"journey_id":"x"},"fieldBaru":{"x":1}}`
 	rec := post(h.Serve, body)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("field baru harus diterima, dapat %d", rec.Code)

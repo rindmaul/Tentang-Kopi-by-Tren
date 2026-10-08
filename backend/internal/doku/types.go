@@ -1,51 +1,47 @@
 package doku
 
-// PaymentRequest adalah body create invoice SNAP.
+// PaymentRequest adalah body POST /doku-virtual-account/v2/payment-code.
+//
+// Bentuk ini khusus DOKU Direct API non-SNAP. Field `id`, `items`, dan
+// `payment` milik halaman pembayaran dan DOKU VA tidak menerimanya.
 type PaymentRequest struct {
-	Order Order `json:"order"`
-	// Payment opsional. Biarkan kosong agar DOKU menampilkan seluruh channel
-	// yang diaktifkan di back office.
-	Payment *PaymentSettings `json:"payment,omitempty"`
+	Order              Order              `json:"order"`
+	VirtualAccountInfo VirtualAccountInfo `json:"virtual_account_info"`
+	Customer           *Customer          `json:"customer,omitempty"`
 }
 
-// Order adalah order pada body DOKU.
+// Order adalah order pada body non-SNAP.
+//
+// Field identitasnya `invoice_number`. Versi lama memakai `id`, dan DOKU
+// membalas dengan order yang tidak ditemukan karena kunci itu salah.
 type Order struct {
-	ID       string    `json:"id"`
-	Amount   int64     `json:"amount"`
-	Items    []Item    `json:"items,omitempty"`
-	Customer *Customer `json:"customer,omitempty"`
+	InvoiceNumber string `json:"invoice_number"`
+	Amount        int64  `json:"amount"`
 }
 
-// Item adalah satu baris item pada invoice.
-type Item struct {
-	ID       string `json:"id,omitempty"`
-	Name     string `json:"name"`
-	Price    int64  `json:"price,omitempty"`
-	Quantity int    `json:"quantity"`
+// VirtualAccountInfo mengatur masa berlaku dan teks yang tampil di atas nominal VA.
+//
+// ExpiredTime dalam **menit**, bukan jam. Salah satuan di sini membuat VA
+// berlaku 60x lebih lama atau lebih singkat dari yang diinginkan.
+type VirtualAccountInfo struct {
+	ExpiredTime    int    `json:"expired_time"`
+	ReusableStatus bool   `json:"reusable_status"`
+	Info1          string `json:"info1,omitempty"`
+	Info2          string `json:"info2,omitempty"`
+	Info3          string `json:"info3,omitempty"`
 }
 
-// Customer adalah data brief untuk halaman pembayaran DOKU.
+// Customer untuk non-SNAP hanya menerima nama dan email. Field first_name,
+// last_name, dan phone milik halaman pembayaran.
 type Customer struct {
-	FirstName string `json:"first_name,omitempty"`
-	Email     string `json:"email,omitempty"`
-	Phone     string `json:"phone,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Email string `json:"email,omitempty"`
 }
 
-// PaymentSettings mengatur perilaku halaman pembayaran.
-type PaymentSettings struct {
-	PaymentDueDate     int      `json:"payment_due_date,omitempty"`
-	PaymentMethodTypes []string `json:"payment_method_types,omitempty"`
-}
-
-// PaymentResponse adalah respons create invoice SNAP.
+// PaymentResponse adalah respons create payment code.
+//
+// DOKU hanya mengembalikan redirect_url. Tidak ada additional_info.expire_date
+// seperti pada SNAP, jadi masa berlaku berasal dari expired_time yang kita kirim.
 type PaymentResponse struct {
 	RedirectURL string `json:"redirect_url"`
-	Token       string `json:"token"`
-	// ResponseCode dan ResponseMessage hanya terisi pada sebagian respons DOKU.
-	ResponseCode    string `json:"response_code,omitempty"`
-	ResponseMessage string `json:"response_message,omitempty"`
-	AdditionalInfo  *struct {
-		ExpireDate     string `json:"expire_date,omitempty"`
-		ExpireDuration int    `json:"expire_duration,omitempty"`
-	} `json:"additional_info,omitempty"`
 }

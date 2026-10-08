@@ -1,7 +1,7 @@
 # Kontrak API Backend
 
-Status: kontrak ini sudah dipakai oleh kode di `backend/`. Frontend belum
-terhubung ke sana — pekerjaan connecting ke Next.js belum dilakukan.
+Status: kontrak ini dipakai oleh kode di `backend/`; frontend Next.js membaca
+`GET /v1/menu` dan `GET /v1/site` saat build.
 
 Semua respons JSON. Semua error memakai bentuk yang sama:
 
@@ -117,14 +117,14 @@ Jangan isi nilai tebakan tanpa konfirmasi pemilik.
 ```json
 {
   "order": {
-    "id": "ord_INV-20261007120000",
+    "id": "ord_20261007120000-3a3919a01",
     "items": [
-      { "menuId": "kopi-dingin-americana", "qty": 2, "unitPrice": 17500 }
+      { "menuId": "kopi-dingin-americano", "qty": 2, "unitPrice": 17500 }
     ],
     "total": 35000,
     "status": "pending",
     "channel": "va",
-    "invoiceNumber": "INV-20261007120000",
+    "invoiceNumber": "20261007120000-3a3919a01",
     "expiresAt": "2026-10-08T12:00:00Z",
     "createdAt": "2026-10-07T12:00:00Z"
   },
@@ -134,17 +134,27 @@ Jangan isi nilai tebakan tanpa konfirmasi pemilik.
 }
 ```
 
+`id` adalah `ord_` + `invoiceNumber`. Client menyimpan keduanya, tapi hanya
+`id` yang dipakai untuk `GET /v1/orders/{id}`.
+
 **Aturan yang tidak bisa ditawar**
 
 - Client **tidak** mengirim harga. `unitPrice` dan `total` selalu dihitung server
   dari katalog. Ada test yang menjaga hal ini.
 - `qty` minimal 1, maksimal 99 per item. Maksimal 50 item per pesanan.
 - `menuId` tidak boleh duplikat dalam satu pesanan.
-- `channel` harus salah satu dari `va`, `qris`, `ewallet`, `card`. Kosong berarti
-  `va`.
+- `channel` harus `"va"`. Kosong berarti `va`. `qris`, `ewallet`, dan `card`
+  **ditolak dengan 400** sampai masing-masing punya adapter DOKU sendiri.
+  Menerima channel yang tidak ada gateway-nya berarti customer diarahkan ke
+  metode pembayaran yang salah.
 - Body dengan field yang tidak dikenal ditolak dengan 400. Ini sengaja supaya
   salah kirim field ketahuan, bukan diam-diam diabaikan.
+- Body harus berisi tepat satu objek JSON. Dua objek berurutan ditolak dengan
+  400 — kalau tidak, decoder mengambil yang pertama dan mengabaikan sisanya.
 - Body maksimum 64 KB.
+- `invoiceNumber` berisi 14 digit timestamp UTC + 9 karakter acak, maksimal 24
+  karakter sesuai batas DOKU. Suffix acak wajib: presisi detik saja membuat dua
+  order dalam satu detik berbagi ID dan saling menimpa.
 
 **Status `order.status`**
 
@@ -159,12 +169,21 @@ Jangan isi nilai tebakan tanpa konfirmasi pemilik.
 
 **Status HTTP**
 
-| Kode | `error`           | Kapan                                    |
+| Kode | `error`           | Kapkan                                    |
 | ---- | ----------------- | ---------------------------------------- |
-| 400  | `invalid_order`   | Body tidak valid, `menuId` tidak dikenal |
-| 400  | `invalid_body`    | JSON rusak atau ada field asing          |
+| 400  | `invalid_order`   | Body tidak valid, `menuId` tidak dikenal, `channel` belum didukung |
+| 400  | `invalid_body`    | JSON rusak, ada field asing, atau lebih dari satu objek JSON |
 | 502  | `payment_failed`  | DOKU tidak bisa dihubungi atau menolak   |
 | 503  | `orders_disabled` | `DOKU_ENABLED=false`                     |
+
+Kalau DOKU menolak pembuatan pembayaran, order **tetap** tercatat dengan status
+`pending` lalu expired sendiri. Ini disengaja: menghapus order saat gateway
+gagal berarti pembayaran yang sebenarnya masuk belakangan tidak akan
+menemukannya.
+
+**Idempotency.** `POST /v1/orders` belum punya idempotency key. Retry dari
+client membuat order baru dengan invoice baru. Tambahkan sebelum pembayaran
+sungguhan dipakai.
 
 ## 5. GET /v1/orders/{id}
 
@@ -173,7 +192,8 @@ Jangan isi nilai tebakan tanpa konfirmasi pemilik.
 ```
 
 Backend mengecek status ke gateway untuk pesanan yang masih `pending`, lalu
-menyimpan hasilnya. Status final tidak pernah ditimpa.
+menyimpan hasilnya. Status final tidak pernah ditimpa. Kegagalan gateway tidak
+menggagalkan request ini: pesanan tetap bisa dibaca.
 
 | Kode | `error`           | Kapan        |
 | ---- | ----------------- | ------------ |
@@ -191,8 +211,26 @@ status pesanan tidak berubah. Notifikasi berulang untuk pesanan yang sudah
 Balasan sukses:
 
 ```json
-{ "responseCode": "2000700", "responseMessage": "notification diterima" }
+{ "responseCode": "2000700", "responseMessage": "success" }
 ```
+
+**Status balasan**
+
+| Kode | `responseCode` | Arti | DOKU mengulang? |
+| ---- | -------------- | ---- | -------------- |
+| 200  | `2000700`      | Notifikasi diproses | tidak |
+| 400  | `4000700`      | Body tidak terbaca | tidak |
+| 401  | `4000701`      | Signature salah | tidak |
+| 400  | `4000702`      | Payload tidak valid | tidak |
+| 503  | `5000700`      | Order belum tersedia atau nominal tidak cocok | **ya** |
+
+503 dipakai untuk order yang tidak ditemukan karena DOKU berhenti mencoba
+ulang setelah menerima 2xx. Membalas 200 untuk order yang tidak ada membuang
+pembayaran tanpa jejak.
+
+Endpoint ini hanya untuk DOKU Direct API non-SNAP dengan field
+`order.invoice_number` dan `transaction.status`. Ganti ke produk DOKU lain
+membuat handler harus ditulis ulang — jangan hanya mengganti nama field.
 
 Detail signature ada di [doku-integration.md](doku-integration.md).
 
@@ -216,8 +254,13 @@ sumber tunggal, importer itu bisa dihapus — jangan dihapus sebelum itu terjadi
 
 - **Poin untuk program loyalitas TREN.** Ada bagian "Reward & bonus" di
   halaman kemitraan, tapi belum ada mekanisme poin di kode mana pun.
-- **Refund.** Endpoint refund DOKU belum diimplementasikan.
+- **Refund.** Endpoint refund DOKU belum diimplementasikan. Status `refunded`
+  sudah bisa dibaca dari notifikasi dan polling, tapi refund belum bisa
+  dipicu dari backend.
 - **Reservasi meeting room.** Halaman `/meeting-room` hanya menampilkan info
   paket dan tombol kontak. Belum ada kalender atau slot.
 - **Rate limit.** Belum ada. Endpoint pembayaran perlu dibatasi sebelum live.
+- **Idempotency key.** `POST /v1/orders` belum punya. Retry client membuat
+  order dan invoice baru.
+- **Durability.** Order disimpan di RAM. Data hilang saat restart.
 - **Pagination.** `/v1/menu` mengembalikan seluruh katalog.

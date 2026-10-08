@@ -34,16 +34,19 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 
 // writeOrderError memetakan error domain ke status HTTP.
 func (h *Handler) writeOrderError(w http.ResponseWriter, err error) {
+	var notFound *order.ErrNotFound
 	var invalid *order.ErrInvalid
 	var payment *order.ErrPayment
 	switch {
+	case errors.As(err, &notFound):
+		writeError(w, http.StatusNotFound, "order_not_found", notFound.Message)
 	case errors.As(err, &invalid):
 		writeError(w, http.StatusBadRequest, "invalid_order", invalid.Message)
 	case errors.As(err, &payment):
-		h.Log.Error("pembayaran gagal", "error", payment.Err)
+		h.log().Error("pembayaran gagal", "error", payment.Err)
 		writeError(w, http.StatusBadGateway, "payment_failed", "pembayaran sedang tidak tersedia")
 	default:
-		h.Log.Error("buat order", "error", err)
+		h.log().Error("buat order", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "terjadi kesalahan")
 	}
 }

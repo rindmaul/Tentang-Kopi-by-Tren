@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// CreateInvoice membuat invoice pembayaran dan mengembalikan URL redirect.
+// CreateInvoice membuat virtual account DOKU dan mengembalikan URL redirect.
 //
 // Nominal dikirim dalam rupiah bulat; DOKU menambahkan desimal sendiri pada
 // respons, jadi jangan mengirim string.
@@ -15,14 +15,16 @@ func (c *Client) CreateInvoice(ctx context.Context, req PaymentRequest) (*Paymen
 	if err != nil {
 		return nil, fmt.Errorf("marshal request: %w", err)
 	}
-	res, err := c.do(ctx, "POST", pathCreateVA, body)
+	raw, err := c.do(ctx, "POST", pathCreateVA, body)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
 	var out PaymentResponse
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	if out.RedirectURL == "" {
+		return nil, &Error{StatusCode: 200, Message: "doku tidak mengembalikan redirect_url"}
 	}
 	return &out, nil
 }

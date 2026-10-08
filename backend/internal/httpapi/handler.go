@@ -4,6 +4,8 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -16,6 +18,17 @@ type Handler struct {
 	Catalog catalog.Repository
 	Orders  OrderCreator
 	Log     *slog.Logger
+}
+
+// log mengembalikan logger yang selalu bisa dipakai.
+//
+// Log boleh dikosongkan di test. Memanggil method pada *slog.Logger nil
+// memunculkan panic, jadi harus diganti di sini, bukan di setiap call site.
+func (h *Handler) log() *slog.Logger {
+	if h.Log == nil {
+		return slog.Default()
+	}
+	return h.Log
 }
 
 // OrderCreator membuat pesanan. Dipisah sebagai interface supaya handler
@@ -42,12 +55,19 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 
 // decodeBody membaca JSON dengan batas ukuran dan prohibits unknown field
 // supaya salah kirim field langsung ketahuan.
+//
+// Setelah satu objek terbaca, decoder harus menemukan EOF. Tanpa cek ini dua
+// JSON berurutan diterima dan hanya yang pertama dipakai.
 func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", "body tidak valid: "+err.Error())
+		return false
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid_body", "body harus berisi tepat satu objek JSON")
 		return false
 	}
 	return true

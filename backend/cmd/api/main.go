@@ -38,7 +38,12 @@ func run() error {
 	}
 	gateway := buildGateway(cfg)
 	store := orderStore()
-	svc := &orderService{Catalog: repo, Payments: gateway, Store: store}
+	svc := &orderService{
+		Catalog:  repo,
+		Payments: gateway,
+		Store:    store,
+		Expiry:   time.Duration(cfg.OrderExpiryHour) * time.Hour,
+	}
 	handler := &httpapi.Handler{Catalog: repo, Orders: svc, Log: slog.Default()}
 	return serve(cfg, handler, buildNotifier(cfg, store))
 }
@@ -49,7 +54,10 @@ func serve(cfg config.Config, h *httpapi.Handler, notify notifier) error {
 		Addr:              ":" + cfg.Port,
 		Handler:           httpapi.NewRouter(h, cfg, notify),
 		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -67,9 +75,14 @@ func serve(cfg config.Config, h *httpapi.Handler, notify notifier) error {
 }
 
 // Batas waktu server. ReadHeaderTimeout mencegah koneksi lambat dengan header
-// yang belum selesai menahan slot.
+// yang belum selesai menahan slot. ReadTimeout menutup celah setelah header
+// selesai: tanpa itu client bisa mengirim body selambat mungkin dan menahan
+// koneksi tanpa batas.
 const (
 	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 15 * time.Second
+	writeTimeout      = 30 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
+	maxHeaderBytes    = 32 << 10
 )

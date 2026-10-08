@@ -26,8 +26,11 @@ type SignatureVerifier interface {
 }
 
 // OrderStore menyimpan status pesanan.
+//
+// GetByInvoice wajib ada karena DOKU hanya mengirim invoice_number di
+// notifikasi, bukan id internal yang kita buat sendiri.
 type OrderStore interface {
-	Get(id string) (model.Order, bool)
+	GetByInvoice(invoiceNo string) (model.Order, bool)
 	UpdateStatus(id string, status model.Status, paidAt string)
 }
 
@@ -38,27 +41,35 @@ type OrderStore interface {
 func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 256<<10))
 	if err != nil {
-		writeAck(w, http.StatusBadRequest, "4000700", "bad_request", "body tidak dapat dibaca")
+		h.fail(err)
+		writeAck(w, http.StatusBadRequest, "4000700", "bad_request")
 		return
 	}
+	// Header DOKU non-SNAP tidak berawalan X-.
 	err = h.Verify.VerifyNotification(
-		r.Header.Get("X-Request-Id"),
-		r.Header.Get("X-Timestamp"),
+		r.Header.Get("Request-Id"),
+		r.Header.Get("Request-Timestamp"),
 		r.URL.Path,
 		body,
 		r.Header.Get("Signature"),
 	)
 	if err != nil {
 		h.fail(err)
-		writeAck(w, http.StatusUnauthorized, "4000701", "invalid_signature", "signature tidak valid")
+		writeAck(w, http.StatusUnauthorized, "4000701", "invalid_signature")
 		return
 	}
 	var notif doku.Notification
 	if err := decode(body, &notif); err != nil {
 		h.fail(err)
-		writeAck(w, http.StatusBadRequest, "4000702", "invalid_payload", "payload tidak valid")
+		writeAck(w, http.StatusBadRequest, "4000702", "invalid_payload")
 		return
 	}
-	h.apply(notif)
-	writeAck(w, http.StatusOK, "2000700", "success", "notification diterima")
+	if err := h.apply(notif); err != nil {
+		h.fail(err)
+		// 503 dengan 5000700 supaya DOKU mencoba lagi. 200 di sini berarti
+		// pembayaran hilang tanpa pernah tersimpan.
+		writeAck(w, http.StatusServiceUnavailable, "5000700", "processing_failed")
+		return
+	}
+	writeAck(w, http.StatusOK, "2000700", "success")
 }

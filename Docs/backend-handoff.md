@@ -1,7 +1,8 @@
 # Handoff: Integrasi Backend
 
-Status: kontrak backend sudah ada dan kodenya sudah ada di `backend/`. Yang belum
-dilakukan adalah **menyambungkan frontend ke API**.
+Status: frontend sudah terhubung ke `GET /v1/menu` dan `GET /v1/site` pada
+2026-10-07. Semua route tetap static prerender; fitur order/pembayaran di
+frontend belum dibuat.
 
 Baca dokumen ini sebelum menyentuh kode. Isi repo hanya bisa diverifikasi dengan
 membaca kode, bukan README.
@@ -19,14 +20,15 @@ Dokumen terkait:
 
 ### Frontend
 
-| Fakta                      | Bukti di kode                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------- |
-| 100% static prerender      | `next build` menghasilkan 9 route `○ (Static)`, tanpa route handler                |
-| Tidak ada API              | tidak ada `src/app/**/route.ts`, tidak ada `fetch`, tidak ada `"use server"`       |
-| Tidak ada env var aplikasi | satu-satunya `process.env` ada di `tests/*.mjs`                                    |
-| Data statis di repo        | `src/content/menu.json`, `src/content/site.ts`, `src/content/menu-presentation.ts` |
-| Importer menu              | `scripts/import-menu.py`, stdlib Python saja                                       |
-| Konfigurasi Next minimal   | `next.config.ts` satu baris                                                        |
+| Fakta                    | Bukti di kode                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| 100% static prerender    | `next build` menghasilkan 9 route `○ (Static)`                                 |
+| API dibaca saat build    | `src/content/menu.ts`, `site.ts`, dan `request-core.ts`                        |
+| Env hanya di server      | `BACKEND_URL`; pemeriksaan `.next/static` memastikan nilainya tidak terbundle  |
+| Payload divalidasi       | `src/content/api-parse.ts`; data rusak menghasilkan fallback yang terlihat     |
+| Sumber menu tunggal      | `backend/internal/catalog/data/menu.json`; JSON frontend lama sudah dihapus    |
+| Importer menu            | `scripts/import-menu.py` menulis seed backend dan menjaga metadata editorial   |
+| Data komponen interaktif | Server Component mengirim kategori sebagai props serializable ke MenuExplorer |
 
 Riwayat penting: repo ini pernah memakai `@react-three/fiber` dan `motion`, lalu
 keduanya dilepas pada commit `ae3701d`. Jangan menimpanya kembali tanpa alasan.
@@ -40,9 +42,9 @@ keduanya dilepas pada commit `ae3701d`. Jangan menimpanya kembali tanpa alasan.
 | Entry point | `backend/cmd/api/main.go`                                                                             |
 | Data        | in-memory, seed dari `backend/internal/catalog/data/*.json`                                           |
 | Order       | in-memory, hilang saat restart                                                                        |
-| DOKU        | terpasang tapi `DOKU_ENABLED=false` secara default                                                    |
+| DOKU        | Direct API non-SNAP, channel virtual account. `DOKU_ENABLED=false` secara default                   |
 | Endpoint    | `/healthz`, `/v1/menu`, `/v1/site`, `/v1/orders`, `/v1/orders/{id}`, `/v1/payments/doku/notification` |
-| Test        | 4 package, `go test ./...` hijau                                                                      |
+| Test        | 9 package + `internal/e2e`. `go test -race -shuffle=on ./...` hijau                              |
 
 ---
 
@@ -66,41 +68,33 @@ serializable, tidak ada akses `window`/`navigator`/WebGL saat render server.
 
 ---
 
-## 4. Pekerjaan yang tersisa
+## 4. Status integrasi dan pekerjaan yang tersisa
 
-### 4.1 Menyambungkan frontend ke API (prioritas utama)
+### 4.1 Menyambungkan frontend ke API — selesai
 
-Ganti sumber data statis dengan fetch ke backend. Titik sentuhnya:
+Implementasi yang sudah ada:
 
-| File                               | Yang perlu diubah                                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `src/content/site.ts`              | Ganti konstanta `site` dengan hasil `GET /v1/site`                                       |
-| `src/content/menu.json`            | Ganti dengan hasil `GET /v1/menu`                                                        |
-| `src/content/menu-presentation.ts` | Tags dan deskripsi sudah datang dari server. Yang tersisa hanya `menuPrice` (format `K`) |
-| `src/components/CoffeeFlavors.tsx` | Sumber gambar sudah dari API                                                             |
-| `src/app/menu/page.tsx`            | Featured item dikirim `featuredIds` dari `/v1/site`                                      |
-| `src/components/Shared.tsx`        | Blok `Visit`                                                                             |
-| `tests/content.test.mjs`           | Sudah menguji file JSON; sesuaikan ke sumber baru, jangan dihapus                        |
+- `GET /v1/menu` mengisi home, CoffeeFlavors, MenuExplorer, featured menu,
+  dan daftar harga penuh.
+- `GET /v1/site` mengisi blok Visit, tautan Instagram/WhatsApp, jam buka, dan
+  `featuredIds`.
+- Respons API dibaca saat build dengan `cache: "force-cache"`. Header cache
+  internal per-build mencegah cache build lama dipakai oleh build baru.
+- Kegagalan jaringan, HTTP 500, JSON rusak, atau field wajib hilang menghasilkan
+  fallback ramah pengguna; bukan halaman putih.
+- `menu-presentation.ts` dan `menu.json` frontend sudah dihapus; formatter harga
+  pindah ke `format.ts`, sedangkan deskripsi, tag, dan foto berasal dari backend.
 
-**Keputusan yang harus diambil lebih dulu:** data dibaca saat build atau saat
-request?
+Keputusan arsitektur: **dibaca saat build**. Perubahan menu terlihat setelah
+build ulang; request pengguna tidak bergantung pada backend dan semua route
+tetap static.
 
-- **Saat build** (`generateStaticParams` + fetch di server component): semua
-  halaman tetap static dan cepat, tapi `next build` gagal kalau backend mati,
-  dan perubahan menu baru terlihat setelah build ulang.
-- **Saat request** (`export const dynamic = 'force-dynamic'`): data selalu
-  segar, tapi semua halaman jadi dynamic dan Lighthouse bisa turun.
+### 4.2 Env var frontend — selesai
 
-Untuk situs marketing yang isinya jarang berubah, saat build hampir pasti lebih
-tepat. Jangan combines keduanya tanpa alasan.
-
-### 4.2 Env var frontend
-
-`.env.example` di root sudah menaruh daftar env backend. Untuk sisi Next.js,
-perlu tambahan:
+`.env.example` di root berisi:
 
 ```bash
-BACKEND_URL=http://localhost:8080
+BACKEND_URL=http://127.0.0.1:8080
 ```
 
 `BACKEND_URL` hanya boleh dibaca di server component. Jangan pernah
@@ -158,8 +152,22 @@ Backend:
 cd backend
 gofmt -l .           # harus kosong
 go vet ./...
-go test ./...
+go test -race -shuffle=on ./...
+go test -short ./...  # melewati test timeout di cmd/api yang makan 15 detik
 ```
+
+Toolchain: pakai Go dari `~/go/bin/go`. `/usr/local/go` di mesin ini rusak
+(source tree campuran) dan `go build` gagal untuk program apa pun.
+
+Test backend yang mengunci kontrak DOKU:
+
+- `internal/doku/contract_test.go` memeriksa path, nama header, dan bentuk body
+  terhadap server tiruan. Kalau adaptor kembali ke bentuk SNAP, test ini gagal.
+- `internal/doku/notifytypes_test.go` memakai payload notifikasi resmi yang
+  disalin dari dokumentasi DOKU sebagai fixture.
+- `internal/e2e/payment_test.go` menguji create → bayar → notifikasi → status
+  `paid` melewati semua lapisan sekaligus.
+- `cmd/api/main_test.go` menguji batas waktu server dengan koneksi body lambat.
 
 Pengekanan tambahan wajib untuk integrasi:
 
@@ -170,19 +178,30 @@ Pengekanan tambahan wajib untuk integrasi:
 - Uji bahwa `BACKEND_URL` dan `DOKU_SECRET_KEY` tidak bocor ke bundle browser.
   Cek hasil `next build`.
 
+Hasil terakhir 2026-10-07: seluruh perintah frontend dan backend di atas lulus,
+termasuk dua suite browser, 72 item menu, enam viewport, axe accessibility,
+fallback tanpa JavaScript, serta pemeriksaan rahasia di `.next/static`.
+
 ---
 
 ## 7. Batas yang diketahui dari backend
 
 Jujur soal ini, supaya tidak ditemukan saat produksi:
 
-- **Data hilang saat restart.** Catalog dan order in-memory.
+- **Data hilang saat restart.** Catalog dan order in-memory. Order sudah punya
+  unique constraint di memori (`PutIfAbsent` menolak invoice duplikat) tapi itu
+  hilang bersama proses.
 - **Tidak ada idempotency di `POST /v1/orders`.** Dua request identik membuat dua
-  pesanan. DOKU punya proteksinya sendiri, tapi itu belum cukup.
-- **DOKU belum pernah dites ke sandbox sungguhan.** Bentuk field respons bisa
-  berbeda dari dokumentasi.
-- **Channel baru terisi untuk virtual account.** QRIS dan e-wallet belum punya
-  implementasi lengkap.
+  pesanan dengan dua invoice. DOKU punya proteksinya sendiri, tapi itu belum
+  cukup.
+- **DOKU belum pernah dites ke sandbox sungguhan.** Contract test memakai server
+  tiruan dan fixture yang disalin dari dokumentasi resmi. Bentuk field dari
+  server sungguhan harus diverifikasi minimal satu kali sebelum live.
+- **Hanya virtual account yang didukung.** `qris`, `ewallet`, dan `card` ditolak
+  dengan 400. Menambahkannya berarti menulis adapter DOKU per channel.
+- **Tidak ada rate limit** pada `POST /v1/orders` maupun endpoint notifikasi.
+- **Polling status sinkron.** `GET /v1/orders/{id}` memanggil DOKU langsung,
+  sedangkan DOKU menyarankan jeda 60 detik setelah pembayaran.
 - **Tidak ada auth pada endpoint baca.** `/v1/menu` dan `/v1/site` terbuka.
 
 ---

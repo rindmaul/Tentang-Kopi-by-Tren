@@ -35,7 +35,7 @@ func buildGateway(cfg config.Config) payments.Gateway {
 		slog.Warn("DOKU nonaktif, pembayaran akan ditolak")
 		return payments.Disabled{}
 	}
-	return doku.NewGateway(newDokuClient(cfg))
+	return doku.NewGateway(newDokuClient(cfg), time.Duration(cfg.OrderExpiryHour)*time.Hour)
 }
 
 // newDokuClient membuat klien DOKU dari konfigurasi.

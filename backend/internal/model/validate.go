@@ -31,9 +31,12 @@ func (r *CreateOrderRequest) Validate() error {
 	if r.Channel == "" {
 		return nil
 	}
-	allowed := map[string]bool{"va": true, "qris": true, "ewallet": true, "card": true}
+	// Hanya va yang punya adapter. qris, ewallet, dan card dulu diterima di
+	// sini lalu dikirim sebagai VA, jadi client ducked payment yang salah.
+	// Tambahkan channel hanya ketika gateway-nya benar-benar ada.
+	allowed := map[string]bool{"va": true}
 	if !allowed[r.Channel] {
-		return fmt.Errorf("channel tidak dikenal: %s", r.Channel)
+		return fmt.Errorf("channel belum didukung: %s", r.Channel)
 	}
 	return nil
 }

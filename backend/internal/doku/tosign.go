@@ -35,13 +35,18 @@ func (c *Client) Sign(requestID, timestamp, target, digest string) string {
 }
 
 // SetRequestHeaders memasang header wajib pada request ke DOKU.
+//
+// Body boleh nil: request GET tidak punya Digest dan DOKU menolak signature
+// dengan Digest kosong pada method POST.
 func (c *Client) SetRequestHeaders(req *http.Request, body []byte) {
-	requestID := req.Header.Get("X-Request-Id")
-	timestamp := req.Header.Get("X-Timestamp")
+	requestID := req.Header.Get("Request-Id")
+	timestamp := req.Header.Get("Request-Timestamp")
 	digest := Digest(body)
 	req.Header.Set("Client-Id", c.ClientID)
 	req.Header.Set("Signature", c.Sign(requestID, timestamp, req.URL.Path, digest))
 	if digest != "" {
 		req.Header.Set("Digest", digest)
+	} else {
+		req.Header.Del("Digest")
 	}
 }

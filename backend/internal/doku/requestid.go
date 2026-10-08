@@ -3,12 +3,17 @@ package doku
 import (
 	"crypto/rand"
 	"fmt"
+	"time"
 )
+
+// nowNano mengembalikan waktu sekarang dalam nanosecond.
+// Dipisah agar mudah diganti di test.
+func nowNano() int64 { return time.Now().UnixNano() }
 
 // NewRequestId menghasilkan id unik untuk header X-Request-Id.
 //
 // DOKU memakai nilai ini untuk protections against duplicate request, jadi
-// harus全新 setiap panggilan. Panjang maksimal 128 karakter.
+// harus dibuat baru setiap panggilan. Panjang maksimal 128 karakter.
 func NewRequestId() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

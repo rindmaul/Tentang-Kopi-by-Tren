@@ -10,10 +10,12 @@ import (
 )
 
 // Charge adalah permintaan pembayaran yang sudah lengkap beserta nomornya.
+//
+// ItemNames sengaja tidak ada: DOKU Direct API VA tidak menerima baris item,
+// hanya invoice number, nominal, dan masa berlaku.
 type Charge struct {
 	InvoiceNo string
 	Amount    int64
-	ItemNames []string
 	Customer  *Customer
 }
 
@@ -35,11 +37,12 @@ type Result struct {
 type Status string
 
 const (
-	StatusPending Status = "pending"
-	StatusPaid    Status = "paid"
-	StatusExpired Status = "expired"
-	StatusFailed  Status = "failed"
-	StatusUnknown Status = "unknown"
+	StatusPending  Status = "pending"
+	StatusPaid     Status = "paid"
+	StatusExpired  Status = "expired"
+	StatusFailed   Status = "failed"
+	StatusRefunded Status = "refunded"
+	StatusUnknown  Status = "unknown"
 )
 
 // Gateway adalah kontrak untuk membuat pembayaran dan mengecek statusnya.

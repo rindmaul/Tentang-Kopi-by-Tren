@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 // stubGateway mengembalikan hasil yang sudah ditentukan supaya test tidak
 // menyentuh jaringan.
 type stubGateway struct {
+	mu     sync.Mutex
 	result payments.Result
 	status payments.Status
 	err    error
@@ -19,7 +21,9 @@ type stubGateway struct {
 }
 
 func (s *stubGateway) Charge(_ context.Context, c payments.Charge) (payments.Result, error) {
+	s.mu.Lock()
 	s.amount = c.Amount
+	s.mu.Unlock()
 	return s.result, s.err
 }
 

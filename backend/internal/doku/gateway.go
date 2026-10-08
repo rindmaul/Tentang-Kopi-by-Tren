@@ -3,36 +3,54 @@ package doku
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/tentang-kopi/backend/internal/payments"
 )
 
+// defaultVAExpiry adalah masa berlaku VA yang dipakai saat tidak ada
+// konfigurasi. DOKU menerima maksimum 24 jam untuk virtual account.
+const defaultVAExpiry = 24 * time.Hour
+
 // Gateway mengadaptasi Client DOKU ke kontrak payments.Gateway.
-type Gateway struct{ client *Client }
+type Gateway struct {
+	client *Client
+	expiry time.Duration
+}
 
 // NewGateway membungkus Client menjadi payments.Gateway.
-func NewGateway(client *Client) *Gateway { return &Gateway{client: client} }
+//
+// expiry adalah masa berlaku virtual account. Nol atau negatif memakai
+// defaultVAExpiry.
+func NewGateway(client *Client, expiry time.Duration) *Gateway {
+	if expiry <= 0 {
+		expiry = defaultVAExpiry
+	}
+	return &Gateway{client: client, expiry: expiry}
+}
 
-// Charge membuat invoice DOKU dari Charge generik.
+// Charge membuat virtual account DOKU dari Charge generik.
 //
 // Nominal dikirim dalam rupiah bulat; DOKU menambahkan desimal sendiri pada
 // respons, jadi jangan mengirim string.
 func (g *Gateway) Charge(ctx context.Context, c payments.Charge) (payments.Result, error) {
-	req := PaymentRequest{Order: Order{
-		ID:       c.InvoiceNo,
-		Amount:   c.Amount,
-		Items:    itemsFor(c),
-		Customer: customerFor(c),
-	}}
+	req := PaymentRequest{
+		Order: Order{
+			InvoiceNumber: c.InvoiceNo,
+			Amount:        c.Amount,
+		},
+		VirtualAccountInfo: VirtualAccountInfo{
+			// DOKU expresses masa berlaku dalam menit, bukan jam.
+			ExpiredTime: int(g.expiry.Minutes()),
+			Info1:       "Tentang Kopi by TREN",
+		},
+		Customer: customerFor(c.Customer),
+	}
 	res, err := g.client.CreateInvoice(ctx, req)
 	if err != nil {
 		return payments.Result{}, err
 	}
-	out := payments.Result{RedirectURL: res.RedirectURL}
-	if res.AdditionalInfo != nil {
-		out.ExpiresAt = res.AdditionalInfo.ExpireDate
-	}
-	return out, nil
+	return payments.Result{RedirectURL: res.RedirectURL}, nil
 }
 
 // Status menerjemahkan status DOKU terakhir menjadi status internal.
@@ -44,45 +62,54 @@ func (g *Gateway) Status(ctx context.Context, invoiceNo string) (payments.Status
 	return FromDokuStatus(latestStatus(res)), nil
 }
 
-// latestStatus membaca status transaksi terakhir dari respons check status.
-// VA memakai virtualAccountData, Direct Debit dan e-wallet memakai transaction.
-func latestStatus(res *StatusResponse) string {
-	if res == nil || res.Data == nil {
+// Expiry mengembalikan masa berlaku VA yang benar-benar dipakai DOKU, dalam
+// RFC3339 UTC.
+//
+// Gateway non-SNAP tidak mengembalikan masa berlaku saat create, jadi nilainya
+// baru diketahui dari expired_date pada Check Status atau notifikasi. String
+// kosong berarti belum diketahui.
+func (g *Gateway) Expiry(ctx context.Context, invoiceNo string) string {
+	res, err := g.client.CheckStatus(ctx, invoiceNo)
+	if err != nil {
 		return ""
 	}
-	if t := res.Data.Transaction; t != nil {
-		return t.Status
-	}
-	return ""
+	return res.VirtualAccountInfo.ExpiresAt()
 }
 
-func customerFor(c payments.Charge) *Customer {
-	if c.Customer == nil {
+// latestStatus membaca status transaksi terakhir dari respons check status.
+//
+// VA memakai transaction.status dengan nilai kata, sama seperti notifikasi.
+func latestStatus(res *StatusResponse) string {
+	if res == nil {
+		return ""
+	}
+	return res.Transaction.Status
+}
+
+func customerFor(c *payments.Customer) *Customer {
+	if c == nil {
 		return nil
 	}
-	return &Customer{FirstName: c.Customer.Name, Email: c.Customer.Email, Phone: c.Customer.Phone}
+	return &Customer{Name: c.Name, Email: c.Email}
 }
 
-func itemsFor(c payments.Charge) []Item {
-	out := make([]Item, 0, len(c.ItemNames))
-	for _, name := range c.ItemNames {
-		out = append(out, Item{Name: name, Quantity: 1})
-	}
-	return out
-}
-
-// FromDokuStatus memetakan kode status DOKU ke status internal.
+// FromDokuStatus memetakan transaction.status DOKU ke status internal.
 //
-// Kode: 00 sukses, 01 initiate, 02 paying, 03 pending, 04 refunded,
-// 05 canceled, 06 failed, 07 not found.
-func FromDokuStatus(code string) payments.Status {
-	switch strings.TrimSpace(code) {
+// Nilai DOKU adalah kata, bukan kode numerik: PENDING, SUCCESS, FAILED,
+// EXPIRED, REFUNDED, TIMEOUT, dan REDIRECT. TIMEOUT dan REDIRECT belum final
+// jadi keduanya dipetakan ke pending, bukan failed.
+func FromDokuStatus(status string) payments.Status {
+	switch strings.ToUpper(strings.TrimSpace(status)) {
 	case DokuStatusSuccess:
 		return payments.StatusPaid
-	case DokuStatusPending, "01", "02":
+	case DokuStatusPending, DokuStatusTimeout, DokuStatusRedirect:
 		return payments.StatusPending
-	case DokuStatusFailed, "05":
+	case DokuStatusExpired:
+		return payments.StatusExpired
+	case DokuStatusFailed:
 		return payments.StatusFailed
+	case DokuStatusRefunded:
+		return payments.StatusRefunded
 	default:
 		return payments.StatusUnknown
 	}
