@@ -16,12 +16,12 @@ Situs marketing kedai kopi di Tangerang Selatan, bagian dari ekosistem TREN. Sel
 | Animasi | GSAP ScrollTrigger, Motion (tidak lagi dipakai, sudah dilepas) |
 | 3D | Three.js murni (bukan react-three-fiber) |
 | Ikon | Phosphor Icons |
-| Rendering | 100% static, 9 route ter-prerender |
+| Rendering | 100% static, 10 route ter-prerender |
 | Data | JSON statis, tanpa database |
 | Font | Outfit lokal via `next/font/local` |
 | Node | 24 |
 
-Tidak ada CMS, checkout, autentikasi, reservasi, form kontak, backend, atau environment variable khusus.
+Tidak ada CMS, autentikasi, form kontak, backend, atau environment variable khusus. Reservasi meeting room memakai pembayaran QRIS dummy dan hanya tersimpan di browser (lihat bagian 7.1).
 
 ---
 
@@ -34,6 +34,7 @@ Tidak ada CMS, checkout, autentikasi, reservasi, form kontak, backend, atau envi
 | `/galeri` | `src/app/galeri/page.tsx` | Galeri aktivitas & cabang TREN |
 | `/galeri-kopi` | `src/app/galeri-kopi/page.tsx` | Galeri suasana kedai kopi |
 | `/meeting-room` | `src/app/meeting-room/page.tsx` | Paket sewa ruang acara |
+| `/meeting-room/reservasi` | `src/app/meeting-room/reservasi/page.tsx` | Form reservasi + pembayaran QRIS dummy |
 | `/tentang` | `src/app/tentang/page.tsx` | Profil kedai dan hubungannya ke TREN |
 | `/kontak` | `src/app/kontak/page.tsx` | Alamat dan jam buka |
 | 404 | `src/app/not-found.tsx` | Halaman tidak ditemukan |
@@ -172,11 +173,20 @@ Kolase lima foto (area kedai, sudut sofa, bar kopi, ruang bertemu, suasana kedai
 
 ## 7. Halaman meeting room
 
-- Hero dengan tombol kontak.
+- Hero dengan tombol **Reservasi sekarang** dan tombol kontak.
 - Paket: **mulai Rp500.000 untuk 3 jam**.
-- Benefits: 5 item all drinks, 3 paket platter, TV dengan sound system dan mic, Wi-Fi dan karaoke, serta meja hingga sekitar 25 kursi.
+- Benefits: 5 minuman pilihan, 3 paket platter pilihan, TV dengan sound system dan mic, Wi-Fi dan karaoke, serta meja hingga sekitar 25 kursi.
 - Dua pilihan ruang: indoor dan outdoor.
 - Kontak memakai WhatsApp jika nomornya sudah diisi; kalau belum, otomatis jatuh ke Instagram. Foto ruang outdoor masih placeholder.
+
+### 7.1 Reservasi `/meeting-room/reservasi`
+Alur tiga langkah di `ReservationFlow.tsx` (client component). Konfigurasi paket ada di `src/content/reservation.ts`.
+
+1. **Isi data**: nama, WhatsApp, email (opsional), tanggal (H-1 sampai 60 hari ke depan), jam mulai (slot 3 jam yang dihitung dari jam buka hari itu), jumlah tamu (1–25), keperluan, ruang indoor/outdoor, dan catatan. User memilih **tepat 3 platter** dari kategori Snacks dan **tepat 5 minuman** dari Ice Coffee, Hot Drinks, dan Non Coffee. Item yang sama boleh dipilih lebih dari sekali. Ringkasan dan total ikut diperbarui langsung. Validasi berjalan saat submit, lalu fokus pindah ke field pertama yang salah.
+2. **Pembayaran**: kode booking `TK3-XXXXX`, QR dummy dari `src/components/DummyQris.tsx` (pola mirip QR, tidak bisa dipindai), countdown 15 menit dengan opsi "Buat QR baru" saat habis, dan tombol "Saya sudah bayar" untuk simulasi verifikasi.
+3. **Selesai**: e-tiket berisi kode booking dan ringkasan pesanan, plus tombol konfirmasi ke admin (WhatsApp dengan pesan otomatis bila `site.whatsapp` diisi, kalau tidak ke Instagram).
+
+Reservasi terakhir disimpan di `localStorage` (`tentang-kopi:reservasi-terakhir`), sehingga di kunjungan berikutnya muncul banner "Lihat tiket". Tidak ada backend: admin tidak menerima data secara otomatis dan slot yang sudah dipesan tidak diblokir.
 
 ---
 
@@ -185,7 +195,7 @@ Kolase lima foto (area kedai, sudut sofa, bar kopi, ruang bertemu, suasana kedai
 ### 8.1 Struktur navigasi
 Navbar desktop memakai grid tiga kolom agar menu benar-benar di tengah dengan brand di kiri.
 
-Dropdown yang ada: **TREN** (Galeri TREN, Meeting Room) dan **Tentang Kopi** (Galeri Tentang Kopi). Di navigasi mobile, item dropdown ditulis inline karena dropdown tidak bisa dipakai di sana.
+Dropdown yang ada: **TREN** (Galeri TREN, Meeting Room, Reservasi) dan **Tentang Kopi** (Galeri Tentang Kopi). Di navigasi mobile, item dropdown ditulis inline karena dropdown tidak bisa dipakai di sana.
 
 ### 8.2 Warna navbar mengikuti konten
 `IntersectionObserver` melacak elemen bertanda `data-nav-surface='light'`. navbar berubah terang saat berada di atas permukaan terang, gelap di atas permukaan gelap, dan pensyaratannya diulang saat ukuran jendela berubah.

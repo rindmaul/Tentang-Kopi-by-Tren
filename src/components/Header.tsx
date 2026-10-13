@@ -90,6 +90,9 @@ export function Header() {
         <Link href="/meeting-room" onClick={() => setOpen(false)}>
           Meeting Room
         </Link>
+        <Link href="/meeting-room/reservasi" onClick={() => setOpen(false)}>
+          Reservasi
+        </Link>
       </div>
     </div>
   );
@@ -157,6 +160,9 @@ export function Header() {
         <Link href="/meeting-room" onClick={() => setOpen(false)}>
           Meeting Room
         </Link>
+        <Link href="/meeting-room/reservasi" onClick={() => setOpen(false)}>
+          Reservasi Meeting Room
+        </Link>
         {standardLinks.slice(1, 4)}
         <Link
           href="/galeri-kopi"
@@ -173,6 +179,7 @@ export function Header() {
           <Link href="/#tren">TREN</Link>
           <Link href="/galeri">Galeri TREN</Link>
           <Link href="/meeting-room">Meeting Room</Link>
+          <Link href="/meeting-room/reservasi">Reservasi Meeting Room</Link>
           {links.slice(1).map((link) => (
             <a href={link.href} key={link.href}>
               {link.label}
