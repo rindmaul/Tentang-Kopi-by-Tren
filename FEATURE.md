@@ -180,13 +180,14 @@ Kolase lima foto (area kedai, sudut sofa, bar kopi, ruang bertemu, suasana kedai
 - Kontak memakai WhatsApp jika nomornya sudah diisi; kalau belum, otomatis jatuh ke Instagram. Foto ruang outdoor masih placeholder.
 
 ### 7.1 Reservasi `/meeting-room/reservasi`
-Alur tiga langkah di `ReservationFlow.tsx` (client component). Konfigurasi paket ada di `src/content/reservation.ts`.
+Tampilan mengikuti desain "Reservasi Area Lantai 3 (dark)": latar #0E0D0C, aksen emas #C9A45C, kartu membulat, dan font Plus Jakarta Sans (lokal, `src/assets/fonts/plus-jakarta-sans-latin.woff2`, hanya dipakai di halaman ini). Konfigurasi paket ada di `src/content/reservation.ts`. Kode ada di `src/app/meeting-room/reservasi/`: `ReservationFlow.tsx` mengatur state dan perpindahan langkah, `booking.ts` berisi tipe dan helper murni, `parts.tsx` berisi komponen bersama (kalender, pemilih menu, rincian biaya), lalu satu file per langkah.
 
-1. **Isi data**: nama, WhatsApp, email (opsional), tanggal (H-1 sampai 60 hari ke depan), jam mulai (slot 3 jam yang dihitung dari jam buka hari itu), jumlah tamu (1–25), keperluan, ruang indoor/outdoor, dan catatan. User memilih **tepat 3 platter** dari kategori Snacks dan **tepat 5 minuman** dari Ice Coffee, Hot Drinks, dan Non Coffee. Item yang sama boleh dipilih lebih dari sekali. Ringkasan dan total ikut diperbarui langsung. Validasi berjalan saat submit, lalu fokus pindah ke field pertama yang salah.
-2. **Pembayaran**: kode booking `TK3-XXXXX`, QR dummy dari `src/components/DummyQris.tsx` (pola mirip QR, tidak bisa dipindai), countdown 15 menit dengan opsi "Buat QR baru" saat habis, dan tombol "Saya sudah bayar" untuk simulasi verifikasi.
-3. **Selesai**: e-tiket berisi kode booking dan ringkasan pesanan, plus tombol konfirmasi ke admin (WhatsApp dengan pesan otomatis bila `site.whatsapp` diisi, kalau tidak ke Instagram).
+1. **Jadwal** (`StepSchedule.tsx`): info paket, grid foto (sementara memakai foto galeri kedai), fasilitas, cara kerja, dan ketentuan. Kartu samping berisi harga, kalender bulanan (H-1 sampai 60 hari ke depan), dan tombol jam mulai (slot 3 jam yang dihitung dari jam buka hari itu).
+2. **Data & menu** (`StepDetails.tsx`): nama, WhatsApp (awalan +62), instansi (opsional), keperluan, jumlah tamu (1–25), susunan meja, ruang indoor/outdoor, dan catatan. User memilih **tepat 3 platter** dari Snacks dan **tepat 5 minuman** dari Ice Coffee, Hot Drinks, dan Non Coffee. Ada bagian opsional **Menu tambahan** (maks. 20 per item) dengan harga dari `menu.json`; item dengan rentang harga (Varian Pastry) tidak ditampilkan. Ringkasan dan total (paket + tambahan) ikut diperbarui langsung.
+3. **Konfirmasi** (`StepReview.tsx`): kartu tinjauan dengan tombol "Ubah", ketentuan, rincian biaya, dan centang persetujuan. Setelah dikonfirmasi, kartu samping berganti ke QRIS dummy (`src/components/DummyQris.tsx`, tidak bisa dipindai) dengan kode `TK-MMDD-XXX`, countdown 15 menit, "Buat QR baru" saat habis, dan "Saya sudah bayar" untuk simulasi.
+4. **Berhasil** (`StepDone.tsx`): QR check-in dummy, kode reservasi, ringkasan, alamat, tombol simpan ke kalender (file `.ics`), bagikan ke tamu (Web Share API atau salin ke clipboard), dan konfirmasi ke admin (WhatsApp dengan pesan otomatis bila `site.whatsapp` diisi, kalau tidak ke Instagram).
 
-Reservasi terakhir disimpan di `localStorage` (`tentang-kopi:reservasi-terakhir`), sehingga di kunjungan berikutnya muncul banner "Lihat tiket". Tidak ada backend: admin tidak menerima data secara otomatis dan slot yang sudah dipesan tidak diblokir.
+Reservasi terakhir disimpan di `localStorage` (`tentang-kopi:reservasi-v2`), sehingga di kunjungan berikutnya muncul banner "Lihat tiket". Tidak ada backend: admin tidak menerima data secara otomatis dan slot yang sudah dipesan tidak diblokir.
 
 ---
 

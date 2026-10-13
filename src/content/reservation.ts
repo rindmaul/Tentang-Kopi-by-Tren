@@ -8,6 +8,7 @@ export const meetingPackage = {
   drinks: 5,
   maxGuests: 25,
   paymentMinutes: 15,
+  maxExtraPerItem: 20,
 };
 
 // Jam buka per hari (0 = Minggu), mengikuti site.hours.
@@ -28,12 +29,18 @@ export const rooms = [
 export type RoomId = (typeof rooms)[number]["id"];
 
 export const purposes = [
-  "Rapat",
-  "Presentasi",
-  "Gathering",
-  "Arisan",
-  "Ulang tahun",
+  "Rapat / meeting",
+  "Presentasi / seminar",
+  "Gathering / arisan",
+  "Ulang tahun / perayaan",
   "Lainnya",
+];
+
+export const tableLayouts = [
+  "Meja panjang",
+  "Bentuk U",
+  "Kelas",
+  "Lounge santai",
 ];
 
 const byId = (id: string) => {
@@ -45,3 +52,17 @@ export const platterOptions = byId("camilan").items;
 export const drinkGroups = ["kopi-dingin", "minuman-panas", "non-kopi"].map(
   byId,
 );
+
+// Menu tambahan di luar paket. Item dengan rentang harga (mis. Varian Pastry)
+// dilewati karena totalnya tidak bisa dihitung otomatis.
+export const extraGroups = [
+  "makanan",
+  "camilan",
+  "kopi-dingin",
+  "minuman-panas",
+  "non-kopi",
+  "tambahan",
+].map((id) => {
+  const category = byId(id);
+  return { ...category, items: category.items.filter((i) => !i.maxPrice) };
+});
