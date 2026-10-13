@@ -1,0 +1,1139 @@
+/* Mengikuti desain "Reservasi Area Lantai 3 (dark)". */
+.page {
+  --bg: #0e0d0c;
+  --surface: #171513;
+  --surface-2: #1f1c19;
+  --line: #2e2a26;
+  --line-strong: #3a3530;
+  --gold: #c9a45c;
+  --gold-line: rgb(201 164 92 / 0.35);
+  --gold-soft: rgb(201 164 92 / 0.12);
+  --gold-light: #ebd39e;
+  --on-gold: #14110d;
+  --ink: #f5f2ec;
+  --body: #d6d1c9;
+  --muted: #a8a29e;
+  --dim: #78716c;
+  --faint: #57534e;
+  --danger: #f09b87;
+
+  min-height: 100svh;
+  padding: 116px 0 72px;
+  border-top: 2px solid var(--gold);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-weight: 400;
+}
+.page a {
+  color: var(--gold-light);
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.page h1,
+.page h2,
+.page h3 {
+  font-weight: 800;
+}
+.page h1:focus,
+.menuBlock:focus {
+  outline: none;
+}
+.eyebrow {
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.rule {
+  display: block;
+  width: 64px;
+  height: 2px;
+  background: var(--gold);
+}
+.divider {
+  display: block;
+  height: 1px;
+  background: var(--gold-line);
+}
+.small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.small strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.error {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gold {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+/* Header tiap langkah */
+.hero,
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hero h1 {
+  font-size: clamp(30px, 4vw, 38px);
+  line-height: 1.15;
+}
+.heading h1 {
+  font-size: clamp(28px, 3.4vw, 32px);
+  line-height: 1.2;
+}
+.heading p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 15px;
+  list-style: none;
+}
+.meta li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--gold-line);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+}
+.steps li + li::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  margin-right: 8px;
+  background: var(--line-strong);
+}
+.steps li[data-state="done"] + li::before {
+  background: var(--gold);
+}
+.steps li span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 13px;
+}
+.steps li[data-state="done"] span {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.steps li[data-state="current"] {
+  color: var(--ink);
+}
+.steps li[data-state="current"] span {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 800;
+}
+
+.back,
+.textLink {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+.back:disabled {
+  opacity: 0.5;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border: 1px solid var(--gold-line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--body);
+  font-size: 14px;
+}
+.notice strong {
+  color: var(--gold-light);
+}
+.notice button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
+/* Tata letak dua kolom: konten + kartu samping */
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+  align-items: flex-start;
+}
+.main {
+  display: flex;
+  flex: 999 1 560px;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+.card {
+  display: flex;
+  flex: 1 1 360px;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  max-width: 420px;
+  padding: 24px;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin-top: 4px;
+}
+.price strong {
+  font-size: 28px;
+  font-weight: 800;
+}
+.price span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sectionTitle {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.sectionTitle :is(h2, h3) {
+  font-size: 22px;
+  white-space: nowrap;
+}
+.sectionTitle small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.sectionTitle > span {
+  flex: 1;
+  height: 1px;
+  background: var(--gold-line);
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Langkah 1 */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 200px 200px;
+  gap: 8px;
+  margin: 0;
+}
+.gallery figure {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.gallery figure:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+  border-color: var(--gold-line);
+}
+.gallery img {
+  object-fit: cover;
+  filter: saturate(0.85);
+}
+.gallery .atlas img {
+  position: absolute;
+  top: 0;
+  left: -200%;
+  width: 300%;
+  max-width: none;
+  height: auto;
+}
+.gallery figcaption {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(14 13 12 / 0.78);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.included {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.included li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+.included svg {
+  flex: 0 0 auto;
+  color: var(--gold);
+}
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.calendarSkeleton {
+  height: 330px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.calendarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.calendarHead h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.calendarHead div {
+  display: flex;
+  gap: 4px;
+}
+.calendarHead button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+}
+.calendarHead button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.weekdays {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.days button {
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.days button:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--faint);
+  cursor: default;
+}
+.days button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 800;
+}
+.days button:not(:disabled):not([aria-pressed="true"]):hover {
+  border-color: var(--gold-line);
+}
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.slots > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.slots h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.slots > div:first-child span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.slotGrid button,
+.chips button {
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.slotGrid button {
+  border-color: var(--line);
+  border-radius: 12px;
+}
+.slotGrid button[aria-pressed="true"],
+.chips button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-light);
+}
+.cardFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gold-line);
+}
+
+/* Tombol */
+.primary,
+.ghost {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.page .primary {
+  border: 0;
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.primary:disabled {
+  background: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.page .ghost {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ghost svg {
+  color: var(--gold);
+}
+.ghost:disabled {
+  opacity: 0.5;
+}
+
+/* Langkah 2 */
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.field > label,
+.field > span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.field small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  color-scheme: dark;
+}
+.field textarea {
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.field ::placeholder {
+  color: var(--dim);
+}
+.field :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.field [aria-invalid] {
+  border-color: var(--danger);
+}
+.prefixed {
+  display: flex;
+  min-height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.prefixed[data-invalid] {
+  border-color: var(--danger);
+}
+.prefixed:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.prefixed span {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-right: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 600;
+}
+.field .prefixed input {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.guestRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+}
+.counter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.counter button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--gold);
+}
+.counter button:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.counter output {
+  min-width: 88px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.badge {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 12px;
+  font-weight: 800;
+}
+.menuBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.counterNote {
+  color: var(--gold-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.picker li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+.picker li[data-active] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.picker li > span small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.stepper {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: center;
+}
+.stepper button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--gold);
+}
+.stepper button:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.stepper output {
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.picker li[data-active] output {
+  color: var(--gold-light);
+}
+
+.packageHead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.packageHead strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+.packageHead span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 72px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.thumb img {
+  object-fit: cover;
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--gold-line);
+  border-bottom: 1px solid var(--gold-line);
+  font-size: 14px;
+}
+.summary div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.summary dt {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.summary dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.prices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.prices dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--gold-line);
+  font-size: 14px;
+}
+.prices dl div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.prices dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.prices .muted {
+  color: var(--muted);
+}
+.prices .muted dd {
+  font-weight: 400;
+}
+.grandTotal {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.grandTotal span {
+  font-size: 14px;
+  font-weight: 700;
+}
+.grandTotal strong {
+  color: var(--gold);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+/* Langkah 3 */
+.reviewCard {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.reviewCard header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--gold-line);
+}
+.reviewCard h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.reviewCard header button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+.reviewCard dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: 24px;
+  margin: 0;
+  padding: 4px 20px;
+}
+.reviewCard dl div {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reviewCard dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.reviewCard dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 1px dashed rgb(201 164 92 / 0.5);
+  border-radius: 16px;
+  color: var(--body);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.terms h2 {
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 700;
+}
+.info {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.info svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--gold);
+}
+.agree {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.agree input {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.qrHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.qrHead span {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--gold-soft);
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.qrBox {
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+  color: #111;
+  text-align: center;
+}
+.merchant {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.merchant small {
+  display: block;
+  margin-top: 2px;
+  color: #777;
+  font-size: 11px;
+  font-weight: 400;
+}
+.qr {
+  position: relative;
+  max-width: 240px;
+  margin: 0 auto;
+}
+.qr svg,
+.ticketQr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.qr p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.92);
+  font-weight: 700;
+}
+.qrBox[data-expired] svg {
+  filter: blur(3px);
+}
+.timer {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--gold-light);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.timer[data-expired] {
+  color: var(--danger);
+}
+
+/* Langkah 4 */
+.done {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  align-items: center;
+  width: 100%;
+  max-width: 832px;
+  margin: 24px auto 0;
+}
+.done > header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  text-align: center;
+}
+.doneIcon {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+}
+.done h1 {
+  font-size: clamp(28px, 4vw, 34px);
+}
+.done > header p {
+  max-width: 480px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ticket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: center;
+  width: 100%;
+  padding: 28px;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.ticketQr {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ticketQr > div {
+  width: 176px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+}
+.ticketBody {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.code {
+  display: block;
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.ticketBody .summary {
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+}
+.done > .info {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+.doneActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  width: 100%;
+}
+.doneActions .ghost,
+.doneActions .primary {
+  min-height: 48px;
+  font-size: 14px;
+}
+.done > .small:empty {
+  display: none;
+}
+.textLink {
+  align-self: center;
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding-top: 96px;
+  }
+  .container {
+    padding: 0 16px;
+  }
+  .card {
+    max-width: none;
+    padding: 20px;
+  }
+  .gallery {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 220px 140px;
+  }
+  .gallery figure:first-child {
+    grid-row: span 1;
+  }
+  .ticket {
+    padding: 20px;
+  }
+  .doneActions > * {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 960px) {
+  .card {
+    max-width: none;
+  }
+}

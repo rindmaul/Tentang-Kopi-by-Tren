@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { ArrowUpRightIcon, CheckIcon } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { site } from "@/content/site";
 import s from "./meeting-room.module.css";
 
 export const metadata: Metadata = { title: "Meeting Room TREN" };
 
 const benefits = [
-  "5 item all drinks",
-  "3 paket platter",
+  "5 minuman pilihan dari menu",
+  "3 paket platter pilihan",
   "TV, sound system, dan mic untuk presentasi",
   "Wi-Fi dan karaoke",
   "Meja sesuai kebutuhan hingga ±25 kursi",
@@ -54,10 +59,16 @@ export default function MeetingRoomPage() {
             <br />
             Banyak kemungkinan.
           </h1>
-          <a className={s.heroButton} href={contactHref}>
-            {contactLabel}
-            <ArrowUpRightIcon size={18} aria-hidden="true" />
-          </a>
+          <div className={s.heroActions}>
+            <Link className={s.heroButton} href="/meeting-room/reservasi">
+              Reservasi sekarang
+              <ArrowRightIcon size={18} aria-hidden="true" />
+            </Link>
+            <a className={s.heroSecondary} href={contactHref}>
+              {contactLabel}
+              <ArrowUpRightIcon size={18} aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </section>
 
@@ -71,7 +82,7 @@ export default function MeetingRoomPage() {
           <span>Mulai dari</span>
           <strong>Rp500.000</strong>
           <small>untuk 3 jam penggunaan</small>
-          <a href={contactHref}>{contactLabel}</a>
+          <Link href="/meeting-room/reservasi">Reservasi & bayar via QRIS</Link>
         </div>
       </section>
 

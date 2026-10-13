@@ -36,6 +36,7 @@
   line-height: 1.02;
   letter-spacing: -.06em;
 }
+.heroActions { display: flex; flex-wrap: wrap; gap: 12px; }
 .heroButton, .closing a {
   display: inline-flex;
   align-items: center;
@@ -69,6 +70,7 @@
 }
 .priceCard > span, .priceCard small { display: block; color: #c6bfb5; font-size: 14px; }
 .priceCard strong { display: block; margin: 12px 0 5px; color: #e1be67; font-size: clamp(40px, 4vw, 58px); font-weight: 500; letter-spacing: -.06em; }
+.heroSecondary { display: inline-flex; align-items: center; gap: 12px; padding: 15px 20px; border: 1px solid #f2ece266; color: #f2ece2; font-size: 14px; font-weight: 500; }
 .priceCard a { display: inline-block; margin-top: 30px; padding-bottom: 8px; border-bottom: 1px solid #d7b35e; color: #e1be67; font-size: 14px; }
 .benefits, .spaces { padding-block: clamp(76px, 10vw, 130px); border-top: 1px solid #ffffff1e; }
 .benefits { display: grid; grid-template-columns: minmax(0, .84fr) minmax(290px, 1fr); gap: clamp(44px, 10vw, 150px); }

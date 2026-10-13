@@ -16,12 +16,12 @@ Situs marketing kedai kopi di Tangerang Selatan, bagian dari ekosistem TREN. Sel
 | Animasi | GSAP ScrollTrigger, Motion (tidak lagi dipakai, sudah dilepas) |
 | 3D | Three.js murni (bukan react-three-fiber) |
 | Ikon | Phosphor Icons |
-| Rendering | 100% static, 9 route ter-prerender |
+| Rendering | 100% static, 10 route ter-prerender |
 | Data | JSON statis, tanpa database |
 | Font | Outfit lokal via `next/font/local` |
 | Node | 24 |
 
-Tidak ada CMS, checkout, autentikasi, reservasi, form kontak, backend, atau environment variable khusus.
+Tidak ada CMS, autentikasi, form kontak, backend, atau environment variable khusus. Reservasi meeting room memakai pembayaran QRIS dummy dan hanya tersimpan di browser (lihat bagian 7.1).
 
 ---
 
@@ -34,6 +34,7 @@ Tidak ada CMS, checkout, autentikasi, reservasi, form kontak, backend, atau envi
 | `/galeri` | `src/app/galeri/page.tsx` | Galeri aktivitas & cabang TREN |
 | `/galeri-kopi` | `src/app/galeri-kopi/page.tsx` | Galeri suasana kedai kopi |
 | `/meeting-room` | `src/app/meeting-room/page.tsx` | Paket sewa ruang acara |
+| `/meeting-room/reservasi` | `src/app/meeting-room/reservasi/page.tsx` | Form reservasi + pembayaran QRIS dummy |
 | `/tentang` | `src/app/tentang/page.tsx` | Profil kedai dan hubungannya ke TREN |
 | `/kontak` | `src/app/kontak/page.tsx` | Alamat dan jam buka |
 | 404 | `src/app/not-found.tsx` | Halaman tidak ditemukan |
@@ -172,11 +173,21 @@ Kolase lima foto (area kedai, sudut sofa, bar kopi, ruang bertemu, suasana kedai
 
 ## 7. Halaman meeting room
 
-- Hero dengan tombol kontak.
+- Hero dengan tombol **Reservasi sekarang** dan tombol kontak.
 - Paket: **mulai Rp500.000 untuk 3 jam**.
-- Benefits: 5 item all drinks, 3 paket platter, TV dengan sound system dan mic, Wi-Fi dan karaoke, serta meja hingga sekitar 25 kursi.
+- Benefits: 5 minuman pilihan, 3 paket platter pilihan, TV dengan sound system dan mic, Wi-Fi dan karaoke, serta meja hingga sekitar 25 kursi.
 - Dua pilihan ruang: indoor dan outdoor.
 - Kontak memakai WhatsApp jika nomornya sudah diisi; kalau belum, otomatis jatuh ke Instagram. Foto ruang outdoor masih placeholder.
+
+### 7.1 Reservasi `/meeting-room/reservasi`
+Tampilan mengikuti desain "Reservasi Area Lantai 3 (dark)": latar #0E0D0C, aksen emas #C9A45C, kartu membulat, dan font Plus Jakarta Sans (lokal, `src/assets/fonts/plus-jakarta-sans-latin.woff2`, hanya dipakai di halaman ini). Konfigurasi paket ada di `src/content/reservation.ts`. Kode ada di `src/app/meeting-room/reservasi/`: `ReservationFlow.tsx` mengatur state dan perpindahan langkah, `booking.ts` berisi tipe dan helper murni, `parts.tsx` berisi komponen bersama (kalender, pemilih menu, rincian biaya), lalu satu file per langkah.
+
+1. **Jadwal** (`StepSchedule.tsx`): info paket, grid foto (sementara memakai foto galeri kedai), fasilitas, cara kerja, dan ketentuan. Kartu samping berisi harga, kalender bulanan (H-1 sampai 60 hari ke depan), dan tombol jam mulai (slot 3 jam yang dihitung dari jam buka hari itu).
+2. **Data & menu** (`StepDetails.tsx`): nama, WhatsApp (awalan +62), instansi (opsional), keperluan, jumlah tamu (1–25), susunan meja, ruang indoor/outdoor, dan catatan. User memilih **tepat 3 platter** dari Snacks dan **tepat 5 minuman** dari Ice Coffee, Hot Drinks, dan Non Coffee. Ada bagian opsional **Menu tambahan** (maks. 20 per item) dengan harga dari `menu.json`; item dengan rentang harga (Varian Pastry) tidak ditampilkan. Ringkasan dan total (paket + tambahan) ikut diperbarui langsung.
+3. **Konfirmasi** (`StepReview.tsx`): kartu tinjauan dengan tombol "Ubah", ketentuan, rincian biaya, dan centang persetujuan. Setelah dikonfirmasi, kartu samping berganti ke QRIS dummy (`src/components/DummyQris.tsx`, tidak bisa dipindai) dengan kode `TK-MMDD-XXX`, countdown 15 menit, "Buat QR baru" saat habis, dan "Saya sudah bayar" untuk simulasi.
+4. **Berhasil** (`StepDone.tsx`): QR check-in dummy, kode reservasi, ringkasan, alamat, tombol simpan ke kalender (file `.ics`), bagikan ke tamu (Web Share API atau salin ke clipboard), dan konfirmasi ke admin (WhatsApp dengan pesan otomatis bila `site.whatsapp` diisi, kalau tidak ke Instagram).
+
+Reservasi terakhir disimpan di `localStorage` (`tentang-kopi:reservasi-v2`), sehingga di kunjungan berikutnya muncul banner "Lihat tiket". Tidak ada backend: admin tidak menerima data secara otomatis dan slot yang sudah dipesan tidak diblokir.
 
 ---
 
@@ -185,7 +196,7 @@ Kolase lima foto (area kedai, sudut sofa, bar kopi, ruang bertemu, suasana kedai
 ### 8.1 Struktur navigasi
 Navbar desktop memakai grid tiga kolom agar menu benar-benar di tengah dengan brand di kiri.
 
-Dropdown yang ada: **TREN** (Galeri TREN, Meeting Room) dan **Tentang Kopi** (Galeri Tentang Kopi). Di navigasi mobile, item dropdown ditulis inline karena dropdown tidak bisa dipakai di sana.
+Dropdown yang ada: **TREN** (Galeri TREN, Meeting Room, Reservasi) dan **Tentang Kopi** (Galeri Tentang Kopi). Di navigasi mobile, item dropdown ditulis inline karena dropdown tidak bisa dipakai di sana.
 
 ### 8.2 Warna navbar mengikuti konten
 `IntersectionObserver` melacak elemen bertanda `data-nav-surface='light'`. navbar berubah terang saat berada di atas permukaan terang, gelap di atas permukaan gelap, dan pensyaratannya diulang saat ukuran jendela berubah.
