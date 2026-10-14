@@ -529,79 +529,210 @@
   font-size: 14px;
 }
 .meetingTeaser {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(280px, 0.92fr);
-  align-items: stretch;
-  margin-top: 96px;
-  border: 1px solid #c9a24a57;
-  background: linear-gradient(135deg, #c9a24a0c, transparent 48%), #090909;
-}
-.meetingTeaserImage {
   position: relative;
-  min-height: 460px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  column-gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+  min-height: 650px;
+  margin-top: 104px;
+  padding: clamp(52px, 7vw, 88px) clamp(34px, 6vw, 76px) 128px;
+  border: 1px solid #c9a24a57;
+  background:
+    radial-gradient(ellipse at 12% 4%, #c9a24a12, transparent 44%), #090909;
+}
+.meetingTeaserPhoto {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   background: #171717;
+  border: 1px solid #c9a24a40;
+  touch-action: pan-y;
+  cursor: grab;
 }
-.meetingTeaserImage img {
-  object-fit: cover;
-  filter: saturate(0.72) contrast(1.05) brightness(0.8);
+.meetingTeaserPhoto:active {
+  cursor: grabbing;
 }
-.meetingTeaserImage::after {
+.meetingTeaserPhoto::after {
   position: absolute;
-  inset: 0;
+  inset: 48% 0 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, #070707d9);
   content: "";
-  background: linear-gradient(180deg, transparent 45%, #050505ba);
 }
-.meetingTeaserImage span {
+.meetingTeaserPhoto img {
+  object-fit: cover;
+  filter: saturate(0.78) contrast(1.04) brightness(0.82);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.meetingTeaserSlide {
+  animation: meetingPhotoReveal 420ms ease both;
+}
+@keyframes meetingPhotoReveal {
+  from {
+    opacity: 0.72;
+    transform: scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.meetingTeaserPhotoFooter {
   position: absolute;
   z-index: 1;
-  bottom: 22px;
-  left: 24px;
-  color: #f2ece2;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.meetingTeaserDots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.meetingTeaserDots span {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: #f2ece244;
+  transition: background 300ms ease, width 300ms ease;
+}
+.meetingTeaserDots span[data-active="true"] {
+  width: 34px;
+  background: #d7b35e;
 }
 .meetingTeaserCopy {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  grid-row: 1;
   align-self: center;
-  padding: clamp(34px, 5vw, 72px);
+  width: 100%;
+  padding-block: 0 26px;
+}
+.meetingTeaserEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #d7b35e;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+.meetingTeaserEyebrow::before {
+  width: 34px;
+  height: 1px;
+  background: #d7b35e;
+  content: "";
 }
 .meetingTeaserCopy h3 {
-  margin: 17px 0 22px;
-  font-size: clamp(34px, 3.8vw, 54px);
+  max-width: 620px;
+  margin: 17px 0 28px;
+  font-size: clamp(48px, 6.2vw, 82px);
   font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -0.045em;
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+}
+.meetingTeaserCopy h3 span {
+  color: #f2ece2;
 }
 .meetingTeaserCopy > p:not(.label) {
+  max-width: 490px;
   color: #cfc8be;
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.meetingTeaserTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.meetingTeaserTags li {
+  padding: 9px 12px;
+  border: 1px solid #c9a24a45;
+  color: #eee6d8;
+  font-size: 11px;
+  font-weight: 500;
 }
 .meetingTeaserMeta {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin: 30px 0;
-  padding: 20px 0;
-  border-block: 1px solid #c9a24a50;
+  flex: 0 0 auto;
+  gap: 1px;
 }
 .meetingTeaserMeta strong {
-  color: #e1be67;
-  font-size: 28px;
+  color: #d7b35e;
+  font-size: clamp(26px, 2.4vw, 34px);
   font-weight: 500;
   letter-spacing: -0.04em;
 }
-.meetingTeaserMeta span {
+.meetingTeaserMeta > span,
+.meetingTeaserMeta small {
   color: #c6bfb6;
-  font-size: 13px;
+  font-size: 10px;
+}
+.meetingTeaserBooking {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  margin-top: 28px;
+  padding: 14px 16px;
+  border: 1px solid #c9a24a66;
+  background: #100f0df2;
+  box-shadow: 0 16px 50px #0006;
+}
+.meetingTeaserButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  background: #d7b35e;
+  color: #15120d;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 180ms ease;
+}
+.meetingTeaserButton:hover {
+  background: #e6c978;
 }
 .meetingTeaserLink {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  margin-top: 14px;
   color: #e3c370;
-  font-size: 14px;
+  font-size: 12px;
+}
+.meetingTeaserLink svg {
+  transition: transform 180ms ease;
+}
+.meetingTeaserLink:hover svg {
+  transform: translateX(4px);
+}
+@media (max-width: 1199px) {
+  .meetingTeaserBooking {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .meetingTeaserButton {
+    width: 100%;
+  }
 }
 .galleryGrid {
   display: grid;
@@ -797,13 +928,47 @@
   }
   .meetingTeaser {
     grid-template-columns: 1fr;
+    min-height: auto;
     margin-top: 72px;
+    padding: 0 0 28px;
   }
-  .meetingTeaserImage {
-    min-height: 330px;
+  .meetingTeaserPhoto {
+    grid-column: 1;
+    grid-row: 1;
+    aspect-ratio: 1 / 1;
+  }
+  .meetingTeaserPhotoFooter {
+    right: 14px;
+    bottom: 14px;
+    left: 14px;
+  }
+  .meetingTeaserDots span {
+    width: 16px;
+  }
+  .meetingTeaserDots span[data-active="true"] {
+    width: 26px;
   }
   .meetingTeaserCopy {
-    padding: 34px 24px 40px;
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+    padding: 32px 24px 0;
+  }
+  .meetingTeaserCopy h3 {
+    font-size: clamp(48px, 12vw, 68px);
+  }
+  .meetingTeaserBooking {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    margin-top: 26px;
+    padding: 18px;
+  }
+  .meetingTeaserButton {
+    width: 100%;
+    padding-inline: 12px;
+    font-size: 12px;
   }
   .partnerFooter {
     display: block;
@@ -814,7 +979,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .galleryCard img,
-  .selectors button {
+  .selectors button,
+  .meetingTeaserSlide {
     transition: none;
+    animation: none;
   }
 }

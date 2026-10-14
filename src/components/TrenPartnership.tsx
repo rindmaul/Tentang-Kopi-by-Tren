@@ -2,7 +2,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
-import { site } from "@/content/site";
 import { MeetingRoomTeaser } from "@/components/MeetingRoomTeaser";
 import s from "../app/tren-chapter.module.css";
 const benefits = [
@@ -102,11 +101,6 @@ export function TrenPartnership() {
         </div>
       </section>
       <MeetingRoomTeaser />
-      <div className={s.partnerFooter}>
-        <a href={site.tren}>
-          Pelajari kemitraan <ArrowUpRightIcon size={18} aria-hidden="true" />
-        </a>
-      </div>
     </section>
   );
 }
