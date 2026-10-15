@@ -311,13 +311,11 @@
   object-fit: cover;
   filter: saturate(0.85);
 }
-.gallery .atlas img {
-  position: absolute;
-  top: 0;
-  left: -200%;
-  width: 300%;
-  max-width: none;
-  height: auto;
+.galleryFirstImage {
+  object-position: left center;
+}
+.gallerySeatsImage {
+  object-position: 30% bottom;
 }
 .gallery figcaption {
   position: absolute;

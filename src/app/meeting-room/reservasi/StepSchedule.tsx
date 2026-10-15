@@ -91,11 +91,11 @@ export function StepSchedule({
       <div className={s.split}>
         <div className={s.main}>
           <div className={s.gallery}>
-            {/* Foto sementara dari galeri kedai; ganti dengan foto area lantai 3. */}
             <figure>
               <Image
                 src="/images/tentang-kopi-gallery/suasana-kedai.jpeg"
                 alt="Area duduk Tentang Kopi dengan sofa, kursi rotan, dan meja kayu"
+                className={s.galleryFirstImage}
                 fill
                 preload
                 sizes="(max-width: 960px) 100vw, 520px"
@@ -103,20 +103,20 @@ export function StepSchedule({
             </figure>
             <figure>
               <Image
-                src="/images/tentang-kopi-gallery/area-kedai.jpeg"
-                alt="Meja dan kursi kayu yang bisa disusun sesuai kebutuhan"
+                src="/images/meeting-room-brand-wall.jpeg"
+                alt="Kursi-kursi kayu di ruang meeting"
+                className={s.gallerySeatsImage}
                 fill
                 sizes="(max-width: 960px) 50vw, 260px"
               />
               <figcaption>Susunan meja</figcaption>
             </figure>
-            <figure className={s.atlas}>
+            <figure>
               <Image
-                src="/images/menu/snacks.webp"
-                alt="Ilustrasi sajian platter camilan"
-                width={1536}
-                height={1536}
-                sizes="(max-width: 960px) 150vw, 780px"
+                src="/images/meeting-room-platter.jpeg"
+                alt="Platter camilan dengan kentang goreng, lumpia, dan saus"
+                fill
+                sizes="(max-width: 960px) 50vw, 260px"
               />
               <figcaption>Platter</figcaption>
             </figure>
