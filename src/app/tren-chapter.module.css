@@ -470,37 +470,340 @@
   gap: 16px;
   margin: 55px 0 85px;
 }
-.benefits > div {
+.benefitCard {
   position: relative;
-  min-height: 174px;
+  display: flex;
+  align-items: center;
+  min-height: 210px;
   padding: 26px 24px;
-  border: 1px solid #c9a24a63;
-  background: linear-gradient(135deg, #c9a24a10, transparent 42%), #090909a8;
-  box-shadow:
-    inset 0 1px #fff1,
-    0 12px 36px #0004;
+  border: 1px solid #3a2f17;
+  background: #0b0a08;
   overflow: hidden;
+  transition:
+    transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 350ms ease,
+    background-color 350ms ease;
 }
-.benefits > div::before {
+.benefitCard::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
-  width: 42px;
+  width: 30px;
   height: 2px;
   background: #c9a24a;
-  box-shadow: 0 0 14px #c9a24a99;
+  transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.benefitCard:hover,
+.benefitCard:focus-visible,
+.benefitCard[data-in-view="true"] {
+  border-color: #c9a24b;
+  background: #100e0a;
+}
+.benefitCard:hover,
+.benefitCard:focus-visible {
+  transform: translateY(-3px);
+  outline: none;
+}
+.benefitCard:hover::before,
+.benefitCard:focus-visible::before,
+.benefitCard[data-in-view="true"]::before {
+  width: 100%;
+}
+.benefitCopy {
+  position: relative;
+  z-index: 1;
+  width: 65%;
+  min-width: 0;
 }
 .benefits h3 {
   font-size: 19px;
   font-weight: 500;
+  color: #f5f0e6;
   margin-bottom: 12px;
 }
 .benefits p {
   font-size: 14px;
-  line-height: 1.8;
-  color: #aaa;
-  max-width: 310px;
+  line-height: 1.55;
+  color: #9a948a;
+  max-width: 260px;
+}
+.benefitIllustration {
+  width: 35%;
+  min-width: 104px;
+  display: grid;
+  place-items: center;
+  color: #3a2f17;
+}
+.incomeChart {
+  align-items: end;
+  border-bottom: 1px solid #3a2f17;
+  display: flex;
+  gap: 6px;
+  height: 74px;
+  padding: 0 2px;
+  width: min(100%, 154px);
+}
+.incomeChart i {
+  background: #3a2f17;
+  display: block;
+  flex: 1;
+  height: var(--rest);
+  transition:
+    height 550ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay),
+    background-color 350ms ease var(--delay);
+}
+.timeline {
+  height: 108px;
+  position: relative;
+  width: min(100%, 144px);
+}
+.timelineLine {
+  background: #3a2f17;
+  height: calc(100% - 26px);
+  left: 8px;
+  position: absolute;
+  top: 13px;
+  width: 1px;
+}
+.timelineLine::after {
+  background: #c9a24b;
+  content: "";
+  inset: 0;
+  position: absolute;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 900ms ease;
+}
+.timelineStep {
+  align-items: center;
+  color: #6b6252;
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  height: 36px;
+  position: relative;
+  transition: color 300ms ease var(--delay);
+}
+.timelineStep i {
+  background: #0b0a08;
+  border: 1px solid #3a2f17;
+  border-radius: 50%;
+  display: block;
+  height: 16px;
+  transition:
+    background-color 300ms ease var(--delay),
+    border-color 300ms ease var(--delay);
+  width: 16px;
+}
+.rewards {
+  align-items: end;
+  display: flex;
+  gap: 7px;
+  height: 72px;
+  justify-content: center;
+  width: 100%;
+}
+.rewards i {
+  align-items: center;
+  border: 1px solid #3a2f17;
+  border-radius: 50%;
+  color: #6b6252;
+  display: flex;
+  font-size: 13px;
+  font-style: normal;
+  height: 27px;
+  justify-content: center;
+  transition:
+    transform 350ms ease var(--delay),
+    border-color 300ms ease var(--delay),
+    color 300ms ease var(--delay);
+  width: 27px;
+}
+.rewards i:nth-child(2) {
+  height: 34px;
+  width: 34px;
+}
+.rewards i:nth-child(3) {
+  height: 41px;
+  width: 41px;
+}
+.communityTree {
+  height: 88px;
+  overflow: visible;
+  width: min(100%, 108px);
+}
+.treeLines path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    stroke-dashoffset 400ms ease,
+    color 300ms ease;
+}
+.treeLines path:nth-child(2) {
+  transition-delay: 400ms;
+}
+.treeNodes circle {
+  fill: #0b0a08;
+  stroke: #3a2f17;
+  stroke-width: 1.5;
+  transition:
+    fill 260ms ease var(--delay),
+    stroke 260ms ease var(--delay);
+}
+.calendar {
+  border: 1px solid #3a2f17;
+  height: 92px;
+  padding: 25px 12px 10px;
+  position: relative;
+  transition: border-color 350ms ease;
+  width: min(100%, 176px);
+}
+.calendarRings {
+  display: flex;
+  justify-content: space-between;
+  left: 30px;
+  position: absolute;
+  right: 30px;
+  top: -8px;
+}
+.calendarRings i {
+  background: #3a2f17;
+  display: block;
+  height: 15px;
+  transition: background-color 350ms ease;
+  width: 2px;
+}
+.calendarHeader {
+  border-bottom: 1px solid #3a2f17;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 24px;
+  transition: border-color 350ms ease;
+}
+.calendarDays {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(7, 1fr);
+}
+.calendarDays i {
+  background: #1f1912;
+  height: 10px;
+  transition: background-color 280ms ease var(--delay);
+}
+.supportList {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 150px);
+}
+.supportList div {
+  align-items: center;
+  color: #6b6252;
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  transition: color 300ms ease var(--delay);
+}
+.supportList i {
+  align-items: center;
+  border: 1px solid #3a2f17;
+  border-radius: 50%;
+  color: transparent;
+  display: flex;
+  font-size: 11px;
+  font-style: normal;
+  height: 17px;
+  justify-content: center;
+  transition:
+    background-color 300ms ease var(--delay),
+    border-color 300ms ease var(--delay),
+    color 300ms ease var(--delay);
+  width: 17px;
+}
+.benefitCard:hover .incomeChart i,
+.benefitCard:focus-visible .incomeChart i,
+.benefitCard[data-in-view="true"] .incomeChart i {
+  background: #c9a24b;
+  height: var(--height);
+}
+.benefitCard:hover .timelineLine::after,
+.benefitCard:focus-visible .timelineLine::after,
+.benefitCard[data-in-view="true"] .timelineLine::after {
+  transform: scaleY(1);
+}
+.benefitCard:hover .timelineStep,
+.benefitCard:focus-visible .timelineStep,
+.benefitCard[data-in-view="true"] .timelineStep {
+  color: #f5f0e6;
+}
+.benefitCard:hover .timelineStep i,
+.benefitCard:focus-visible .timelineStep i,
+.benefitCard[data-in-view="true"] .timelineStep i {
+  background: #c9a24b;
+  border-color: #c9a24b;
+}
+.benefitCard:hover .rewards i,
+.benefitCard:focus-visible .rewards i,
+.benefitCard[data-in-view="true"] .rewards i {
+  border-color: #c9a24b;
+  color: #c9a24b;
+  transform: translateY(-5px);
+}
+.benefitCard:hover .treeLines path,
+.benefitCard:focus-visible .treeLines path,
+.benefitCard[data-in-view="true"] .treeLines path {
+  color: #c9a24b;
+  stroke-dashoffset: 0;
+}
+.benefitCard:hover .treeNodes circle,
+.benefitCard:focus-visible .treeNodes circle,
+.benefitCard[data-in-view="true"] .treeNodes circle {
+  fill: #c9a24b;
+  stroke: #c9a24b;
+}
+.benefitCard:hover .calendar,
+.benefitCard:focus-visible .calendar,
+.benefitCard[data-in-view="true"] .calendar {
+  border-color: #c9a24b;
+}
+.benefitCard:hover .calendarRings i,
+.benefitCard:focus-visible .calendarRings i,
+.benefitCard[data-in-view="true"] .calendarRings i {
+  background: #c9a24b;
+}
+.benefitCard:hover .calendarHeader,
+.benefitCard:focus-visible .calendarHeader,
+.benefitCard[data-in-view="true"] .calendarHeader {
+  border-color: #c9a24b;
+}
+.benefitCard:hover .selectedDay,
+.benefitCard:focus-visible .selectedDay,
+.benefitCard[data-in-view="true"] .selectedDay {
+  background: #c9a24b;
+}
+.benefitCard:hover .supportList div,
+.benefitCard:focus-visible .supportList div,
+.benefitCard[data-in-view="true"] .supportList div {
+  color: #f5f0e6;
+}
+.benefitCard:hover .supportList i,
+.benefitCard:focus-visible .supportList i,
+.benefitCard[data-in-view="true"] .supportList i {
+  background: #c9a24b;
+  border-color: #c9a24b;
+  color: #0b0a08;
+}
+@media (prefers-reduced-motion: reduce) {
+  .benefitCard,
+  .benefitCard *,
+  .benefitCard::before {
+    transition-duration: 0ms !important;
+  }
+  .benefitCard:hover,
+  .benefitCard:focus-visible {
+    transform: none;
+  }
 }
 .gallery {
   margin-bottom: 72px;
@@ -604,7 +907,9 @@
   height: 3px;
   border-radius: 2px;
   background: #f2ece244;
-  transition: background 300ms ease, width 300ms ease;
+  transition:
+    background 300ms ease,
+    width 300ms ease;
 }
 .meetingTeaserDots span[data-active="true"] {
   width: 34px;
@@ -815,6 +1120,9 @@
   .productStage {
     gap: 4vw;
   }
+  .benefits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 767px) {
   .storyStage {
@@ -895,11 +1203,11 @@
     min-height: 140px;
   }
   .benefits {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 12px;
     margin: 40px 0 60px;
   }
-  .benefits > div {
+  .benefitCard {
     min-height: 188px;
     padding: 22px 18px;
   }
