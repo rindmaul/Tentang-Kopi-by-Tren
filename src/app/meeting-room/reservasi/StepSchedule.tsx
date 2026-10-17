@@ -5,6 +5,7 @@ import {
   BowlFoodIcon,
   ClockIcon,
   CoffeeIcon,
+  ForkKnifeIcon,
   MapPinIcon,
   MicrophoneIcon,
   SquaresFourIcon,
@@ -27,7 +28,11 @@ import s from "./reservasi.module.css";
 
 const included = [
   { icon: CoffeeIcon, label: `${meetingPackage.drinks} item minuman` },
-  { icon: BowlFoodIcon, label: `${meetingPackage.platters} paket platter` },
+  {
+    icon: BowlFoodIcon,
+    label: `Platter ${meetingPackage.platters} piring · 4 camilan per piring`,
+  },
+  { icon: ForkKnifeIcon, label: "Nasi goreng & nasi sambal hijau" },
   { icon: TelevisionIcon, label: "TV & sound system" },
   { icon: MicrophoneIcon, label: "Mic & karaoke" },
   { icon: WifiHighIcon, label: "Wi‑Fi" },
@@ -139,9 +144,10 @@ export function StepSchedule({
             <ol className={s.prose}>
               <li>Pilih tanggal dan jam mulai di samping.</li>
               <li>
-                Isi data pemesan, lalu pilih {meetingPackage.platters} platter
-                dan {meetingPackage.drinks} minuman. Menu lain bisa ditambahkan
-                dengan biaya terpisah.
+                Isi data pemesan, lalu pilih {meetingPackage.drinks} minuman,
+                jumlah piring platter (maks. {meetingPackage.platters}), dan
+                minimal {meetingPackage.riceMin} makanan berat. Menu lain bisa
+                ditambahkan dengan biaya terpisah.
               </li>
               <li>Tinjau pesanan, lalu bayar via QRIS.</li>
               <li>Tunjukkan QR atau kode reservasi ke kasir saat datang.</li>

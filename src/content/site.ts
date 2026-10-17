@@ -21,6 +21,8 @@ export type MenuItem = {
   name: string;
   price: number;
   maxPrice?: number;
+  // Keterangan isi / catatan singkat, tampil di bawah nama.
+  note?: string;
 };
 export type MenuCategory = { id: string; label: string; items: MenuItem[] };
 export const categories: MenuCategory[] = menuData;

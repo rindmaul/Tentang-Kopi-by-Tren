@@ -9,6 +9,7 @@ import {
   meetingPackage,
   platterOptions,
   purposes,
+  riceOptions,
   rooms,
   tableLayouts,
 } from "@/content/reservation";
@@ -42,6 +43,7 @@ export function StepDetails({
   const [extraTab, setExtraTab] = useState(extraGroups[0].id);
   const extras = pickedExtras(draft.extras);
   const platterCount = total(draft.platters);
+  const riceCount = total(draft.rice);
   const drinkCount = total(draft.drinks);
   const invalid = (key: DetailField) => ({
     "aria-invalid": errors[key] ? true : undefined,
@@ -54,7 +56,8 @@ export function StepDetails({
       </p>
     );
   const setCount =
-    (key: "platters" | "drinks" | "extras") => (id: string, qty: number) =>
+    (key: "platters" | "rice" | "drinks" | "extras") =>
+    (id: string, qty: number) =>
       update({ [key]: { ...draft[key], [id]: qty } });
 
   return (
@@ -214,9 +217,12 @@ export function StepDetails({
               errors.platters ? "res-platters-error" : undefined
             }
           >
-            <SectionTitle>Pilih {meetingPackage.platters} platter</SectionTitle>
+            <SectionTitle>
+              Platter <small>(maks. {meetingPackage.platters} piring)</small>
+            </SectionTitle>
             <p className={s.counterNote} role="status">
-              {platterCount}/{meetingPackage.platters} dipilih · termasuk paket
+              {platterCount}/{meetingPackage.platters} piring · tiap piring sudah
+              termasuk 4 camilan
             </p>
             {error("platters")}
             <Picker
@@ -224,6 +230,25 @@ export function StepDetails({
               counts={draft.platters}
               limit={meetingPackage.platters}
               onChange={setCount("platters")}
+            />
+          </section>
+
+          <section
+            id="res-rice"
+            tabIndex={-1}
+            className={s.menuBlock}
+            aria-describedby={errors.rice ? "res-rice-error" : undefined}
+          >
+            <SectionTitle>Rice Platter</SectionTitle>
+            <p className={s.counterNote} role="status">
+              Pilih minimal {meetingPackage.riceMin} · sudah termasuk paket
+            </p>
+            {error("rice")}
+            <Picker
+              items={riceOptions}
+              counts={draft.rice}
+              maxEach={meetingPackage.riceMin}
+              onChange={setCount("rice")}
             />
           </section>
 
@@ -324,8 +349,12 @@ export function StepDetails({
             <div>
               <dt>Platter</dt>
               <dd>
-                {platterCount}/{meetingPackage.platters}
+                {platterCount}/{meetingPackage.platters} piring
               </dd>
+            </div>
+            <div>
+              <dt>Rice platter</dt>
+              <dd>{riceCount} pilihan</dd>
             </div>
             <div>
               <dt>Minuman</dt>

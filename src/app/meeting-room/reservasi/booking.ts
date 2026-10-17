@@ -6,6 +6,7 @@ import {
   openingHours,
   platterOptions,
   purposes,
+  riceOptions,
   rooms,
   tableLayouts,
   type RoomId,
@@ -27,6 +28,7 @@ export type Draft = {
   room: RoomId;
   notes: string;
   platters: Counts;
+  rice: Counts;
   drinks: Counts;
   extras: Counts;
 };
@@ -43,12 +45,13 @@ export type Booking = {
   room: RoomId;
   notes: string;
   platters: Picked[];
+  rice: Picked[];
   drinks: Picked[];
   extras: Extra[];
   total: number;
   paidAt?: string;
 };
-export type DetailField = "name" | "phone" | "platters" | "drinks";
+export type DetailField = "name" | "phone" | "platters" | "rice" | "drinks";
 
 export const emptyDraft: Draft = {
   date: "",
@@ -61,7 +64,9 @@ export const emptyDraft: Draft = {
   layout: tableLayouts[0],
   room: "indoor",
   notes: "",
-  platters: {},
+  platters: { [platterOptions[0].id]: meetingPackage.platters },
+  // Makanan berat sudah otomatis terpilih minimal satu sesuai syarat paket.
+  rice: { [riceOptions[0].id]: meetingPackage.riceMin },
   drinks: {},
   extras: {},
 };
@@ -135,6 +140,7 @@ const picked = (items: (MenuItem & { label?: string })[], counts: Counts) =>
     .map((item) => ({ name: item.label ?? item.name, qty: counts[item.id] }));
 export const pickedPlatters = (counts: Counts) =>
   picked(platterOptions, counts);
+export const pickedRice = (counts: Counts) => picked(riceOptions, counts);
 export const pickedDrinks = (counts: Counts) => picked(drinkItems, counts);
 export const pickedExtras = (counts: Counts): Extra[] =>
   extraItems
@@ -162,8 +168,10 @@ export function validateDetails(draft: Draft) {
   if (draft.name.trim().length < 3) errors.name = "Isi nama lengkap.";
   if (!normalizePhone(draft.phone))
     errors.phone = "Isi nomor WhatsApp yang valid, misalnya 812 3456 7890.";
-  if (total(draft.platters) !== meetingPackage.platters)
-    errors.platters = `Pilih tepat ${meetingPackage.platters} platter.`;
+  if (total(draft.platters) > meetingPackage.platters)
+    errors.platters = `Maksimal ${meetingPackage.platters} piring platter.`;
+  if (total(draft.rice) < meetingPackage.riceMin)
+    errors.rice = "Pilih minimal 1 makanan berat.";
   if (total(draft.drinks) !== meetingPackage.drinks)
     errors.drinks = `Pilih tepat ${meetingPackage.drinks} minuman.`;
   return errors;
@@ -187,6 +195,7 @@ export function createBooking(draft: Draft): Booking {
     room: draft.room,
     notes: draft.notes.trim(),
     platters: pickedPlatters(draft.platters),
+    rice: pickedRice(draft.rice),
     drinks: pickedDrinks(draft.drinks),
     extras,
     total: meetingPackage.price + extrasTotal(extras),

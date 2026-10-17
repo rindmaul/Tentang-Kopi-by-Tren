@@ -26,7 +26,13 @@ import { StepReview } from "./StepReview";
 import { StepSchedule } from "./StepSchedule";
 
 const noopSubscribe = () => () => {};
-const detailOrder: DetailField[] = ["name", "phone", "platters", "drinks"];
+const detailOrder: DetailField[] = [
+  "name",
+  "phone",
+  "platters",
+  "rice",
+  "drinks",
+];
 
 export function ReservationFlow() {
   const [step, setStep] = useState<Step>("schedule");

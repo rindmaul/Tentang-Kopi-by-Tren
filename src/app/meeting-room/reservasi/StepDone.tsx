@@ -115,6 +115,7 @@ export function StepDone({
               <dd>
                 {listLabel([
                   ...booking.platters,
+                  ...booking.rice,
                   ...booking.drinks,
                   ...booking.extras,
                 ])}

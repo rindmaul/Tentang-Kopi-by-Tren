@@ -42,14 +42,17 @@ const spaces = [
   {
     name: "Ruang indoor",
     copy: "Area utama untuk rapat, presentasi, gathering, dan acara yang membutuhkan kenyamanan di dalam ruangan.",
-    image: "/images/meeting-room-indoor.jpeg",
-    alt: "Ruang indoor Meeting Room TREN dengan kursi dan layar presentasi",
+    image: "/images/meeting-room-latter-u.jpeg",
+    alt: "Ruang indoor Meeting Room TREN dengan meja flip, kursi kayu, dan layar presentasi",
+    // Foto potret: turun sedikit framing agar plafon tidak ikut terpotong
+    position: "50% 62%",
   },
   {
     name: "Ruang outdoor",
     copy: "Area terbuka untuk rehat sejenak, berbincang santai, atau melengkapi rangkaian acaramu.",
     image: "/images/meeting-room-outdoor.jpeg",
     alt: "Area outdoor yang termasuk dalam Meeting Room TREN",
+    position: "center 50%",
   },
 ];
 
@@ -143,6 +146,7 @@ export default function MeetingRoomPage() {
                   alt={space.alt}
                   fill
                   sizes="(max-width: 767px) 100vw, 50vw"
+                  style={{ objectPosition: space.position }}
                 />
               </div>
               <h3>{space.name}</h3>

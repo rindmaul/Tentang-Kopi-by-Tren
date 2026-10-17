@@ -13,6 +13,7 @@ import {
   pickedDrinks,
   pickedExtras,
   pickedPlatters,
+  pickedRice,
   roomLabel,
   shortDate,
   timeRange,
@@ -156,6 +157,7 @@ export function StepReview({
             onEdit={() => onEdit("details")}
             rows={[
               ["Platter", listLabel(pickedPlatters(draft.platters))],
+              ["Rice platter", listLabel(pickedRice(draft.rice))],
               ["Minuman", listLabel(pickedDrinks(draft.drinks))],
               ...(extras.length
                 ? [["Tambahan", listLabel(extras)] as [string, string]]

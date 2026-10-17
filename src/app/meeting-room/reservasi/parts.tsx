@@ -176,6 +176,7 @@ export function Picker({
             <span>
               {item.name}
               {priced && <small>{rupiah(item.price)}</small>}
+              {!priced && item.note && <small>{item.note}</small>}
             </span>
             <div className={s.stepper}>
               <button
@@ -250,7 +251,8 @@ export function PriceLines({
         </div>
         <div className={s.muted}>
           <dt>
-            {meetingPackage.drinks} minuman · {meetingPackage.platters} platter
+            {meetingPackage.drinks} minuman · {meetingPackage.platters} piring
+            platter · nasi
           </dt>
           <dd>Termasuk</dd>
         </div>

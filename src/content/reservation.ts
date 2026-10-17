@@ -4,7 +4,10 @@ export const meetingPackage = {
   floor: 3,
   price: 500_000,
   hours: 3,
+  // Batas atas piring platter. User boleh mengurangi, maksimal 3.
   platters: 3,
+  // Makanan berat: minimal 1 sudah otomatis terpilih dari riceOptions.
+  riceMin: 1,
   drinks: 5,
   maxGuests: 25,
   paymentMinutes: 15,
@@ -37,10 +40,10 @@ export const purposes = [
 ];
 
 export const tableLayouts = [
-  "Meja panjang",
-  "Bentuk U",
-  "Kelas",
-  "Lounge santai",
+  "Latter U",
+  "Boardroom",
+  "Parallel",
+  "Classroom",
 ];
 
 const byId = (id: string) => {
@@ -48,7 +51,30 @@ const byId = (id: string) => {
   if (!category) throw new Error(`Kategori menu tidak ditemukan: ${id}`);
   return category;
 };
-export const platterOptions = byId("camilan").items;
+
+// Satu piring platter sudah mencakup keempat camilan, jadi bukan menu terpisah.
+export const platterContents = [
+  "French fries",
+  "Sausage",
+  "Chiken Wings",
+  "Nuggets",
+] as const;
+
+export const platterOptions = [
+  {
+    id: "platter",
+    name: "Platter",
+    note: platterContents.join(" · "),
+    price: 0,
+  },
+];
+
+// Makanan berat yang sudah termasuk paket, user memilih minimal satu.
+export const riceOptions = [
+  { id: "rice-nasi-goreng", name: "Nasi Goreng", price: 0 },
+  { id: "rice-nasi-ayam-sambal-hijau", name: "Nasi Ayam Sambal Hijau", price: 0 },
+];
+
 export const drinkGroups = ["kopi-dingin", "minuman-panas", "non-kopi"].map(
   byId,
 );

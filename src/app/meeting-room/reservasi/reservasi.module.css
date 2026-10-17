@@ -696,6 +696,9 @@
   font-size: 15px;
   font-weight: 600;
 }
+.picker li > span {
+  min-width: 0;
+}
 .picker li[data-active] {
   border-color: var(--gold);
   background: var(--gold-soft);
@@ -732,6 +735,10 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   text-align: center;
+}
+/* Section platter hanya satu item, jadi dibuat selebar kolom. */
+#res-platters .picker {
+  grid-template-columns: 1fr;
 }
 .picker li[data-active] output {
   color: var(--gold-light);
