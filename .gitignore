@@ -6,3 +6,7 @@ out/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+
+# Area kerja lokal untuk foto yang mau diganti ke website.
+# File di sini TIDAK ikut git; salin ke public/images/ dulu sebelum dipakai.
+UPDATE FOTO/
