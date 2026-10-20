@@ -447,6 +447,9 @@
   font-size: 16px;
   max-width: 440px;
 }
+.mobileColors {
+  margin: 18px 0 0;
+}
 .productCopy > a {
   display: inline-block;
   margin-top: 12px;

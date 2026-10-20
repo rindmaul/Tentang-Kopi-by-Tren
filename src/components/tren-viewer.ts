@@ -15,7 +15,17 @@ export const trenModels = [
     name: "TREN MOBILE",
   },
   {
+    file: "/models/tren/tren-mobile-red.glb",
+    poster: "/images/tren-3d/mobile-poster.png",
+    name: "TREN MOBILE",
+  },
+  {
     file: "/models/tren/tren-router.glb",
+    poster: "/images/tren-3d/router-poster.png",
+    name: "TREN HOME",
+  },
+  {
+    file: "/models/tren/tren-router-orange.glb",
     poster: "/images/tren-3d/router-poster.png",
     name: "TREN HOME",
   },
