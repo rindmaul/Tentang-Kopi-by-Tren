@@ -247,7 +247,7 @@ export function TrenPartnership() {
     >
       <p className={s.label}>GROW WITH TREN</p>
       <h2 id="partnership-title">
-        Bangun peluang
+        Bangun peluang dan sukses
         <br />
         bersama TREN.
       </h2>

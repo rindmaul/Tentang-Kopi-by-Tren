@@ -24,10 +24,14 @@ await page.screenshot({
   fullPage: true,
 });
 const nav = await page.locator(".desktop-nav").boundingBox();
-assert.ok(Math.abs(nav.x + nav.width / 2 - 720) < 2, "Navbar must be centered");
+const cta = await page.locator(".header-cta").boundingBox();
+assert.ok(
+  nav.x > 720 && nav.x + nav.width < cta.x,
+  "Navbar must sit on the right, before the CTA",
+);
 const brand = await page.locator(".brand-lockup").boundingBox();
 assert.ok(
-  brand.x < 60 && brand.x + brand.width < nav.x,
+  brand.x < 100 && brand.x + brand.width < nav.x,
   "Brand logos must be at the top left",
 );
 await page
@@ -52,6 +56,12 @@ assert.ok(
 const accessibility = [];
 for (const route of ["/", "/menu", "/tentang", "/kontak"]) {
   await page.goto(baseURL + route, { waitUntil: "networkidle" });
+  // Periksa keadaan akhir, bukan di tengah animasi intro beranda.
+  await page.waitForFunction(() =>
+    [
+      ...document.querySelectorAll(".brand-lockup, .nav-panel, [data-intro]"),
+    ].every((el) => getComputedStyle(el).opacity === "1"),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -117,5 +127,5 @@ assert.equal(
   "Accessibility violations; see report",
 );
 console.log(
-  "PASS: routes, 72 menu items, clipboard, centered navbar, six viewport widths, mobile navigation, reduced motion, no-JS, and axe accessibility checks.",
+  "PASS: routes, 72 menu items, clipboard, header layout, six viewport widths, mobile navigation, reduced motion, no-JS, and axe accessibility checks.",
 );

@@ -9,48 +9,11 @@ import { TrenProduct } from "@/components/TrenProduct";
 import { TrenStory } from "@/components/TrenStory";
 import { TrenPartnership } from "@/components/TrenPartnership";
 import { TrenBackground } from "@/components/TrenBackground";
+import { HeroStoryboard } from "@/components/HeroStoryboard";
 export default function Home() {
   return (
     <main id="main" className={s.page}>
-      <section id="beranda" className={s.hero} aria-labelledby="hero-title">
-        <Image
-          src="/images/outlet-malam.png"
-          alt="Tampak depan Tentang Kopi by TREN pada malam hari dengan pencahayaan hangat"
-          fill
-          preload
-          sizes="(max-width: 767px) max(1350px, 178svh), 100vw"
-          className={s.heroImage}
-        />
-        <div className={s.shade} />
-        <div
-          className={s.heroNavSurface}
-          data-nav-surface="dark"
-          aria-hidden="true"
-        />
-        <div className={s.heroCopy}>
-          <h1 id="hero-title">
-            <Image
-              src="/images/logo tk x tren center.png"
-              alt="Tentang Kopi by TREN"
-              width={3137}
-              height={1006}
-              priority
-            />
-          </h1>
-          <a
-            className={s.scrollMouse}
-            href="#tren"
-            aria-label="Scroll ke chapter TREN"
-          >
-            <span aria-hidden="true" />
-          </a>
-          <p className={s.heroScroll} aria-hidden="true">
-            SCROLL KE BAWAH
-          </p>
-        </div>
-        <p className={s.heroLocation}>Tangerang Selatan</p>
-        <div id="hero-end" className={s.heroEnd} />
-      </section>
+      <HeroStoryboard />
       <section className={s.trenWorld} aria-label="Dunia TREN">
         <TrenBackground />
         <TrenStory />

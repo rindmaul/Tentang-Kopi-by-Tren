@@ -21,7 +21,7 @@ import {
   type Step,
 } from "./booking";
 import { StepDetails } from "./StepDetails";
-import { StepDone } from "./StepDone";
+import { StepDone, type EmailStatus } from "./StepDone";
 import { StepReview } from "./StepReview";
 import { StepSchedule } from "./StepSchedule";
 
@@ -29,8 +29,8 @@ const noopSubscribe = () => () => {};
 const detailOrder: DetailField[] = [
   "name",
   "phone",
+  "email",
   "platters",
-  "rice",
   "drinks",
 ];
 
@@ -40,6 +40,7 @@ export function ReservationFlow() {
   const [scheduleError, setScheduleError] = useState(false);
   const [detailErrors, setDetailErrors] = useState(false);
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
 
   // Tanggal hari ini dibaca di browser; halaman ini di-prerender saat build.
   const today = useSyncExternalStore(
@@ -82,11 +83,13 @@ export function ReservationFlow() {
     return (
       <StepDone
         booking={booking}
+        emailStatus={emailStatus}
         onRestart={() => {
           setDraft(emptyDraft);
           setScheduleError(false);
           setDetailErrors(false);
           setBooking(null);
+          setEmailStatus(null);
           setStep("schedule");
         }}
       />
@@ -101,6 +104,16 @@ export function ReservationFlow() {
           saveBooking(paid);
           setBooking(paid);
           setStep("done");
+          // Kirim bukti ke email pelanggan dan notifikasi ke WhatsApp admin.
+          setEmailStatus("sending");
+          fetch("/api/reservasi", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(paid),
+          })
+            .then((res) => (res.ok ? res.json() : { email: "failed" }))
+            .then((res: { email: EmailStatus }) => setEmailStatus(res.email))
+            .catch(() => setEmailStatus("failed"));
         }}
       />
     );
@@ -136,6 +149,7 @@ export function ReservationFlow() {
       lastBooking={lastBooking}
       onShowLast={() => {
         setBooking(lastBooking);
+        setEmailStatus(null);
         setStep("done");
       }}
       onNext={() => {
