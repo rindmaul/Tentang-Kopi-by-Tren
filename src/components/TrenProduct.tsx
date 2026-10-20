@@ -28,12 +28,21 @@ const products = [
 
 export function TrenProduct() {
   const [selected, setSelected] = useState(0);
+  const [mobileColor, setMobileColor] = useState<"yellow" | "red">("red");
+  const [homeColor, setHomeColor] = useState<"green" | "orange">("green");
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<TrenViewer | null>(null);
   const current = useRef(0);
+  const mobileModel = (color: "yellow" | "red") => (color === "red" ? 2 : 1);
+  const homeModel = (color: "green" | "orange") => (color === "orange" ? 4 : 3);
+  const modelForProduct = (index: number) => {
+    if (index === 1) return mobileModel(mobileColor);
+    if (index === 2) return homeModel(homeColor);
+    return 0;
+  };
   useEffect(() => {
     let disposed = false;
     const observer = new IntersectionObserver(
@@ -50,7 +59,10 @@ export function TrenProduct() {
                 if (!disposed) setStatus(next);
               },
               (index) => {
-                if (!disposed) setSelected(index);
+                if (!disposed)
+                  setSelected(
+                    index === 2 ? 1 : index === 3 || index === 4 ? 2 : index,
+                  );
               },
             );
         } catch {
@@ -71,9 +83,24 @@ export function TrenProduct() {
     };
   }, []);
   const choose = (index: number) => {
-    current.current = index;
-    if (viewer.current) viewer.current.select(index);
+    const modelIndex = modelForProduct(index);
+    current.current = modelIndex;
+    if (viewer.current) viewer.current.select(modelIndex);
     else setSelected(index);
+  };
+  const chooseMobileColor = (color: "yellow" | "red") => {
+    setMobileColor(color);
+    if (selected !== 1) return;
+    const modelIndex = mobileModel(color);
+    current.current = modelIndex;
+    viewer.current?.select(modelIndex);
+  };
+  const chooseHomeColor = (color: "green" | "orange") => {
+    setHomeColor(color);
+    if (selected !== 2) return;
+    const modelIndex = homeModel(color);
+    current.current = modelIndex;
+    viewer.current?.select(modelIndex);
   };
   const product = products[selected];
   return (
@@ -85,7 +112,17 @@ export function TrenProduct() {
             className={s.model}
             tabIndex={0}
             role="group"
-            aria-label={`Model 3D ${product.name} ${product.accent}`}
+            aria-label={`Model 3D ${product.name} ${
+              selected === 1
+                ? mobileColor === "red"
+                  ? "Merah"
+                  : "Kuning"
+                : selected === 2
+                  ? homeColor === "orange"
+                    ? "Oranye"
+                    : "Hijau"
+                  : product.accent
+            }`}
             aria-describedby="model-help"
             aria-busy={status === "loading"}
           >
@@ -153,6 +190,50 @@ export function TrenProduct() {
           <div className={s.selectedProduct} aria-live="polite">
             <h3>{product.name}</h3>
             <p>{product.copy}</p>
+            {selected === 1 && (
+              <div
+                className={`${s.selectors} ${s.mobileColors}`}
+                role="group"
+                aria-label="Pilih warna TREN MOBILE"
+              >
+                <button
+                  type="button"
+                  aria-pressed={mobileColor === "yellow"}
+                  onClick={() => chooseMobileColor("yellow")}
+                >
+                  Kuning
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mobileColor === "red"}
+                  onClick={() => chooseMobileColor("red")}
+                >
+                  Merah
+                </button>
+              </div>
+            )}
+            {selected === 2 && (
+              <div
+                className={`${s.selectors} ${s.mobileColors}`}
+                role="group"
+                aria-label="Pilih warna TREN HOME"
+              >
+                <button
+                  type="button"
+                  aria-pressed={homeColor === "green"}
+                  onClick={() => chooseHomeColor("green")}
+                >
+                  Hijau
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={homeColor === "orange"}
+                  onClick={() => chooseHomeColor("orange")}
+                >
+                  Oranye
+                </button>
+              </div>
+            )}
           </div>
           <a href="https://trenworld.com/">Detail produk resmi ↗</a>
         </div>
