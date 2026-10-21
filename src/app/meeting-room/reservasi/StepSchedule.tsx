@@ -98,8 +98,8 @@ export function StepSchedule({
           <div className={s.gallery}>
             <figure>
               <Image
-                src="/images/tentang-kopi-gallery/suasana-kedai.jpeg"
-                alt="Area duduk Tentang Kopi dengan sofa, kursi rotan, dan meja kayu"
+                src="/images/meeting-room-tv-speaker.jpeg"
+                alt="Layar TV dan speaker di ruang meeting TREN"
                 className={s.galleryFirstImage}
                 fill
                 preload
@@ -114,7 +114,6 @@ export function StepSchedule({
                 fill
                 sizes="(max-width: 960px) 50vw, 260px"
               />
-              <figcaption>Susunan meja</figcaption>
             </figure>
             <figure>
               <Image
@@ -123,7 +122,6 @@ export function StepSchedule({
                 fill
                 sizes="(max-width: 960px) 50vw, 260px"
               />
-              <figcaption>Platter</figcaption>
             </figure>
           </div>
 

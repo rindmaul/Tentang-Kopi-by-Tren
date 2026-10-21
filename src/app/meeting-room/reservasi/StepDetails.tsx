@@ -9,8 +9,6 @@ import {
   meetingPackage,
   platterOptions,
   purposes,
-  riceOptions,
-  rooms,
   tableLayouts,
 } from "@/content/reservation";
 import { rupiah } from "@/content/site";
@@ -193,22 +191,6 @@ export function StepDetails({
             </div>
           </div>
 
-          <div className={s.field}>
-            <span>Ruang</span>
-            <div className={s.chips}>
-              {rooms.map((room) => (
-                <button
-                  key={room.id}
-                  type="button"
-                  aria-pressed={draft.room === room.id}
-                  onClick={() => update({ room: room.id })}
-                >
-                  {room.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <section
             id="res-platters"
             tabIndex={-1}
@@ -230,25 +212,6 @@ export function StepDetails({
               counts={draft.platters}
               limit={meetingPackage.platters}
               onChange={setCount("platters")}
-            />
-          </section>
-
-          <section
-            id="res-rice"
-            tabIndex={-1}
-            className={s.menuBlock}
-            aria-describedby={errors.rice ? "res-rice-error" : undefined}
-          >
-            <SectionTitle>Rice Platter</SectionTitle>
-            <p className={s.counterNote} role="status">
-              Pilih minimal {meetingPackage.riceMin} · sudah termasuk paket
-            </p>
-            {error("rice")}
-            <Picker
-              items={riceOptions}
-              counts={draft.rice}
-              maxEach={meetingPackage.riceMin}
-              onChange={setCount("rice")}
             />
           </section>
 
