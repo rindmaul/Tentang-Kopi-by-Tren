@@ -24,7 +24,7 @@ export function CoffeeFlavors() {
         <div className={s.heading}>
           <h2 id="flavors-title">
             Temukan <br />
-            pilihan rasa.
+            pilihan rasa
           </h2>
           <span className={s.rule} aria-hidden="true" />
         </div>

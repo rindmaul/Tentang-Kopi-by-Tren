@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr";
 import { GalleryShowcase } from "@/components/GalleryShowcase";
 import { TrenBackground } from "@/components/TrenBackground";
 import s from "./gallery.module.css";
@@ -129,6 +131,12 @@ export default function GalleryPage() {
           ))}
         </div>
       </section>
+      <nav className={s.backHome} aria-label="Navigasi galeri">
+        <Link href="/" className={s.backHomeLink}>
+          <ArrowLeftIcon size={15} weight="bold" aria-hidden="true" />
+          Kembali ke beranda
+        </Link>
+      </nav>
     </main>
   );
 }

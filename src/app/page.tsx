@@ -64,7 +64,7 @@ export default function Home() {
         <h2>
           Hal kecil.
           <br />
-          Bagian dari setiap seduhan.
+          Bagian dari setiap seduhan
         </h2>
         <div className={s.steps}>
           {[
@@ -91,7 +91,7 @@ export default function Home() {
           <h2>
             Ada teman
             <br />
-            untuk setiap cerita.
+            untuk setiap cerita
           </h2>
           <p>
             Kopi, non-kopi, dan makanan.
@@ -119,7 +119,7 @@ export default function Home() {
             <h2>
               Satu tempat.
               <br />
-              <em>Banyak cerita.</em>
+              <em>Banyak cerita</em>
             </h2>
             <div className={s.spaceBottom}>
               <p>
