@@ -8,9 +8,9 @@ import s from "../app/tren-chapter.module.css";
 
 const roomPhotos = [
   {
-    src: "/images/meeting-room-seminar-korporat.jpg",
-    alt: "Seminar korporat berlangsung di ruang modern TREN",
-    position: "center 60%",
+    src: "/images/meeting-room-latter-u.jpeg",
+    alt: "Suasana gathering di ruang meeting TREN",
+    position: "20% 50%",
   },
   {
     src: "/images/meeting-room-audience.jpeg",
@@ -18,9 +18,9 @@ const roomPhotos = [
     position: "50% 70%",
   },
   {
-    src: "/images/meeting-room-latter-u.jpeg",
-    alt: "Suasana gathering di ruang meeting TREN",
-    position: "20% 50%",
+    src: "/images/meeting-room-seminar-korporat.jpg",
+    alt: "Seminar korporat berlangsung di ruang modern TREN",
+    position: "center 60%",
   },
 ];
 

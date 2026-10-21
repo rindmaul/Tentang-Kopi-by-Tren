@@ -312,7 +312,8 @@
   filter: saturate(0.85);
 }
 .galleryFirstImage {
-  object-position: left center;
+  /* TV dan speaker di tengah bingkai, bukan terpotong ke sisi. */
+  object-position: center 45%;
 }
 .gallerySeatsImage {
   object-position: 30% bottom;
