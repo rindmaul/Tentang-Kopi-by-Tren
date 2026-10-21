@@ -247,9 +247,9 @@ export function TrenPartnership() {
     >
       <p className={s.label}>GROW WITH TREN</p>
       <h2 id="partnership-title">
-        Bangun peluang
+        Bangun peluang dan sukses
         <br />
-        bersama TREN.
+        bersama TREN
       </h2>
       <p className={s.lede}>
         Lebih dari pengguna produk. Jadilah bagian dari ekosistem bisnis yang
@@ -272,7 +272,7 @@ export function TrenPartnership() {
         <div className={s.galleryHeading}>
           <div>
             <p className={s.label}>GALERI TREN</p>
-            <h3 id="branch-gallery-title">Bersama TREN semakin NGETREN.</h3>
+            <h3 id="branch-gallery-title">Bersama TREN semakin NGETREN</h3>
           </div>
           <Link className={s.galleryLink} href="/galeri">
             Lihat galeri lengkap

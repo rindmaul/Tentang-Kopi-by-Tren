@@ -172,9 +172,9 @@ export function TrenProduct() {
         <div className={s.productCopy}>
           <p className={s.label}>PRODUK TREN</p>
           <h2>
-            Koneksi, sesuai
+            Koneksikan sesuai
             <br />
-            keseharianmu.
+            keseharianmu
           </h2>
           <div className={s.selectors} aria-label="Pilih produk">
             {products.map((item, index) => (

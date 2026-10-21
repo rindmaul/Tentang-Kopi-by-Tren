@@ -52,7 +52,7 @@ export function Visit({
           <h2 id="visit-title">
             Sampai bertemu
             <br />
-            di Tentang Kopi.
+            di Tentang Kopi
           </h2>
         )}
         {full && (

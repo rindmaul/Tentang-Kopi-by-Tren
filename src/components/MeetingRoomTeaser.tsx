@@ -125,9 +125,9 @@ export function MeetingRoomTeaser() {
       <div className={s.meetingTeaserCopy}>
         <p className={s.meetingTeaserEyebrow}>RESERVASI RUANGAN</p>
         <h3 id="meeting-teaser-title">
-          Meeting Room <span>by</span>
+          Meeting Room
           <br />
-          <span>TREN</span>
+          <span>by</span> <span>TREN</span>
         </h3>
         <p>
           Meeting, gathering, arisan, hingga acara spesial dalam ruang indoor
