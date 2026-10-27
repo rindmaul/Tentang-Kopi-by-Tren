@@ -252,7 +252,7 @@ export function PriceLines({
         <div className={s.muted}>
           <dt>
             {meetingPackage.drinks} minuman · {meetingPackage.platters} piring
-            platter · nasi
+            platter
           </dt>
           <dd>Termasuk</dd>
         </div>

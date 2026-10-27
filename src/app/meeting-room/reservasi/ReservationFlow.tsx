@@ -21,16 +21,29 @@ import {
   type Step,
 } from "./booking";
 import { StepDetails } from "./StepDetails";
-import { StepDone } from "./StepDone";
+import { StepDone, type EmailStatus } from "./StepDone";
 import { StepReview } from "./StepReview";
 import { StepSchedule } from "./StepSchedule";
 
 const noopSubscribe = () => () => {};
+const isReloadWithDone = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    const nav = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    return (
+      nav?.type === "reload" &&
+      new URLSearchParams(window.location.search).has("done")
+    );
+  } catch {
+    return false;
+  }
+};
 const detailOrder: DetailField[] = [
   "name",
   "phone",
+  "email",
   "platters",
-  "rice",
   "drinks",
 ];
 
@@ -40,7 +53,8 @@ export function ReservationFlow() {
   const [scheduleError, setScheduleError] = useState(false);
   const [detailErrors, setDetailErrors] = useState(false);
   const [booking, setBooking] = useState<Booking | null>(null);
-  const [hasAutoRestored, setHasAutoRestored] = useState(false);
+  const [restoreDismissed, setRestoreDismissed] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
 
   // Tanggal hari ini dibaca di browser; halaman ini di-prerender saat build.
   const today = useSyncExternalStore(
@@ -62,38 +76,25 @@ export function ReservationFlow() {
     }
   }, [storedRaw, today]);
 
-  // Pulihkan tampilan tiket setelah refresh. Tanpa ini, state wizard
-  // reset ke awal dan pengguna harus klik "Lihat tiket" lagi.
-  useEffect(() => {
-    if (hasAutoRestored || !lastBooking) return;
-    // Pulihkan tiket hanya saat refresh halaman yang sama, bukan saat
-    // pengguna datang dari halaman lain (mis. beranda) via tautan.
-    let isReload = false;
-    try {
-      const nav = performance.getEntriesByType("navigation")[0] as
-        | PerformanceNavigationTiming
-        | undefined;
-      isReload = nav?.type === "reload";
-    } catch {}
-    // Pulihkan tiket hanya jika URL halaman ini memang menandai tiket
-    // (mis. setelah pembayaran atau refresh halaman konfirmasi).
-    let hasDoneParam = false;
-    try {
-      hasDoneParam = new URLSearchParams(window.location.search).has("done");
-    } catch {}
-    if (!(isReload && hasDoneParam)) return;
-    setBooking(lastBooking);
-    setStep("done");
-    setHasAutoRestored(true);
-  }, [lastBooking, hasAutoRestored]);
+  // Pulihkan tampilan tiket setelah refresh tanpa setState di dalam effect.
+  // Snapshot dibaca dari browser setelah hydration, jadi markup server tetap aman.
+  const autoRestore = useSyncExternalStore(
+    noopSubscribe,
+    isReloadWithDone,
+    () => false,
+  );
+  const restoredBooking = autoRestore && !restoreDismissed ? lastBooking : null;
+  const activeBooking = booking ?? restoredBooking;
+  const activeStep: Step = !booking && restoredBooking ? "done" : step;
+
   // Pindah langkah: kembali ke atas dan fokuskan judul langkah untuk pembaca layar.
-  const shownStep = useRef(step);
+  const shownStep = useRef(activeStep);
   useEffect(() => {
-    if (shownStep.current === step) return;
-    shownStep.current = step;
+    if (shownStep.current === activeStep) return;
+    shownStep.current = activeStep;
     window.scrollTo({ top: 0 });
     document.getElementById("reservasi-step")?.focus({ preventScroll: true });
-  }, [step]);
+  }, [activeStep]);
 
   const update = (patch: Partial<Draft>) =>
     setDraft((d) => ({ ...d, ...patch }));
@@ -103,25 +104,27 @@ export function ReservationFlow() {
     d.date >= bookingWindow(today).min &&
     d.date <= bookingWindow(today).max;
 
-  if (step === "done" && booking)
+  if (activeStep === "done" && activeBooking)
     return (
       <StepDone
-        booking={booking}
+        booking={activeBooking}
+        emailStatus={emailStatus}
         onRestart={() => {
           try {
             window.history.replaceState(null, "", window.location.pathname);
           } catch {}
-          setHasAutoRestored(true);
+          setRestoreDismissed(true);
           setDraft(emptyDraft);
           setScheduleError(false);
           setDetailErrors(false);
           setBooking(null);
+          setEmailStatus(null);
           setStep("schedule");
         }}
       />
     );
 
-  if (step === "review" && scheduleReady(draft))
+  if (activeStep === "review" && scheduleReady(draft))
     return (
       <StepReview
         draft={draft}
@@ -133,7 +136,16 @@ export function ReservationFlow() {
           } catch {}
           setBooking(paid);
           setStep("done");
-          setHasAutoRestored(true);
+          // Kirim bukti ke email pelanggan dan notifikasi ke WhatsApp admin.
+          setEmailStatus("sending");
+          fetch("/api/reservasi", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(paid),
+          })
+            .then((res) => (res.ok ? res.json() : { email: "failed" }))
+            .then((res: { email: EmailStatus }) => setEmailStatus(res.email))
+            .catch(() => setEmailStatus("failed"));
         }}
       />
     );
@@ -172,8 +184,8 @@ export function ReservationFlow() {
           window.history.replaceState(null, "", "?done=1");
         } catch {}
         setBooking(lastBooking);
+        setEmailStatus(null);
         setStep("done");
-        setHasAutoRestored(true);
       }}
       onNext={() => {
         if (!scheduleReady(draft)) {

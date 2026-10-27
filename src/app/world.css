@@ -157,3 +157,129 @@ body,
   text-shadow: none;
   background: #170d07;
 }
+/* Header (Oktober 2026, desain Figma): logo kiri, navigasi + CTA kanan. */
+.site-header .header-grid {
+  grid-template-columns: auto 1fr auto;
+  gap: 24px;
+  height: 96px;
+  margin: clamp(0px, 1.3vw, 18px) var(--page-edge) 0;
+}
+.brand-lockup {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.brand-lockup img {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+.brand-text {
+  display: grid;
+  gap: 6px;
+  line-height: 1;
+}
+.brand-text strong {
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.brand-text small {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  opacity: 0.8;
+}
+.site-header[data-ink="light"] .brand-text {
+  text-shadow: 0 1px 8px #0006;
+}
+.nav-panel {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+.site-header .nav-panel .desktop-nav {
+  gap: 32px;
+}
+.site-header .nav-panel .desktop-nav a {
+  font-size: 15px;
+  font-weight: 400;
+}
+.header-balance {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+}
+.header-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #edb44b;
+  color: #1d1408;
+  font-size: 14px;
+  font-weight: 500;
+  text-shadow: none;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+.header-cta:hover {
+  background: #f4c467;
+}
+.header-cta:active {
+  transform: scale(0.98);
+}
+.header-cta span {
+  transition: transform 0.2s ease;
+}
+.header-cta:hover span {
+  transform: translate(2px, -2px);
+}
+/* Logo & navigasi ikut intro hero di beranda (dianimasikan GSAP). */
+@media (prefers-reduced-motion: no-preference) {
+  html.js body:has(#beranda) .site-header :is(.brand-lockup, .nav-panel) {
+    opacity: 0;
+    animation: header-intro-fallback 0s 3s forwards;
+  }
+}
+@keyframes header-intro-fallback {
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 900px) {
+  .site-header .header-grid {
+    grid-template-columns: 1fr auto;
+    height: 76px;
+    margin-top: 0;
+  }
+  .nav-panel {
+    display: none;
+  }
+  .header-balance {
+    grid-column: 2;
+  }
+}
+@media (max-width: 420px) {
+  .brand-lockup {
+    gap: 10px;
+  }
+  .brand-lockup img {
+    width: 40px;
+    height: 40px;
+  }
+  .brand-text strong {
+    font-size: 15px;
+  }
+  .brand-text small {
+    display: none;
+  }
+}

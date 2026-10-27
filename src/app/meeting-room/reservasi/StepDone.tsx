@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRightIcon,
   CalendarPlusIcon,
   CheckIcon,
   DownloadSimpleIcon,
+  EnvelopeSimpleIcon,
   MapPinIcon,
   ShareNetworkIcon,
   WhatsappLogoIcon,
@@ -16,7 +17,7 @@ import { rupiah, site } from "@/content/site";
 import { meetingPackage } from "@/content/reservation";
 import {
   calendarFile,
-  generateToken,
+  formatPhone,
   listLabel,
   longDate,
   roomLabel,
@@ -26,40 +27,29 @@ import {
 } from "./booking";
 import s from "./reservasi.module.css";
 
+export type EmailStatus = "sending" | "sent" | "skipped" | "failed";
+
+const emailNotice = (status: EmailStatus, email: string) =>
+  ({
+    sending: `Mengirim bukti reservasi ke ${email}…`,
+    sent: `Bukti reservasi sudah dikirim ke ${email}. Cek juga folder spam.`,
+    skipped: `Bukti reservasi belum bisa dikirim ke ${email}. Simpan halaman ini atau hubungi admin.`,
+    failed: `Bukti reservasi gagal dikirim ke ${email}. Simpan halaman ini atau hubungi admin.`,
+  })[status];
+
 export function StepDone({
   booking,
+  emailStatus,
   onRestart,
 }: {
   booking: Booking;
+  emailStatus: EmailStatus | null;
   onRestart: () => void;
 }) {
   const ticketRef = useRef<HTMLElement>(null);
   const [shared, setShared] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  // Token untuk link konfirmasi. Booking lama (sebelum fitur ini) mungkin
-  // belum punya token — buat sekali (memoized) dan simpan balik ke storage.
-  const token = useMemo(
-    () => booking.token ?? generateToken(),
-    [booking.token],
-  );
-  useEffect(() => {
-    if (booking.token) return;
-    try {
-      const raw = window.localStorage.getItem("tentang-kopi:reservasi-v2");
-      if (raw) {
-        const parsed = JSON.parse(raw) as Booking;
-        if (parsed.code === booking.code) {
-          window.localStorage.setItem(
-            "tentang-kopi:reservasi-v2",
-            JSON.stringify({ ...parsed, token }),
-          );
-          window.dispatchEvent(new Event("tentang-kopi:reservasi"));
-        }
-      }
-    } catch {}
-  }, [booking.code, booking.token, token]);
 
   // Auto-dismiss toast.
   useEffect(() => {
@@ -68,20 +58,20 @@ export function StepDone({
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const schedule = `${shortDate(booking.date)} · ${timeRange(booking.start).replace(
-    "–",
-    "-",
-  )}`;
+  const schedule = `${shortDate(booking.date)} · ${timeRange(
+    booking.start,
+  ).replace("–", "-")}`;
   const place = `Area Lantai ${meetingPackage.floor} · ${roomLabel(booking.room)}`;
 
-  const message = `Halo ${booking.name}, terima kasih sudah reservasi!
+  const guestMessage = `Halo ${booking.name}, terima kasih sudah reservasi!
 
 Kode reservasi: ${booking.code}
-Jadwal: ${shortDate(booking.date)} · ${timeRange(booking.start).replace("–", "-")}
-Tempat: Area Lantai ${meetingPackage.floor} · ${roomLabel(booking.room)}
+Jadwal: ${schedule}
+Tempat: ${place}
 
-Lihat e-ticket kamu di sini:
-${typeof window !== "undefined" ? window.location.origin : ""}/reservasi/${token}`;
+Tunjukkan pesan ini atau e-ticket yang sudah diunduh ke kasir saat datang.`;
+
+  const adminMessage = `Halo admin ${site.name}, saya sudah reservasi ${place}.\nKode reservasi: ${booking.code}\nNama: ${booking.name}\nJadwal: ${longDate(booking.date)}, ${timeRange(booking.start)} WIB\nTotal dibayar: ${rupiah(booking.total)}`;
 
   const whatsappNumber = booking.phone.replace(/\D/g, "").replace(/^0/, "");
   const whatsappDigits = whatsappNumber.startsWith("62")
@@ -90,13 +80,13 @@ ${typeof window !== "undefined" ? window.location.origin : ""}/reservasi/${token
   let contactHref = site.instagram;
   if (site.whatsapp) {
     const url = new URL(site.whatsapp);
-    url.searchParams.set("text", message);
+    url.searchParams.set("text", adminMessage);
     contactHref = url.toString();
   }
 
   function openWhatsApp() {
     const url = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-      message,
+      guestMessage,
     )}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
@@ -199,7 +189,6 @@ ${typeof window !== "undefined" ? window.location.origin : ""}/reservasi/${token
               <dd>
                 {listLabel([
                   ...booking.platters,
-                  ...booking.rice,
                   ...booking.drinks,
                   ...booking.extras,
                 ])}
@@ -236,20 +225,27 @@ ${typeof window !== "undefined" ? window.location.origin : ""}/reservasi/${token
         </button>
       </div>
 
-      <div className={s.doneActions}>
-        <button type="button" className={s.ghost} onClick={saveCalendar}>
-          <CalendarPlusIcon size={18} aria-hidden="true" />
-          Simpan ke kalender
-        </button>
-        <button type="button" className={s.ghost} onClick={share}>
-          <ShareNetworkIcon size={18} aria-hidden="true" />
-          Bagikan ke tamu
-        </button>
-        <a className={s.primary} href={contactHref}>
-          Konfirmasi ke admin via {site.whatsapp ? "WhatsApp" : "Instagram"}
-          <ArrowUpRightIcon size={16} aria-hidden="true" />
-        </a>
-      </div>
+      {emailStatus && booking.email && (
+        <p className={s.info} role="status">
+          <EnvelopeSimpleIcon size={20} aria-hidden="true" />
+          <span>{emailNotice(emailStatus, booking.email)}</span>
+        </p>
+      )}
+
+      <p className={s.info}>
+        <WhatsappLogoIcon size={20} aria-hidden="true" />
+        <span>
+          Ada pertanyaan atau perubahan jadwal? Hubungi admin di{" "}
+          {site.whatsappNumber ? (
+            <a href={contactHref}>
+              WhatsApp {formatPhone(site.whatsappNumber.replace(/^62/, ""))}
+            </a>
+          ) : (
+            <a href={site.instagram}>Instagram @tentangkopibytren</a>
+          )}{" "}
+          dengan menyebut kode <strong>{booking.code}</strong>.
+        </span>
+      </p>
 
       <p className={s.info}>
         <MapPinIcon size={20} aria-hidden="true" />
@@ -264,6 +260,21 @@ ${typeof window !== "undefined" ? window.location.origin : ""}/reservasi/${token
           )}
         </span>
       </p>
+
+      <div className={s.doneActions}>
+        <button type="button" className={s.ghost} onClick={saveCalendar}>
+          <CalendarPlusIcon size={18} aria-hidden="true" />
+          Simpan ke kalender
+        </button>
+        <button type="button" className={s.ghost} onClick={share}>
+          <ShareNetworkIcon size={18} aria-hidden="true" />
+          Bagikan ke tamu
+        </button>
+        <a className={s.primary} href={contactHref}>
+          Hubungi admin via {site.whatsapp ? "WhatsApp" : "Instagram"}
+          <ArrowUpRightIcon size={16} aria-hidden="true" />
+        </a>
+      </div>
 
       <p className={s.small} role="status">
         {shared}

@@ -20,7 +20,7 @@
 | Animasi | GSAP ScrollTrigger, animasi CSS, carousel ringan |
 | 3D | Three.js murni (bukan react-three-fiber) |
 | Ikon | Phosphor Icons |
-| Data | File lokal / JSON statis, **tanpa backend, database, API bisnis, auth, atau CMS** |
+| Data | File lokal / JSON statis, **tanpa database, auth, atau CMS**; ada satu API notifikasi `/api/reservasi` |
 | Penyimpanan reservasi | `localStorage` browser |
 | Pembayaran | Simulasi QRIS dummy (`DummyQris`) |
 | Status | Prototipe lokal, sengaja `robots: noindex` |
@@ -32,10 +32,11 @@
 |---|---|
 | `npm test` | **PASS** (3 test integritas data menu) |
 | `npm run typecheck` | **PASS** |
-| `npm run build` | **BELUM TERVERIFIKASI di environment ini** — gagal karena native module `lightningcss` tidak ditemukan saat Turbopack berjalan, bukan karena error source code. Cek di environment dengan optional dependency lengkap. |
-| `npm run lint` | **BELUM TERVERIFIKASI** — proses ESLint timeout di environment ini; jalankan ulang di mesin lain. |
-| `npm run test:e2e` | **BELUM DIJALANKAN** — browser Playwright tidak tersedia / gagal launch karena library sistem. |
-| `node tests/menu-browser.mjs` | **BELUM DIJALANKAN** — alasan sama dengan e2e. |
+| `npm run build` | **PASS** — 12 route, termasuk `/api/reservasi`. Sempat gagal karena native module `lightningcss` belum terbaca, lalu berhasil setelah modul tersedia. |
+| `npm run lint` | **PASS** — termasuk aturan `react-hooks/set-state-in-effect`; restore tiket tidak lagi memakai setState di effect. |
+| `npm run test:e2e` | **PASS** — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. |
+| `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. |
+| `npm run format:check` | **SEBAGIAN** — file yang diubah sudah Prettier; 8 file lama masih belum diformat (lihat output). |
 
 ---
 
@@ -67,6 +68,21 @@ E2E membutuhkan browser Playwright/Chrome. Jika memakai Chrome yang sudah terpas
 CHROME_PATH=/path/to/chrome npm run test:e2e
 ```
 
+Di WSL tanpa `libnspr4`/`libnss3`/`libasound2`, browser Playwright bisa dijalankan dengan library yang diekstrak lokal:
+
+```bash
+apt-get download libnspr4 libnss3=2:3.120-1ubuntu2 libasound2t64
+for f in *.deb; do dpkg-deb -x "$f" deps; done
+LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" npm run test:e2e
+```
+
+Jalankan server produksi di port lain jika port 3000 sudah dipakai:
+
+```bash
+npx next start --hostname 127.0.0.1 -p 3100
+TEST_BASE_URL=http://127.0.0.1:3100 npm run test:e2e
+```
+
 `tests/menu-browser.mjs` tidak dipanggil oleh script npm; jalankan manual:
 
 ```bash
@@ -89,6 +105,7 @@ src/
     galeri-kopi/                # galeri Tentang Kopi
     meeting-room/               # landing meeting room
       reservasi/                # alur reservasi (client component)
+    api/reservasi/              # route notifikasi email + WhatsApp admin
     tentang/                    # profil
     kontak/                     # lokasi & jam buka
     not-found.tsx
@@ -116,6 +133,7 @@ src/
     reservation.ts              # konfigurasi paket meeting room
   assets/fonts/                 # font lokal
 public/images/                  # aset publik
+.env.example                    # template RESEND_API_KEY, RESERVASI_EMAIL_FROM, FONNTE_TOKEN
 UPDATE FOTO/                    # aset referensi baru, termasuk Menu Excel.jpg
 tests/                          # test data + browser
 Docs/                           # dokumentasi desain/planning (bisa stale)
@@ -125,7 +143,7 @@ Docs/                           # dokumentasi desain/planning (bisa stale)
 
 - Halaman dan data statis memakai Server Components sebanyak mungkin.
 - Client Components dipakai untuk: navbar, pencarian menu, animasi, 3D, clipboard, carousel, dan seluruh alur reservasi.
-- Tidak ada endpoint API internal; semua data dibaca langsung dari modul `src/content`.
+- Satu endpoint API internal: `POST /api/reservasi` untuk mengirim bukti email (Resend) dan notifikasi WhatsApp admin (Fonnte). Data konten tetap dibaca langsung dari modul `src/content`.
 
 ---
 
@@ -142,8 +160,9 @@ Docs/                           # dokumentasi desain/planning (bisa stale)
 | `/tentang` | `src/app/tentang/page.tsx` | Profil Tentang Kopi dan hubungan dengan TREN |
 | `/kontak` | `src/app/kontak/page.tsx` | Alamat, jam buka, salin alamat |
 | `/not-found` | `src/app/not-found.tsx` | Halaman 404 |
+| `/api/reservasi` | `src/app/api/reservasi/route.ts` | Validasi booking, kirim email + WhatsApp admin |
 
-Tidak ada route `/reservasi/[token]`. Ini penting karena salah satu pesan WhatsApp di `StepDone.tsx` masih menautkan ke URL tersebut (lihat bagian bug).
+Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan WhatsApp; e-ticket sekarang dikirim sebagai teks dan bisa diunduh sebagai PNG.
 
 ---
 
@@ -204,12 +223,12 @@ Alur ada di `src/app/meeting-room/reservasi/`:
 | File | Tanggung jawab |
 |---|---|
 | `page.tsx` | Shell halaman, metadata, font Plus Jakarta Sans, `<noscript>` |
-| `ReservationFlow.tsx` | State machine `schedule → details → review → done`, restore tiket, restart |
-| `booking.ts` | Tipe `Draft`/`Booking`, helper tanggal, harga, validasi, `calendarFile`, localStorage |
+| `ReservationFlow.tsx` | State machine `schedule → details → review → done`, restore tiket via `useSyncExternalStore`, restart, kirim notifikasi setelah bayar |
+| `booking.ts` | Tipe `Draft`/`Booking`, email, token, helper tanggal, harga, validasi, `calendarFile`, localStorage |
 | `StepSchedule.tsx` | Info paket, fasilitas, ketentuan, kalender, pilihan jam |
-| `StepDetails.tsx` | Form data pemesan, platter, minuman, menu tambahan, ringkasan |
+| `StepDetails.tsx` | Form data pemesan + email, platter, minuman, menu tambahan, ringkasan |
 | `StepReview.tsx` | Tinjauan, ketentuan, QRIS dummy, timer, simulasi bayar |
-| `StepDone.tsx` | E-ticket, QR check-in, kalender, share, konfirmasi admin |
+| `StepDone.tsx` | E-ticket, QR check-in, status email, kalender, share, unduh PNG, kirim WhatsApp, kontak admin |
 | `parts.tsx` | `Steps`, `Calendar`, `Picker`, `GroupTabs`, `PriceLines` |
 | `reservasi.module.css` | Styling halaman reservasi |
 
@@ -220,7 +239,6 @@ floor: 3
 price: 500_000
 hours: 2
 platters: 3
-riceMin: 1
 drinks: 5
 maxGuests: 25
 paymentMinutes: 15
@@ -243,13 +261,14 @@ maxExtraPerItem: 20
 
 - Nama minimal 3 karakter.
 - Nomor WhatsApp dinormalisasi ke format `+62 ...`.
+- Email wajib dan divalidasi; dipakai untuk bukti reservasi.
 - Instansi opsional.
 - Keperluan dari daftar `purposes`.
 - Jumlah tamu 1–25.
 - Susunan meja: Latter U, Boardroom, Parallel, Classroom.
 - Ruang: indoor/outdoor.
 - Platter: maksimal 3 piring; tiap piring berisi 4 camilan.
-- Makanan berat: minimal 1 pilihan (otomatis terpilih dari `riceOptions`).
+- Makanan berat tidak lagi dipilih terpisah; `riceOptions` dan `riceMin` sudah dihapus.
 - Minuman: **tepat 5** dari Ice Coffee, Hot Drinks, Non Coffee.
 - Menu tambahan opsional dari 6 kategori, maksimal 20 per item.
 - Total = harga paket + seluruh menu tambahan.
@@ -262,6 +281,10 @@ maxExtraPerItem: 20
 - QRIS dummy 15 menit, kode reservasi format `TK-MMDD-XXX`.
 - Tombol “Saya sudah bayar” mensimulasikan verifikasi 1,2 detik.
 - `paidAt` disimpan ke booking.
+- Setelah bayar, `POST /api/reservasi` dipanggil untuk:
+  - mengirim bukti reservasi ke email pelanggan via Resend (`RESEND_API_KEY`, `RESERVASI_EMAIL_FROM`),
+  - mengirim notifikasi ke WhatsApp admin via Fonnte (`FONNTE_TOKEN`, nomor dari `site.whatsappNumber`).
+- Jika env belum diisi, API mengembalikan `skipped`; UI menampilkan status yang sesuai.
 
 #### Langkah 4 — Reservasi terkonfirmasi
 
@@ -269,12 +292,14 @@ maxExtraPerItem: 20
 - Kode reservasi.
 - Ringkasan jadwal, tempat, tamu, menu, total.
 - Alamat + instruksi masuk lewat kedai lalu naik ke lantai 3.
+- Status pengiriman email ditampilkan sebagai notice (`sending`/`sent`/`skipped`/`failed`).
+- Info kontak admin: WhatsApp jika `site.whatsappNumber` terisi, saat ini fallback Instagram.
 - Tombol:
   - **Simpan ke kalender** → download `.ics` (`reservasi-{kode}.ics`).
   - **Bagikan ke tamu** → Web Share API; fallback salin teks ke clipboard.
-  - **Konfirmasi ke admin** → WhatsApp jika `site.whatsapp` terisi, saat ini fallback Instagram.
+  - **Hubungi admin** → WhatsApp (pesan berisi kode, nama, jadwal, total) atau Instagram.
   - **Unduh e-ticket** → PNG via `html-to-image`.
-  - **Kirim ke WhatsApp** → membuka `wa.me` nomor tamu dengan pesan e-ticket.
+  - **Kirim ke WhatsApp** → membuka `wa.me` nomor tamu dengan teks e-ticket; tidak ada lagi link `/reservasi/{token}` yang 404.
   - **Buat reservasi baru** → reset flow.
 
 #### Penyimpanan & refresh
@@ -288,9 +313,10 @@ maxExtraPerItem: 20
   - URL memiliki `?done=1` **dan**
   - ada `lastBooking` valid
   → tiket dipulihkan otomatis.
-- Saat klik “Buat reservasi baru”, query `?done=1` dihapus.
+- Restore tidak memakai `setState` di dalam `useEffect`; snapshot `reload + ?done=1` dibaca lewat `useSyncExternalStore`, lalu `activeStep`/`activeBooking` diturunkan saat render. Ini menghindari hydration mismatch dan lolos aturan ESLint `react-hooks/set-state-in-effect`.
+- Saat klik “Buat reservasi baru”, query `?done=1` dihapus dan restore di-dismiss.
 - Saat datang dari beranda/tautan biasa, tidak ada `?done=1`, jadi yang tampil adalah halaman jadwal + banner “Lihat tiket”.
-- **QA gap:** perilaku refresh/back-forward ini belum tercakup test otomatis dan perlu diuji manual di browser nyata.
+- Sudah diuji dengan Playwright ad hoc: navigasi `?done=1` biasa tetap di jadwal, reload memunculkan tiket, restart menghapus query, reload jadwal bersih tetap di jadwal.
 
 ---
 
@@ -336,7 +362,8 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 ### 6.3 `src/content/site.ts`
 
 - `name`, `address`, `instagram`, `tren`, `hours`.
-- `whatsapp: null` — belum dikonfirmasi.
+- `whatsappNumber: null` — belum dikonfirmasi; dipakai juga sebagai target notifikasi Fonnte.
+- `whatsapp: null` — diturunkan dari `whatsappNumber`; jika null, tombol admin jatuh ke Instagram.
 - `maps: null` — belum dikonfirmasi.
 - `featuredIds` dan `featured` untuk menu unggulan.
 - `rupiah()` formatter IDR.
@@ -346,7 +373,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - `meetingPackage` (harga, durasi 2 jam, platter, minuman, tamu, dsb).
 - `openingHours` per hari.
 - `rooms`, `purposes`, `tableLayouts`.
-- `platterOptions`, `riceOptions`, `drinkGroups`, `extraGroups`.
+- `platterOptions`, `drinkGroups`, `extraGroups`; `riceOptions`/`riceMin` sudah dihapus.
 - `extraGroups` memfilter item dengan `maxPrice`; saat ini semua item fixed price.
 
 ---
@@ -360,6 +387,14 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 5. Tombol “Buat reservasi baru” menghapus `?done=1` agar tidak kembali ke tiket lama.
 6. Teks platter di bagian “Sudah termasuk” diubah menjadi **“3 Platter saja”**.
 7. Catatan: `StepDetails` masih menampilkan “tiap piring sudah termasuk 4 camilan”; pastikan konsisten dengan keputusan bisnis.
+8. Branch `Fitur/reservasipembayaran` sudah di-merge dengan `main` (PR #17). Konflik diselesaikan dengan mempertahankan:
+   - email + API notifikasi dari `main`,
+   - e-ticket PNG, share, WhatsApp tamu, dan auto-restore dari branch pembayaran,
+   - data menu 77 item dan durasi 2 jam dari branch.
+9. Link mati `/reservasi/{token}` dihapus dari pesan WhatsApp. Token masih dibuat di `booking.ts` untuk kemungkinan halaman publik di masa depan, tetapi belum dipakai.
+10. Link “Menu” di mobile nav diubah dari `/#menu` menjadi `/menu` agar konsisten dengan desktop dan e2e.
+11. Warna teks ilustrasi di `tren-chapter.module.css` dinaikkan kontrasnya (`#6b6252` → `#8a806e`) agar lolos axe color-contrast.
+12. Build produksi sekarang **PASS**; sebelumnya gagal karena native module `lightningcss` belum terbaca di environment ini.
 
 ---
 
@@ -369,52 +404,50 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ### Tinggi
 
-1. **Link e-ticket di pesan WhatsApp mengarah ke route yang tidak ada**
-   - File: `src/app/meeting-room/reservasi/StepDone.tsx`
-   - Pesan berisi `${origin}/reservasi/${token}`, tetapi tidak ada route `src/app/reservasi/[token]`.
-   - Dampak: tamu yang membuka link akan mendapat 404.
-   - Saran: buat halaman e-ticket berbasis token, atau ganti link ke halaman reservasi saat ini.
+1. **Belum ada backend penyimpanan / slot tidak diblokir**
+   - Booking hanya di `localStorage`; menghapus storage menghilangkan riwayat.
+   - Slot yang sudah dibayar tidak diblokir, jadi dua orang bisa memesan waktu yang sama.
+   - Email/WhatsApp sekarang dikirim lewat `/api/reservasi`, tetapi jika env belum diisi hasilnya `skipped`.
+   - Saran: integrasi database/backend dan cek ketersediaan slot jika ingin produksi.
 
-2. **Tidak ada backend / data reservasi tidak terkirim ke admin**
-   - Booking hanya di `localStorage`.
-   - Slot yang sudah dipesan tidak diblokir.
-   - Admin tidak menerima notifikasi otomatis.
-   - Menghapus storage menghilangkan riwayat.
-   - Saran: integrasi backend/WhatsApp API/DB jika ingin produksi.
-
-3. **Biaya penambahan jam belum diimplementasikan**
+2. **Biaya penambahan jam belum diimplementasikan**
    - Baru berupa teks ketentuan.
    - Tidak ada pilihan durasi tambahan, tidak ada penambahan total, tidak ada perubahan `DTEND` kalender.
    - Saran: tambahkan field `extraHours` di draft/booking, hitung `hours + extraHours`, dan masukkan ke total serta `calendarFile`.
 
-4. **Build produksi belum terverifikasi di environment ini**
-   - `npm run build` gagal karena `lightningcss.linux-x64-gnu.node` tidak ditemukan.
-   - Sudah dicoba install paket native dan copy file, tetapi Turbopack masih gagal.
-   - Ini kemungkinan masalah environment/optional dependency, bukan source code. Verifikasi di mesin lain.
+3. **API notifikasi publik belum punya auth/rate limit**
+   - `POST /api/reservasi` memvalidasi payload, tetapi siapa pun bisa memanggilnya berulang kali.
+   - Jika `RESEND_API_KEY`/`FONNTE_TOKEN` terisi, endpoint bisa dipakai untuk spam email/WhatsApp.
+   - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
 ### Sedang
 
-5. **Refresh/restore tiket rawan regresi**
-   - Bergantung pada `performance.navigation.type === "reload"` + `?done=1`.
-   - Belum ada test otomatis.
-   - Perlu uji: refresh di halaman tiket, refresh di halaman jadwal, buka dari beranda, browser back/forward, dan klik “Buat reservasi baru”.
+4. **Refresh/restore tiket belum punya test permanen**
+   - Implementasi sekarang memakai `useSyncExternalStore` + `?done=1` + `performance.navigation.type === "reload"`.
+   - Sudah diuji ad hoc dengan Playwright, tetapi belum masuk `tests/browser.mjs`.
+   - Perlu uji tambahan: browser back/forward, buka dari beranda, dan storage event dari tab lain.
 
-6. **`site.whatsapp` dan `site.maps` masih null**
-   - Tombol konfirmasi admin jatuh ke Instagram.
+5. **`site.whatsappNumber` dan `site.maps` masih null**
+   - Tombol admin jatuh ke Instagram.
    - Link “Buka di Google Maps” tidak tampil.
-   - Pesan WhatsApp otomatis ke admin tidak terkirim.
+   - Notifikasi WhatsApp admin tidak terkirim karena `site.whatsappNumber` kosong.
    - Saran: isi nilai resmi di `src/content/site.ts`.
 
-7. **Share/calendar/e-ticket belum diuji end-to-end**
+6. **Share/calendar/e-ticket belum diuji end-to-end**
    - `navigator.share` tidak tersedia di semua desktop; fallback clipboard butuh secure context.
    - `html-to-image` bisa gagal jika ada gambar/font cross-origin.
    - File `.ics` perlu diuji di Google Calendar/Apple Calendar/Outlook.
    - Saran: uji manual di mobile + desktop.
 
-8. **Alamat di file kalender/share tidak memuat instruksi masuk**
+7. **Alamat di file kalender/share tidak memuat instruksi masuk**
    - `calendarFile` dan `share` memakai `site.address` saja.
    - Instruksi “Masuk lewat kedai Tentang Kopi, lalu naik ke lantai 3” hanya ada di tampilan.
    - Saran: masukkan alamat lengkap + instruksi ke `LOCATION`/teks share jika diinginkan.
+
+8. **Token booking belum dipakai**
+   - `booking.ts` masih membuat `token`, tetapi tidak ada route publik yang memakainya.
+   - Link mati `/reservasi/{token}` sudah dihapus dari pesan WhatsApp.
+   - Saran: hapus token jika tidak dipakai, atau buat halaman e-ticket publik berbasis backend.
 
 ### Rendah / kosmetik
 
@@ -429,9 +462,10 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
     - `README.md`, `FEATURE.md`, dan sebagian `Docs/` masih menyebut 72 item, 3 jam, dan “tidak ada reservasi”.
     - Jangan jadikan patokan utama; update jika sempat.
 
-12. **`tests/browser.mjs` dan `tests/menu-browser.mjs` sudah disesuaikan ke 77 item**
-    - Namun belum dijalankan karena browser Playwright tidak tersedia di environment ini.
-    - `tests/menu-browser.mjs` mengecek pencarian “MATCHA” = 3 hasil, Makanan = 11, full menu = 77.
+12. **`npm run format:check` masih gagal di 8 file lama**
+    - File yang diubah pada PR ini sudah diformat.
+    - File lama: `coffee-scene.module.css`, `meeting-room.module.css`, `tren-background.module.css`, `CoffeeJourney.tsx`, `GalleryShowcase.module.css`, `GalleryShowcase.tsx`, `MenuExplorer.tsx`, `TrenBackground.tsx`.
+    - Saran: jalankan `npm run format` terpisah agar diff tidak bercampur dengan perubahan fitur.
 
 ---
 
@@ -454,18 +488,21 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
    ```
 4. Uji manual alur reservasi:
    - pilih tanggal H-1/H+60,
-   - validasi form kosong,
+   - validasi form kosong (termasuk email),
    - tepat 5 minuman,
    - platter maksimal 3,
    - menu tambahan dan total,
    - bayar QRIS dummy,
+   - status email `sent`/`skipped`/`failed`,
    - refresh halaman konfirmasi,
    - klik “Buat reservasi baru”,
    - kembali dari beranda lewat CTA,
    - banner “Lihat tiket”,
    - simpan kalender, share, unduh e-ticket, kirim WhatsApp.
-5. Cocokkan ulang nama/harga menu dengan `UPDATE FOTO/Menu Excel.jpg`.
-6. Periksa link `/reservasi/${token}` dan tentukan solusinya.
+5. Uji `POST /api/reservasi`:
+   - payload valid → 200 + `{ email, whatsapp }`,
+   - payload tidak valid → 400.
+6. Cocokkan ulang nama/harga menu dengan `UPDATE FOTO/Menu Excel.jpg`.
 7. Setelah selesai, **update `AIMEMORY.md`**: status fitur, bug baru, hasil QA, dan keputusan berikutnya.
 
 ---

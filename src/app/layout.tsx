@@ -45,7 +45,15 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={outfit.variable}>
+    <html lang="id" className={outfit.variable} suppressHydrationWarning>
+      <head>
+        {/* Tandai JS aktif sebelum paint agar keadaan awal intro tidak berkedip. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "document.documentElement.classList.add('js')",
+          }}
+        />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           Lewati ke konten
