@@ -68,7 +68,7 @@ export function CoffeeJourney() {
           </div>
           <div className={s.copy} data-copy>
             <p className={s.label}>TENTANG KOPI</p>
-            <h2 id="coffee-title">Rasa yang<br />menggerakkan<br /><em>cerita.</em></h2>
+            <h2 id="coffee-title">Rasa yang<br />menggerakkan<br /><em>cerita</em></h2>
             <p>Lebih dari secangkir kopi. Ada waktu untuk diri sendiri, percakapan yang hangat, dan pertemuan yang ingin diulang.</p>
             <Link href="#rasa">Temukan pilihan rasa ↓</Link>
           </div>

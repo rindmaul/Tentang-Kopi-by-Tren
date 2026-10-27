@@ -8,9 +8,9 @@ import s from "../app/tren-chapter.module.css";
 
 const roomPhotos = [
   {
-    src: "/images/meeting-room-seminar-korporat.jpg",
-    alt: "Seminar korporat berlangsung di ruang modern TREN",
-    position: "center 60%",
+    src: "/images/meeting-room-latter-u.jpeg",
+    alt: "Suasana gathering di ruang meeting TREN",
+    position: "20% 50%",
   },
   {
     src: "/images/meeting-room-audience.jpeg",
@@ -18,9 +18,9 @@ const roomPhotos = [
     position: "50% 70%",
   },
   {
-    src: "/images/meeting-room-latter-u.jpeg",
-    alt: "Suasana gathering di ruang meeting TREN",
-    position: "20% 50%",
+    src: "/images/meeting-room-seminar-korporat.jpg",
+    alt: "Seminar korporat berlangsung di ruang modern TREN",
+    position: "center 60%",
   },
 ];
 
@@ -125,9 +125,9 @@ export function MeetingRoomTeaser() {
       <div className={s.meetingTeaserCopy}>
         <p className={s.meetingTeaserEyebrow}>RESERVASI RUANGAN</p>
         <h3 id="meeting-teaser-title">
-          Meeting Room <span>by</span>
+          Meeting Room
           <br />
-          <span>TREN</span>
+          <span>by</span> <span>TREN</span>
         </h3>
         <p>
           Meeting, gathering, arisan, hingga acara spesial dalam ruang indoor

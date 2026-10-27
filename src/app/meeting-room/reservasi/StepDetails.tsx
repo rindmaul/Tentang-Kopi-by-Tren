@@ -9,7 +9,6 @@ import {
   meetingPackage,
   platterOptions,
   purposes,
-  rooms,
   tableLayouts,
 } from "@/content/reservation";
 import { rupiah } from "@/content/site";
@@ -199,22 +198,6 @@ export function StepDetails({
                   onClick={() => update({ layout })}
                 >
                   {layout}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className={s.field}>
-            <span>Ruang</span>
-            <div className={s.chips}>
-              {rooms.map((room) => (
-                <button
-                  key={room.id}
-                  type="button"
-                  aria-pressed={draft.room === room.id}
-                  onClick={() => update({ room: room.id })}
-                >
-                  {room.label}
                 </button>
               ))}
             </div>

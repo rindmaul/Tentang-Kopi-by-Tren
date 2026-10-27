@@ -70,7 +70,7 @@ export function TrenStory() {
             <h3>
               Lebih dari modem.
               <br />
-              Platform yang menembus batas.
+              Platform yang menembus batas
             </h3>
             <p>
               Koneksi membuka kesempatan. Sejak akhir 2020, TREN menghubungkan
