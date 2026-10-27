@@ -6,8 +6,6 @@ export const meetingPackage = {
   hours: 3,
   // Batas atas piring platter. User boleh mengurangi, maksimal 3.
   platters: 3,
-  // Makanan berat: minimal 1 sudah otomatis terpilih dari riceOptions.
-  riceMin: 1,
   drinks: 5,
   maxGuests: 25,
   paymentMinutes: 15,
@@ -67,12 +65,6 @@ export const platterOptions = [
     note: platterContents.join(" · "),
     price: 0,
   },
-];
-
-// Makanan berat yang sudah termasuk paket, user memilih minimal satu.
-export const riceOptions = [
-  { id: "rice-nasi-goreng", name: "Nasi Goreng", price: 0 },
-  { id: "rice-nasi-ayam-sambal-hijau", name: "Nasi Ayam Sambal Hijau", price: 0 },
 ];
 
 export const drinkGroups = ["kopi-dingin", "minuman-panas", "non-kopi"].map(

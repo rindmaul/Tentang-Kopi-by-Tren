@@ -10,6 +10,7 @@
   --on-accent: #171411;
   --line: #ffffff24;
   --header-layer: 20;
+  --page-edge: clamp(20px, 5.4vw, 80px);
 }
 * {
   box-sizing: border-box;

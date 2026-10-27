@@ -1,0 +1,456 @@
+/* Hero storyboard Figma "Siang → Malam → TREN". */
+.hero {
+  --frame: #f6eee3;
+  --pad: clamp(10px, 1.5vw, 22px);
+  --steam: 0.62;
+  --signal: 0.45;
+  position: relative;
+  height: 100svh;
+  min-height: 640px;
+  background: #0a0908;
+}
+.hero[data-motion="active"] {
+  height: 460svh;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 640px;
+  padding: var(--pad);
+  overflow: clip;
+  background: var(--frame);
+}
+.card {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  border-radius: clamp(14px, 1.6vw, 22px);
+  background: #0b0b0b;
+  box-shadow:
+    0 1px 2px #3a2a1c1f,
+    0 18px 50px -24px #3a2a1c66;
+}
+/* Bayangan daun & kusen jendela di latar putih, bergoyang pelan. */
+.daylight {
+  position: absolute;
+  inset: -4%;
+  background: url("/images/hero/daylight-shadow.webp") center / cover no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.8;
+  pointer-events: none;
+  transform-origin: 85% 0%;
+  animation: sway 14s ease-in-out infinite alternate;
+}
+.daylightInner {
+  inset: calc(-1 * var(--pad) - 4%);
+  opacity: 0.3;
+}
+@keyframes sway {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-0.8%, 0.6%, 0) rotate(-0.6deg);
+  }
+  100% {
+    transform: translate3d(0.6%, -0.4%, 0) rotate(0.5deg);
+  }
+}
+.media,
+.mediaIntro {
+  position: absolute;
+  inset: 0;
+}
+/* Kotak seukuran foto (rasio 1462:954) yang meniru object-fit: cover,
+   sehingga semua lapisan animasi memakai koordinat foto. */
+.scene {
+  --ox: 50%;
+  --oy: 60%;
+  position: absolute;
+  left: var(--ox);
+  top: var(--oy);
+  width: max(100cqw, calc(100cqh * 1.5325));
+  aspect-ratio: 1462 / 954;
+  transform: translate(calc(-1 * var(--ox)), calc(-1 * var(--oy)));
+}
+.photo {
+  object-fit: cover;
+}
+.phase {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.sore {
+  background: linear-gradient(115deg, #ffd9a0 0%, #f5a55a 60%, #c96a36 100%);
+  mix-blend-mode: soft-light;
+}
+.senja {
+  background: linear-gradient(180deg, #8c74a8 0%, #e39a68 55%, #7a4a30 100%);
+  mix-blend-mode: multiply;
+}
+
+/* ---------- Kehidupan di dalam foto ---------- */
+.life {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.life > * {
+  position: absolute;
+}
+.life [data-life="sore"],
+.life [data-life="malam"] {
+  opacity: 0;
+  visibility: hidden;
+}
+/* Sinar matahari dari kanan atas yang bernapas pelan. */
+.beam {
+  top: -30%;
+  right: -12%;
+  width: 62%;
+  height: 160%;
+  background: linear-gradient(
+    100deg,
+    transparent 26%,
+    #fff2cc59 44%,
+    #fff2cc1f 54%,
+    transparent 64%
+  );
+  filter: blur(22px);
+  mix-blend-mode: screen;
+  transform: rotate(22deg);
+  transform-origin: 70% 0%;
+  animation: beam 10s ease-in-out infinite alternate;
+}
+.beamSore {
+  right: -4%;
+  width: 72%;
+  background: linear-gradient(
+    100deg,
+    transparent 24%,
+    #ffb05ab3 42%,
+    #ff8a3d4d 54%,
+    transparent 66%
+  );
+  transform: rotate(38deg);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+@keyframes beam {
+  from {
+    translate: -3% 0;
+    scale: 0.96 1;
+  }
+  to {
+    translate: 3% 1%;
+    scale: 1.06 1;
+  }
+}
+/* Bercak cahaya daun yang bergeser di meja. */
+.dapples {
+  inset: 0;
+}
+.dapples i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  aspect-ratio: 1.9;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffe9b8e6, #ffe9b800 66%);
+  filter: blur(5px);
+  mix-blend-mode: overlay;
+  translate: -50% -50%;
+  animation: dapple var(--d) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes dapple {
+  from {
+    transform: translate(0, 0) scale(0.85);
+    opacity: 0.3;
+  }
+  to {
+    transform: translate(18%, -12%) scale(1.15);
+    opacity: 0.9;
+  }
+}
+/* Lampu hangat malam yang sedikit berdenyut. */
+.lamp {
+  left: -12%;
+  top: 38%;
+  width: 78%;
+  height: 80%;
+  background: radial-gradient(ellipse at 35% 60%, #ffaa5573, transparent 62%);
+  mix-blend-mode: soft-light;
+  animation: flicker 3.4s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  40% {
+    filter: brightness(1.25);
+  }
+  55% {
+    filter: brightness(0.9);
+  }
+}
+.lights {
+  inset: 0;
+}
+.lights i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3d6, #ffc46a 45%, #ffc46a00 72%);
+  box-shadow: 0 0 14px 4px #ffb85a59;
+  translate: -50% -50%;
+  animation: twinkle var(--d) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.2;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+/* Gelombang sinyal dari antena router TREN. */
+.rings {
+  left: 64.7%;
+  top: 54.5%;
+  width: 30%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+}
+.rings i {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #ffffffd9;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.12);
+  animation: ring 4.2s cubic-bezier(0.2, 0.6, 0.3, 1) var(--delay) infinite;
+}
+@keyframes ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  12% {
+    opacity: var(--signal);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+/* LED router yang berkedip seperti sedang mengirim data. */
+.led {
+  left: 62.2%;
+  top: 77%;
+  width: 0.55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #7dffa0;
+  box-shadow:
+    0 0 6px 2px #3dff7a99,
+    0 0 22px 8px #3dff7a3d;
+  translate: -50% -50%;
+  animation: led 2.6s steps(1, end) infinite;
+}
+@keyframes led {
+  0%,
+  38%,
+  52%,
+  64%,
+  100% {
+    opacity: 1;
+  }
+  42%,
+  58% {
+    opacity: 0.25;
+  }
+}
+/* Uap latte yang naik dan menipis. */
+.steam {
+  left: 39.3%;
+  top: 69%;
+  width: 14%;
+  height: 34%;
+  translate: -50% -100%;
+}
+.steam i {
+  position: absolute;
+  bottom: 0;
+  left: var(--l);
+  width: 38%;
+  height: 66%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, #fffffff2, #ffffff00 70%);
+  filter: blur(8px);
+  opacity: 0;
+  animation: rise 5.6s ease-in var(--delay) infinite;
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 12%) scale(0.5, 0.45);
+  }
+  22% {
+    opacity: var(--steam);
+  }
+  60% {
+    transform: translate(-14%, -62%) scale(0.85, 1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(16%, -132%) scale(1.3, 1.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .steam,
+  .rings {
+    display: none;
+  }
+}
+
+/* ---------- Teks ---------- */
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #00000066 0%, transparent 24%),
+    linear-gradient(90deg, #00000073 0%, #00000038 42%, transparent 68%),
+    linear-gradient(0deg, #0000005c 0%, transparent 30%);
+  pointer-events: none;
+}
+.ui {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.ui > * {
+  pointer-events: auto;
+}
+.copy {
+  position: absolute;
+  top: clamp(116px, 18vh, 180px);
+  left: var(--page-edge);
+  right: var(--page-edge);
+  max-width: 860px;
+  color: #fff;
+  text-shadow: 0 2px 24px #0004;
+}
+.title {
+  font-size: clamp(44px, 5.4vw, 82px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.line {
+  display: block;
+}
+.lineMuted {
+  color: #ffffffa3;
+  font-weight: 300;
+}
+.word {
+  display: inline-block;
+}
+.lede {
+  margin-top: clamp(20px, 3.4vh, 34px);
+  font-size: clamp(18px, 1.6vw, 23px);
+  font-weight: 300;
+  line-height: 1.4;
+}
+.cta {
+  position: absolute;
+  left: var(--page-edge);
+  bottom: clamp(28px, 6vh, 56px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid #ffffff8c;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 400;
+  background: #0000001f;
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+.cta span {
+  transition: transform 0.25s ease;
+}
+.cta:hover {
+  border-color: #edb44b;
+  background: #edb44b;
+  color: #1d1408;
+}
+.cta:hover span {
+  transform: translate(3px, -3px);
+}
+.cta:active {
+  transform: scale(0.98);
+}
+/* Keadaan awal intro; hanya bila JS aktif dan gerak tidak dikurangi.
+   Animasi cadangan memunculkan elemen bila skrip gagal berjalan. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html.js) .introPending {
+    opacity: 0;
+    animation: introFallback 0s 3s forwards;
+  }
+  :global(html.js) .mediaIntro {
+    transform: scale(1.12);
+    animation: introFallbackMedia 0s 3s forwards;
+  }
+}
+@keyframes introFallback {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes introFallbackMedia {
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 767px) {
+  .hero[data-motion="active"] {
+    height: 400svh;
+  }
+  .scene {
+    --ox: 58%;
+    --oy: 100%;
+  }
+  .shade {
+    background:
+      linear-gradient(180deg, #000000a6 0%, #00000059 38%, transparent 62%),
+      linear-gradient(0deg, #00000080 0%, transparent 28%);
+  }
+  .copy {
+    top: 108px;
+  }
+  .title {
+    font-size: clamp(40px, 11.5vw, 52px);
+  }
+}

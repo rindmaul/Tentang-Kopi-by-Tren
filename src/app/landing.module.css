@@ -21,112 +21,6 @@
   letter-spacing: 0.18em;
   font-weight: 500;
 }
-.hero {
-  position: relative;
-  overflow: hidden;
-  min-height: 780px;
-  height: 100svh;
-  background: #0b1118;
-}
-.heroImage {
-  object-fit: cover;
-  object-position: center;
-  transform: scale(1.04);
-  transform-origin: 50% 55%;
-}
-.heroNavSurface {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.shade {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, #05080d38 0%, #05080d22 38%, #05080dc4 100%),
-    linear-gradient(90deg, #05080d30, transparent 50%, #05080d25);
-}
-.heroCopy {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(74vw, 700px);
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-.hero h1 {
-  margin: 0;
-}
-.hero h1 img {
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 3px 22px #0008);
-}
-.scrollMouse {
-  display: inline-flex;
-  align-items: flex-start;
-  justify-content: center;
-  width: 28px;
-  height: 43px;
-  margin-top: clamp(26px, 4vw, 42px);
-  padding-top: 8px;
-  border: 1.5px solid #fff;
-  border-radius: 16px;
-  color: #fff;
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-.scrollMouse:hover {
-  background: #ffffff22;
-  transform: translateY(3px);
-}
-.scrollMouse span {
-  display: block;
-  width: 2px;
-  height: 8px;
-  border-radius: 2px;
-  background: currentColor;
-  animation: mouseWheel 1.8s ease-in-out infinite;
-}
-@keyframes mouseWheel {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(10px);
-  }
-}
-.heroLocation {
-  position: absolute;
-  z-index: 1;
-  bottom: 30px;
-  margin: 0;
-  color: #f2ece2;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-shadow: 0 1px 6px #000;
-}
-.heroLocation {
-  left: 5vw;
-  text-transform: uppercase;
-}
-.heroScroll {
-  margin: 12px 0 0;
-  color: #f2ece2;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-shadow: 0 1px 6px #000;
-}
-.heroEnd {
-  position: absolute;
-  bottom: 0;
-  height: 1px;
-  width: 1px;
-}
 .menu h2,
 .space h2 {
   font-size: clamp(46px, 6vw, 86px);
@@ -303,29 +197,6 @@
   color: #c8ad93;
 }
 @media (max-width: 767px) {
-  .hero {
-    height: 100svh;
-    min-height: 760px;
-  }
-  .heroImage {
-    object-position: 44% center;
-  }
-  .shade {
-    background:
-      linear-gradient(180deg, #05080d30 0%, #05080d22 38%, #05080dcc 100%),
-      linear-gradient(90deg, #05080d35, transparent 65%);
-  }
-  .heroCopy {
-    top: 50%;
-    left: 50%;
-    width: min(84vw, 520px);
-  }
-  .heroLocation {
-    left: 24px;
-    bottom: 24px;
-    font-size: 10px;
-  }
-  .heroScroll { font-size: 9px; }
   .process,
   .menu {
     padding: 70px 24px;
@@ -383,11 +254,6 @@
 @media (prefers-reduced-motion: reduce) {
   .button {
     transition: none;
-  }
-}
-@media (max-width: 360px) {
-  .hero h1 {
-    font-size: 36px;
   }
 }
 .process {
@@ -473,32 +339,5 @@
   .space::before {
     left: 24px;
     right: 24px;
-  }
-}
-/* Continuous chapter boundaries; gradients sit outside readable copy. */
-.hero {
-  isolation: isolate;
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 210px;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    #0000002b 20%,
-    #000000b3 65%,
-    #000 100%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-.heroCopy {
-  z-index: 1;
-}
-@media (max-width: 767px) {
-  .hero::after {
-    height: 165px;
   }
 }

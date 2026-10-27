@@ -41,7 +41,6 @@ export function StepDetails({
   const [extraTab, setExtraTab] = useState(extraGroups[0].id);
   const extras = pickedExtras(draft.extras);
   const platterCount = total(draft.platters);
-  const riceCount = total(draft.rice);
   const drinkCount = total(draft.drinks);
   const invalid = (key: DetailField) => ({
     "aria-invalid": errors[key] ? true : undefined,
@@ -54,8 +53,7 @@ export function StepDetails({
       </p>
     );
   const setCount =
-    (key: "platters" | "rice" | "drinks" | "extras") =>
-    (id: string, qty: number) =>
+    (key: "platters" | "drinks" | "extras") => (id: string, qty: number) =>
       update({ [key]: { ...draft[key], [id]: qty } });
 
   return (
@@ -82,7 +80,7 @@ export function StepDetails({
             <span className={s.rule} aria-hidden="true" />
             <p>
               Tidak perlu akun. Isi data kontak, lalu pilih menu yang termasuk
-              paket.
+              paket. Bukti reservasi dikirim ke email kamu.
             </p>
           </header>
 
@@ -118,6 +116,20 @@ export function StepDetails({
                 />
               </div>
               {error("phone")}
+            </div>
+            <div className={s.field}>
+              <label htmlFor="res-email">Email</label>
+              <input
+                id="res-email"
+                type="email"
+                inputMode="email"
+                placeholder="nama@email.com"
+                autoComplete="email"
+                value={draft.email}
+                onChange={(e) => update({ email: e.target.value })}
+                {...invalid("email")}
+              />
+              {error("email")}
             </div>
             <div className={s.field}>
               <label htmlFor="res-org">
@@ -203,8 +215,8 @@ export function StepDetails({
               Platter <small>(maks. {meetingPackage.platters} piring)</small>
             </SectionTitle>
             <p className={s.counterNote} role="status">
-              {platterCount}/{meetingPackage.platters} piring · tiap piring sudah
-              termasuk 4 camilan
+              {platterCount}/{meetingPackage.platters} piring · tiap piring
+              sudah termasuk 4 camilan
             </p>
             {error("platters")}
             <Picker
@@ -314,10 +326,6 @@ export function StepDetails({
               <dd>
                 {platterCount}/{meetingPackage.platters} piring
               </dd>
-            </div>
-            <div>
-              <dt>Rice platter</dt>
-              <dd>{riceCount} pilihan</dd>
             </div>
             <div>
               <dt>Minuman</dt>

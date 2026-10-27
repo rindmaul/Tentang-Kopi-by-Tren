@@ -5,14 +5,17 @@ import {
   ArrowUpRightIcon,
   CalendarPlusIcon,
   CheckIcon,
+  EnvelopeSimpleIcon,
   MapPinIcon,
   ShareNetworkIcon,
+  WhatsappLogoIcon,
 } from "@phosphor-icons/react";
 import { DummyQris } from "@/components/DummyQris";
 import { rupiah, site } from "@/content/site";
 import { meetingPackage } from "@/content/reservation";
 import {
   calendarFile,
+  formatPhone,
   listLabel,
   longDate,
   roomLabel,
@@ -22,11 +25,23 @@ import {
 } from "./booking";
 import s from "./reservasi.module.css";
 
+export type EmailStatus = "sending" | "sent" | "skipped" | "failed";
+
+const emailNotice = (status: EmailStatus, email: string) =>
+  ({
+    sending: `Mengirim bukti reservasi ke ${email}…`,
+    sent: `Bukti reservasi sudah dikirim ke ${email}. Cek juga folder spam.`,
+    skipped: `Bukti reservasi belum bisa dikirim ke ${email}. Simpan halaman ini atau hubungi admin.`,
+    failed: `Bukti reservasi gagal dikirim ke ${email}. Simpan halaman ini atau hubungi admin.`,
+  })[status];
+
 export function StepDone({
   booking,
+  emailStatus,
   onRestart,
 }: {
   booking: Booking;
+  emailStatus: EmailStatus | null;
   onRestart: () => void;
 }) {
   const [shared, setShared] = useState("");
@@ -115,7 +130,6 @@ export function StepDone({
               <dd>
                 {listLabel([
                   ...booking.platters,
-                  ...booking.rice,
                   ...booking.drinks,
                   ...booking.extras,
                 ])}
@@ -128,6 +142,28 @@ export function StepDone({
           </dl>
         </div>
       </article>
+
+      {emailStatus && booking.email && (
+        <p className={s.info} role="status">
+          <EnvelopeSimpleIcon size={20} aria-hidden="true" />
+          <span>{emailNotice(emailStatus, booking.email)}</span>
+        </p>
+      )}
+
+      <p className={s.info}>
+        <WhatsappLogoIcon size={20} aria-hidden="true" />
+        <span>
+          Ada pertanyaan atau perubahan jadwal? Hubungi admin di{" "}
+          {site.whatsappNumber ? (
+            <a href={contactHref}>
+              WhatsApp {formatPhone(site.whatsappNumber.replace(/^62/, ""))}
+            </a>
+          ) : (
+            <a href={site.instagram}>Instagram @tentangkopibytren</a>
+          )}{" "}
+          dengan menyebut kode <strong>{booking.code}</strong>.
+        </span>
+      </p>
 
       <p className={s.info}>
         <MapPinIcon size={20} aria-hidden="true" />
@@ -153,7 +189,7 @@ export function StepDone({
           Bagikan ke tamu
         </button>
         <a className={s.primary} href={contactHref}>
-          Konfirmasi ke admin via {site.whatsapp ? "WhatsApp" : "Instagram"}
+          Hubungi admin via {site.whatsapp ? "WhatsApp" : "Instagram"}
           <ArrowUpRightIcon size={16} aria-hidden="true" />
         </a>
       </div>

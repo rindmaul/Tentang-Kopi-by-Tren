@@ -13,7 +13,6 @@ import {
   pickedDrinks,
   pickedExtras,
   pickedPlatters,
-  pickedRice,
   roomLabel,
   shortDate,
   timeRange,
@@ -146,6 +145,7 @@ export function StepReview({
             rows={[
               ["Nama", draft.name.trim()],
               ["WhatsApp", phone ? formatPhone(phone) : "—"],
+              ["Email", draft.email.trim()],
               ...(draft.org.trim()
                 ? [["Instansi", draft.org.trim()] as [string, string]]
                 : []),
@@ -157,7 +157,6 @@ export function StepReview({
             onEdit={() => onEdit("details")}
             rows={[
               ["Platter", listLabel(pickedPlatters(draft.platters))],
-              ["Rice platter", listLabel(pickedRice(draft.rice))],
               ["Minuman", listLabel(pickedDrinks(draft.drinks))],
               ...(extras.length
                 ? [["Tambahan", listLabel(extras)] as [string, string]]

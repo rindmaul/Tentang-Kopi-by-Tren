@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -84,6 +85,12 @@ export function Header() {
         TREN <CaretDownIcon size={14} aria-hidden="true" />
       </Link>
       <div className="nav-dropdown-menu">
+        <Link href="/#produk-tren" onClick={() => setOpen(false)}>
+          Produk
+        </Link>
+        <Link href="/#kemitraan" onClick={() => setOpen(false)}>
+          Kemitraan
+        </Link>
         <Link href="/galeri" onClick={() => setOpen(false)}>
           Galeri
         </Link>
@@ -113,6 +120,9 @@ export function Header() {
         >
           Galeri
         </Link>
+        <Link href="/menu" onClick={() => setOpen(false)}>
+          Menu
+        </Link>
       </div>
     </div>
   );
@@ -122,6 +132,33 @@ export function Header() {
       data-ink={lightSurface && !open ? "dark" : "light"}
     >
       <div className="header-grid">
+        <Link
+          href="/#beranda"
+          className="brand-lockup"
+          aria-label="Tentang Kopi × TREN, ke beranda"
+          onClick={() => setOpen(false)}
+        >
+          <Image
+            src="/images/hero/logo-badge.webp"
+            alt=""
+            width={96}
+            height={96}
+          />
+          <span className="brand-text" aria-hidden="true">
+            <strong>Tentang Kopi × TREN</strong>
+            <small>KOPI &amp; KONEKSI</small>
+          </span>
+        </Link>
+        <div className="nav-panel">
+          <nav className="desktop-nav" aria-label="Navigasi utama">
+            {standardLinks.slice(0, 1)}
+            {coffeeNavigation}
+            {trenNavigation}
+          </nav>
+          <Link href="/#lokasi" className="header-cta">
+            Kunjungi kami <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
         <div className="header-balance">
           <button
             className="mobile-toggle"
@@ -136,13 +173,6 @@ export function Header() {
             <span>Menu</span>
           </button>
         </div>
-        <nav className="desktop-nav" aria-label="Navigasi utama">
-          {standardLinks.slice(0, 1)}
-          {trenNavigation}
-          {standardLinks.slice(1, 3)}
-          {coffeeNavigation}
-          {standardLinks.slice(4)}
-        </nav>
       </div>
       <nav
         id="mobile-navigation"
