@@ -106,7 +106,7 @@ export default function MeetingRoomPage() {
         <div className={s.priceCard}>
           <span>Mulai dari</span>
           <strong>Rp500.000</strong>
-          <small>untuk 3 jam penggunaan</small>
+          <small>untuk 2 jam penggunaan</small>
           <Link href="/meeting-room/reservasi">Reservasi & bayar via QRIS</Link>
         </div>
       </section>

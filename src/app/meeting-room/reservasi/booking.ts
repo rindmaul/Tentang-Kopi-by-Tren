@@ -33,6 +33,7 @@ export type Draft = {
 };
 export type Booking = {
   code: string;
+  token: string;
   date: string;
   start: number;
   name: string;
@@ -176,6 +177,13 @@ export function validateDetails(draft: Draft) {
   return errors;
 }
 
+export function generateToken() {
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(40));
+  return Array.from(bytes, (n) => alphabet[n % alphabet.length]).join("");
+}
+
 export function createBooking(draft: Draft): Booking {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(3));
@@ -183,6 +191,7 @@ export function createBooking(draft: Draft): Booking {
   const extras = pickedExtras(draft.extras);
   return {
     code: `TK-${month}${day}-${Array.from(bytes, (n) => alphabet[n % alphabet.length]).join("")}`,
+    token: generateToken(),
     date: draft.date,
     start: draft.start!,
     name: draft.name.trim(),

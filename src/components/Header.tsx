@@ -11,7 +11,7 @@ const links = [
   { href: "/#produk-tren", label: "Produk" },
   { href: "/#kemitraan", label: "Kemitraan" },
   { href: "/#kopi", label: "Tentang Kopi" },
-  { href: "/#menu", label: "Menu" },
+  { href: "/menu", label: "Menu" },
   { href: "/#lokasi", label: "Lokasi" },
 ];
 

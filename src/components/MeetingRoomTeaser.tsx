@@ -142,7 +142,7 @@ export function MeetingRoomTeaser() {
           <div className={s.meetingTeaserMeta}>
             <span>Mulai dari</span>
             <strong>Rp500.000</strong>
-            <small>3 jam penggunaan</small>
+            <small>2 jam penggunaan</small>
           </div>
           <Link
             href="/meeting-room/reservasi"

@@ -580,7 +580,7 @@
 }
 .timelineStep {
   align-items: center;
-  color: #6b6252;
+  color: #8a806e;
   display: flex;
   font-size: 12px;
   gap: 10px;
@@ -611,7 +611,7 @@
   align-items: center;
   border: 1px solid #3a2f17;
   border-radius: 50%;
-  color: #6b6252;
+  color: #8a806e;
   display: flex;
   font-size: 13px;
   font-style: normal;
@@ -702,7 +702,7 @@
 }
 .supportList div {
   align-items: center;
-  color: #6b6252;
+  color: #8a806e;
   display: flex;
   font-size: 12px;
   gap: 10px;

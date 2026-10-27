@@ -29,7 +29,7 @@ const included = [
   { icon: CoffeeIcon, label: `${meetingPackage.drinks} item minuman` },
   {
     icon: BowlFoodIcon,
-    label: `Platter ${meetingPackage.platters} piring · 4 camilan per piring`,
+    label: "3 Platter",
   },
   { icon: TelevisionIcon, label: "TV & sound system" },
   { icon: MicrophoneIcon, label: "Mic & karaoke" },
@@ -158,6 +158,9 @@ export function StepSchedule({
               <li>
                 Durasi {meetingPackage.hours} jam untuk maksimal{" "}
                 {meetingPackage.maxGuests} orang.
+              </li>
+              <li>
+                Penambahan durasi 1 jam dikenakan biaya tambahan Rp50.000.
               </li>
               <li>Menu tambahan di luar paket dihitung sesuai harga menu.</li>
             </ul>

@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRightIcon,
   CalendarPlusIcon,
   CheckIcon,
+  DownloadSimpleIcon,
   EnvelopeSimpleIcon,
   MapPinIcon,
   ShareNetworkIcon,
   WhatsappLogoIcon,
 } from "@phosphor-icons/react";
+import { toPng } from "html-to-image";
 import { DummyQris } from "@/components/DummyQris";
 import { rupiah, site } from "@/content/site";
 import { meetingPackage } from "@/content/reservation";
@@ -44,15 +46,49 @@ export function StepDone({
   emailStatus: EmailStatus | null;
   onRestart: () => void;
 }) {
+  const ticketRef = useRef<HTMLElement>(null);
   const [shared, setShared] = useState("");
-  const schedule = `${shortDate(booking.date)} · ${timeRange(booking.start)}`;
+  const [downloading, setDownloading] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Auto-dismiss toast.
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 2500);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const schedule = `${shortDate(booking.date)} · ${timeRange(
+    booking.start,
+  ).replace("–", "-")}`;
   const place = `Area Lantai ${meetingPackage.floor} · ${roomLabel(booking.room)}`;
-  const message = `Halo admin ${site.name}, saya sudah reservasi Area Lantai ${meetingPackage.floor}.\nKode reservasi: ${booking.code}\nNama: ${booking.name}\nJadwal: ${longDate(booking.date)}, ${timeRange(booking.start)} WIB\nTotal dibayar: ${rupiah(booking.total)}`;
+
+  const guestMessage = `Halo ${booking.name}, terima kasih sudah reservasi!
+
+Kode reservasi: ${booking.code}
+Jadwal: ${schedule}
+Tempat: ${place}
+
+Tunjukkan pesan ini atau e-ticket yang sudah diunduh ke kasir saat datang.`;
+
+  const adminMessage = `Halo admin ${site.name}, saya sudah reservasi ${place}.\nKode reservasi: ${booking.code}\nNama: ${booking.name}\nJadwal: ${longDate(booking.date)}, ${timeRange(booking.start)} WIB\nTotal dibayar: ${rupiah(booking.total)}`;
+
+  const whatsappNumber = booking.phone.replace(/\D/g, "").replace(/^0/, "");
+  const whatsappDigits = whatsappNumber.startsWith("62")
+    ? whatsappNumber
+    : `62${whatsappNumber}`;
   let contactHref = site.instagram;
   if (site.whatsapp) {
     const url = new URL(site.whatsapp);
-    url.searchParams.set("text", message);
+    url.searchParams.set("text", adminMessage);
     contactHref = url.toString();
+  }
+
+  function openWhatsApp() {
+    const url = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+      guestMessage,
+    )}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   function saveCalendar() {
@@ -67,7 +103,9 @@ export function StepDone({
   }
 
   async function share() {
-    const text = `Kita meeting di ${site.name}, ${place}.\n${longDate(booking.date)}, ${timeRange(booking.start)} WIB\n${site.address}`;
+    const text = `Kita meeting di ${site.name}, ${place}.\n${longDate(
+      booking.date,
+    )}, ${timeRange(booking.start)} WIB\n${site.address}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Undangan meeting", text });
@@ -78,6 +116,27 @@ export function StepDone({
     } catch (err) {
       if ((err as Error).name !== "AbortError")
         setShared("Gagal membagikan. Coba salin manual dari tiket ini.");
+    }
+  }
+
+  async function downloadTicket() {
+    if (!ticketRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      const dataUrl = await toPng(ticketRef.current, {
+        pixelRatio: 2,
+        cacheBust: true,
+        backgroundColor: "#14110d",
+      });
+      const link = document.createElement("a");
+      link.download = `e-ticket-${booking.code}.png`;
+      link.href = dataUrl;
+      link.click();
+      setToast("E-ticket berhasil diunduh.");
+    } catch {
+      setToast("Gagal mengunduh e-ticket. Coba lagi.");
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -97,7 +156,7 @@ export function StepDone({
         </p>
       </header>
 
-      <article className={s.ticket}>
+      <article className={s.ticket} ref={ticketRef}>
         <div className={s.ticketQr}>
           <div>
             <DummyQris seed={booking.code} />
@@ -142,6 +201,29 @@ export function StepDone({
           </dl>
         </div>
       </article>
+
+      <div className={s.ticketActions}>
+        <button
+          type="button"
+          className={s.primary}
+          onClick={openWhatsApp}
+          aria-label="Kirim e-ticket ke WhatsApp"
+        >
+          <WhatsappLogoIcon size={18} weight="fill" aria-hidden="true" />
+          Kirim ke WhatsApp
+        </button>
+        <button
+          type="button"
+          className={s.ghost}
+          onClick={downloadTicket}
+          disabled={downloading}
+          aria-busy={downloading}
+          aria-label="Unduh e-ticket sebagai gambar PNG"
+        >
+          <DownloadSimpleIcon size={18} aria-hidden="true" />
+          {downloading ? "Mengunduh…" : "Unduh e-ticket"}
+        </button>
+      </div>
 
       {emailStatus && booking.email && (
         <p className={s.info} role="status">
@@ -193,12 +275,20 @@ export function StepDone({
           <ArrowUpRightIcon size={16} aria-hidden="true" />
         </a>
       </div>
+
       <p className={s.small} role="status">
         {shared}
       </p>
       <button type="button" className={s.textLink} onClick={onRestart}>
         Buat reservasi baru
       </button>
+
+      {toast && (
+        <div className={s.toast} role="status" aria-live="polite">
+          <CheckIcon size={16} weight="bold" aria-hidden="true" />
+          <span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 }
