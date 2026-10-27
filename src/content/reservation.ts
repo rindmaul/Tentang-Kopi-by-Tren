@@ -3,7 +3,7 @@ import { categories } from "./site";
 export const meetingPackage = {
   floor: 3,
   price: 500_000,
-  hours: 3,
+  hours: 2,
   // Batas atas piring platter. User boleh mengurangi, maksimal 3.
   platters: 3,
   // Makanan berat: minimal 1 sudah otomatis terpilih dari riceOptions.
@@ -79,8 +79,8 @@ export const drinkGroups = ["kopi-dingin", "minuman-panas", "non-kopi"].map(
   byId,
 );
 
-// Menu tambahan di luar paket. Item dengan rentang harga (mis. Varian Pastry)
-// dilewati karena totalnya tidak bisa dihitung otomatis.
+// Menu tambahan di luar paket. Item dengan rentang harga (maxPrice) dilewati
+// karena totalnya tidak bisa dihitung otomatis; saat ini semua item fixed.
 export const extraGroups = [
   "makanan",
   "camilan",

@@ -40,6 +40,7 @@ export function ReservationFlow() {
   const [scheduleError, setScheduleError] = useState(false);
   const [detailErrors, setDetailErrors] = useState(false);
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [hasAutoRestored, setHasAutoRestored] = useState(false);
 
   // Tanggal hari ini dibaca di browser; halaman ini di-prerender saat build.
   const today = useSyncExternalStore(
@@ -61,6 +62,30 @@ export function ReservationFlow() {
     }
   }, [storedRaw, today]);
 
+  // Pulihkan tampilan tiket setelah refresh. Tanpa ini, state wizard
+  // reset ke awal dan pengguna harus klik "Lihat tiket" lagi.
+  useEffect(() => {
+    if (hasAutoRestored || !lastBooking) return;
+    // Pulihkan tiket hanya saat refresh halaman yang sama, bukan saat
+    // pengguna datang dari halaman lain (mis. beranda) via tautan.
+    let isReload = false;
+    try {
+      const nav = performance.getEntriesByType("navigation")[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      isReload = nav?.type === "reload";
+    } catch {}
+    // Pulihkan tiket hanya jika URL halaman ini memang menandai tiket
+    // (mis. setelah pembayaran atau refresh halaman konfirmasi).
+    let hasDoneParam = false;
+    try {
+      hasDoneParam = new URLSearchParams(window.location.search).has("done");
+    } catch {}
+    if (!(isReload && hasDoneParam)) return;
+    setBooking(lastBooking);
+    setStep("done");
+    setHasAutoRestored(true);
+  }, [lastBooking, hasAutoRestored]);
   // Pindah langkah: kembali ke atas dan fokuskan judul langkah untuk pembaca layar.
   const shownStep = useRef(step);
   useEffect(() => {
@@ -83,6 +108,10 @@ export function ReservationFlow() {
       <StepDone
         booking={booking}
         onRestart={() => {
+          try {
+            window.history.replaceState(null, "", window.location.pathname);
+          } catch {}
+          setHasAutoRestored(true);
           setDraft(emptyDraft);
           setScheduleError(false);
           setDetailErrors(false);
@@ -99,8 +128,12 @@ export function ReservationFlow() {
         onEdit={setStep}
         onPaid={(paid) => {
           saveBooking(paid);
+          try {
+            window.history.replaceState(null, "", "?done=1");
+          } catch {}
           setBooking(paid);
           setStep("done");
+          setHasAutoRestored(true);
         }}
       />
     );
@@ -135,8 +168,12 @@ export function ReservationFlow() {
       showError={scheduleError}
       lastBooking={lastBooking}
       onShowLast={() => {
+        try {
+          window.history.replaceState(null, "", "?done=1");
+        } catch {}
         setBooking(lastBooking);
         setStep("done");
+        setHasAutoRestored(true);
       }}
       onNext={() => {
         if (!scheduleReady(draft)) {

@@ -35,9 +35,9 @@ await page
   .first()
   .click();
 await page.waitForURL("**/menu");
-assert.equal(await page.locator("[data-menu-item]").count(), 72);
+assert.equal(await page.locator("[data-menu-item]").count(), 77);
 await page.getByRole("button", { name: "Makanan", exact: true }).click();
-assert.equal(await page.locator("[data-menu-item]").count(), 9);
+assert.equal(await page.locator("[data-menu-item]").count(), 11);
 await page.goto(`${baseURL}/kontak`);
 await page.getByRole("button", { name: "Salin Alamat" }).click();
 await page
@@ -117,5 +117,5 @@ assert.equal(
   "Accessibility violations; see report",
 );
 console.log(
-  "PASS: routes, 72 menu items, clipboard, centered navbar, six viewport widths, mobile navigation, reduced motion, no-JS, and axe accessibility checks.",
+  "PASS: routes, 77 menu items, clipboard, centered navbar, six viewport widths, mobile navigation, reduced motion, no-JS, and axe accessibility checks.",
 );
