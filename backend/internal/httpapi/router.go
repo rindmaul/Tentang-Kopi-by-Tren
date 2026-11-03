@@ -14,6 +14,7 @@ import (
 func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", h.Health)
+	mux.HandleFunc("GET /metrics", h.Metrics)
 	mux.HandleFunc("GET /v1/menu", h.Menu)
 	mux.HandleFunc("GET /v1/site", h.Site)
 	mux.HandleFunc("GET /v1/reservation-config", h.ReservationConfig)

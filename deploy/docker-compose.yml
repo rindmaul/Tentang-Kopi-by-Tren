@@ -1,0 +1,136 @@
+name: tentang-kopi
+
+x-backend: &backend
+  image: kopi-backend:${IMAGE_TAG:-sandbox}
+  env_file:
+    - .env
+  restart: unless-stopped
+  networks:
+    - internal
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    shm_size: 256mb
+    networks:
+      - internal
+
+  migrate:
+    <<: *backend
+    command: ["/usr/local/bin/migrate", "up"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *backend
+    command: ["/usr/local/bin/api"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    expose:
+      - "8080"
+
+  worker:
+    <<: *backend
+    command: ["/usr/local/bin/worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 60s
+
+  web:
+    image: kopi-web:${IMAGE_TAG:-sandbox}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        BACKEND_URL: http://api:8080
+    environment:
+      BACKEND_URL: http://api:8080
+      NODE_ENV: production
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "3000"
+    restart: unless-stopped
+    networks:
+      - internal
+
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+    restart: unless-stopped
+    networks:
+      - internal
+
+  backup:
+    build:
+      context: ./backup
+      dockerfile: Dockerfile
+    image: kopi-backup:${IMAGE_TAG:-sandbox}
+    env_file:
+      - .env
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backup
+      BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      RCLONE_CONFIG: /etc/rclone/rclone.conf
+      RCLONE_REMOTE: ${RCLONE_REMOTE}
+    volumes:
+      - backups:/backup
+      - ./secrets/backup_passphrase:/run/secrets/backup_passphrase:ro
+      - ./secrets/rclone.conf:/etc/rclone/rclone.conf:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - internal
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  backups:
+
+networks:
+  internal:
+    driver: bridge

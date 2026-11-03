@@ -5,6 +5,7 @@ import type { NextConfig } from "next";
 const backend = process.env.BACKEND_URL;
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   images: { qualities: [75, 90] },
   async rewrites() {

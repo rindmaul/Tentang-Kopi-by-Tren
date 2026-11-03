@@ -9,6 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tentang-kopi/backend/internal/admin"
 	"github.com/tentang-kopi/backend/internal/apierr"
@@ -21,6 +24,8 @@ import (
 
 // Handler adalah kumpulan handler yang dipakai router.
 type Handler struct {
+	Pool           *pgxpool.Pool
+	StartedAt      time.Time
 	Catalog        catalog.Repository
 	Orders         OrderCreator
 	Reservations   *reservation.Service

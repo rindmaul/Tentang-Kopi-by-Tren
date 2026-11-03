@@ -580,7 +580,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 9. Staff dashboard | **SELESAI** | Login Argon2id, sesi staf, aksi teraudit, UI /admin, e2e browser |
 | 10. Notifications | **SELESAI** | Email transaksional + capture lokal, retry ber-idempotency, intent resend |
 | 11. Performance and failure testing | **SELESAI** | 100k data, gate 50 rps lulus, rencana query & uji DB mati |
-| 12. VPS sandbox deployment | belum mulai | |
+| 12. VPS sandbox deployment | **ARTEFAK SIAP (lokal)** | Compose/Caddy/backup/restore/metrics; smoke via Caddy & drill restore lulus; VPS menunggu host |
 | 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
 | 14. Handoff | belum mulai | |
 
@@ -784,3 +784,13 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **Dokumen:** `Docs/performance.md` memuat metode, tabel hasil, rencana query, bukti kegagalan, dan tindak lanjut wajib di VPS (30 menit, lewat Caddy/TLS, ukur pool/lock).
 - **QA:** seluruh `go test ./...` lulus, `go vet` bersih, frontend tidak berubah dan tetap hijau.
 - Catatan jujur: pengukuran ini optimistis (tanpa TLS/proxy, CPU 8 vCPU, DB sekolasi). Angka VPS target harus diukur ulang pada Fase 12.
+
+### 11.14 Fase 12 — deployment sandbox (ARTEFAK + VERIFIKASI LOKAL, 3 November 2026)
+
+- **BARU `deploy/`:** `docker-compose.yml` (postgres 18, migrate sekali jalan, api, worker, web, Caddy, backup), `Caddyfile` (HTTPS otomatis, /v1/* ke API, /metrics 404, body limit 1 MB, header keamanan), `.env.example` tanpa rahasia, `backup/` (image + skrip), `restore.sh`, `smoke.sh`, `secrets/` (di-ignore).
+- **BARU image:** `backend/Dockerfile` multi-stage (build di luar runtime, binari statis, user non-root 10001, tanpa kompilasi saat start) dan `Dockerfile` web (Next standalone, user non-root). `next.config.ts` memakai `output: "standalone"`.
+- **BARU `/metrics` internal:** metrik Prometheus untuk pool DB, job queued/failed/stale, payment review, email gagal, pembayaran lewat deadline, dan umur heartbeat worker. Route tidak diekspos Caddy; smoke memastikan 404 publik. Handler mengembalikan 404 bila pool tidak ada.
+- **Backup:** pg_dump custom → AES-256-CBC/PBKDF2 → SHA-256, retensi 7 hari hourly + 30 hari daily, wajib dikirim ke rclone remote (atau `OFFSITE_DIR` hanya untuk drill). **Restore drill lokal lulus:** dump 15 MB 1,7 detik, restore 3,5 detik, 100.136 reservasi/100.106 attempt/versi skema 8 identik.
+- **Smoke lokal:** build standalone + API + Caddy 2.9.1 sebagai proxy (:8088). Semua pemeriksaan lulus (health, menu, site, sesi, ketersediaan, halaman login staf, 401 admin, 404 metrics). Webhook dalam mode mock mengembalikan 503 (verifier DOKU tidak dipasang) sehingga smoke memberi peringatan; deployment sandbox wajib 401.
+- **Validasi statis:** YAML compose dapat di-parse, ketiga skrip lolos `sh -n`, rahasia tidak dilacak git.
+- **BELUM:** eksekusi di VPS nyata (host/DNS/rclone remote belum tersedia), uji HTTPS/ACME, dan verifikasi webhook 401 dengan kredensial DOKU. Fase 13 tetap terblokir sampai kredensial sandbox asli diberikan.
