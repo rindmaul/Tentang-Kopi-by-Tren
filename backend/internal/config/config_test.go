@@ -97,7 +97,7 @@ func TestDatabaseURLValidation(t *testing.T) {
 		{"postgresql valid", "postgresql://user:pass@db:5432/kopi?sslmode=disable", false},
 		{"skema salah", "mysql://user:pass@127.0.0.1:3306/kopi", true},
 		{"tanpa host", "postgres:///kopi", true},
-		{"tanpa password", "postgres://user@127.0.0.1:5432/kopi", true},
+		{"tanpa password", "postgres://user@127.0.0.1:5432/kopi", false},
 		{"fragment", "postgres://user:pass@127.0.0.1:5432/kopi#x", true},
 	}
 	for _, tc := range cases {

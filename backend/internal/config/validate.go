@@ -61,9 +61,14 @@ func (c Config) validateDatabase() error {
 	if u.Fragment != "" {
 		return errors.New("DATABASE_URL tidak boleh memuat fragment")
 	}
-	if u.User != nil {
+	// Di produksi password wajib. Kluster development lokal biasanya memakai
+	// trust auth tanpa password.
+	if c.Env == EnvProduction {
+		if u.User == nil {
+			return errors.New("DATABASE_URL wajib memuat user dan password pada APP_ENV=production")
+		}
 		if _, ok := u.User.Password(); !ok {
-			return errors.New("DATABASE_URL harus memuat password")
+			return errors.New("DATABASE_URL harus memuat password pada APP_ENV=production")
 		}
 	}
 	if c.Database.APIPoolMax < 1 || c.Database.APIPoolMax > 50 {

@@ -573,7 +573,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 2. Database foundation | **SELESAI** | 22 tabel, exclusion constraint klaim, seed idempoten, test per-database |
 | 3. Catalog and pricing | **SELESAI** | Katalog dari PostgreSQL, config publik, quote otoritatif + sesi tamu |
 | 4. Availability and reservations | **SELESAI** | Klaim slot atomik, idempotency, ketersediaan; 50 request paralel -> 1 pemenang |
-| 5. Worker foundation | belum mulai | |
+| 5. Worker foundation | **SELESAI** | Antrean job durabel + worker ber-lease, heartbeat, shutdown rapi |
 | 6. DOKU adapter | belum mulai | |
 | 7. Financial processing | belum mulai | |
 | 8. Customer integration | belum mulai | |
@@ -653,3 +653,21 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - ketersediaan berubah setelah reservasi dibuat (slot 10:00 tertutup).
   - alur HTTP `TestBuatDanBacaReservasi`: sesi -> quote -> 202 -> baca ulang -> daftar -> availability.
 - Catatan: worker expiry/pembayaran belum ada (fase 5–7), jadi klaim belum dilepas otomatis dan `payment.paidAt` selalu kosong. `notifications.emailStatus` masih `disabled` sampai fase 10.
+
+### 11.7 Fase 5 — fondasi worker (SELESAI, 3 November 2026)
+
+- **BARU `internal/jobs`:** antrean di PostgreSQL (bukan memori).
+  - `Enqueue` memakai dedupe key unik: klik ganda atau dua request paralel tidak menggandakan job.
+  - `Claim` memakai `FOR UPDATE SKIP LOCKED` dalam satu statement UPDATE, memberi lease bertoken (30 detik) dan menambah `attempts`.
+  - Lease yang habis otomatis bisa diambil worker lain (crash recovery).
+  - `Complete` dan `Fail` hanya berlaku bila `lease_token` masih sama; token basi ditolak `ErrStaleLease` sehingga worker telat tidak menimpa keadaan baru.
+  - `Fail` menjadwalkan ulang dengan backoff 5 detik, 30 detik, 2 menit, 10 menit; percobaan kelima menjadi `dead` dan tetap terlihat di tabel.
+- **BARU `internal/worker`:** loop dengan batas konkurensi **per jenis** (pembayaran dan email terpisah), heartbeat berkala, dan shutdown rapi.
+  - Job yang sudah mulai berjalan memakai `context.WithoutCancel` plus `JobTimeout`, jadi shutdown menunggu job selesai (dibatasi `ShutdownTimeout`) alih-alih memotongnya.
+  - Panic di handler ditangkap dan diperlakukan sebagai kegagalan yang bisa diulang.
+  - Jumlah goroutine dibatasi semaphore per jenis, tidak ada goroutine tak terbatas.
+- **BARU `cmd/worker`** (binary terpisah, pool sendiri dari `DB_WORKER_POOL_MAX`) dan target `make worker`. Sampai fase 6/10 belum ada handler terdaftar; worker tetap hidup, heartbeat, dan berhenti rapi saat SIGTERM — sudah dibuktikan dengan smoke run 3 detik.
+- **BARU migrasi 000006:** tabel `worker_heartbeats` (monitoring bisa membedakan "tidak ada job" dari "worker mati") dan indeks `jobs_claim_idx`.
+- **BERUBAH:** `DATABASE_URL` hanya wajib memuat password saat `APP_ENV=production`. Kluster development lokal memakai trust auth tanpa password, dan sebelumnya aturan lama membuat `cmd/worker` gagal start di lokal.
+- **QA PASS:** 8 test antrean (dedupe, klaim tidak berbagi, lease kedaluwarsa diambil ulang dengan `attempts=2`, token basi ditolak, backoff, dead setelah 5 percobaan, heartbeat upsert, jadwal backoff sesuai plan) dan 5 test worker (proses job + heartbeat, pemulihan setelah worker "crash", konkurensi maksimal 2 untuk 6 job, shutdown menunggu job selesai, kegagalan tercatat di `last_error`). Semua paket lulus `TEST_DATABASE_URL=... go test ./...`; `go vet` bersih; frontend tetap PASS.
+- Catatan: job `payment_generate` yang dibuat fase 4 masih menunggu di antrean; handler DOKU didaftarkan pada fase 6.

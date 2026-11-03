@@ -35,3 +35,7 @@ migrate:
 
 seed:
 	DATABASE_URL='$(DB_URL)' $(GO) run ./cmd/seed
+
+# Menjalankan worker (job pembayaran/email) secara lokal.
+worker:
+	DATABASE_URL='$(DB_URL)' $(GO) run ./cmd/worker
