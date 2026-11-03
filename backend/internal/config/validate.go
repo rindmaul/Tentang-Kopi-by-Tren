@@ -131,6 +131,9 @@ func (c Config) validatePayment() error {
 		return fmt.Errorf("DOKU_PRIVATE_KEY tidak valid: %w", err)
 	}
 
+	if len(c.Doku.PostalCode) != 5 || strings.Trim(c.Doku.PostalCode, "0123456789") != "" {
+		return fmt.Errorf("DOKU_POSTAL_CODE wajib 5 digit (dapat %q)", c.Doku.PostalCode)
+	}
 	if c.Doku.SignatureSep != "newline" && c.Doku.SignatureSep != "concat" {
 		return fmt.Errorf("DOKU_SIGNATURE_SEPARATOR harus newline atau concat (dapat %q)", c.Doku.SignatureSep)
 	}
@@ -218,3 +221,7 @@ func checkRSAKey(key *rsa.PrivateKey) error {
 	}
 	return nil
 }
+
+// ParseRSAPrivateKey mem-parsing ulang kunci yang sudah divalidasi Load.
+// Dipakai wiring adapter DOKU; nilai mentahnya boleh disimpan di Config.
+func ParseRSAPrivateKey(raw string) (*rsa.PrivateKey, error) { return parseRSAPrivateKey(raw) }

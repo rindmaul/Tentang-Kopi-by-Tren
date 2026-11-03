@@ -18,7 +18,7 @@ var envKeys = []string{
 	"DB_STATEMENT_TIMEOUT_MS", "RESERVATIONS_ENABLED", "PAYMENT_MINUTES",
 	"PAYMENT_GRACE_MINUTES", "PAYMENT_MODE", "DOKU_CLIENT_ID", "DOKU_SECRET_KEY",
 	"DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY", "DOKU_BASE_URL",
-	"DOKU_SIGNATURE_SEPARATOR", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
+	"DOKU_SIGNATURE_SEPARATOR", "DOKU_POSTAL_CODE", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
 	"EMAIL_FROM", "RESEND_API_KEY",
 }
 
@@ -139,6 +139,7 @@ func TestSandboxRequiresCompleteCredentials(t *testing.T) {
 			t.Setenv("DOKU_MERCHANT_ID", "merchant")
 			t.Setenv("DOKU_TERMINAL_ID", "terminal")
 			t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
+			t.Setenv("DOKU_POSTAL_CODE", "15413")
 			t.Setenv(missing, "")
 
 			_, err := Load()
@@ -275,6 +276,7 @@ func setValidSandboxEnv(t *testing.T) {
 	t.Setenv("DOKU_MERCHANT_ID", "merchant")
 	t.Setenv("DOKU_TERMINAL_ID", "terminal")
 	t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
+	t.Setenv("DOKU_POSTAL_CODE", "15413")
 }
 
 // testKeyPEM membuat kunci RSA 2048 sekali per test supaya lambatnya generate

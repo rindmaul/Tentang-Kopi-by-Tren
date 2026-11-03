@@ -88,6 +88,7 @@ type Doku struct {
 	PrivateKey   string
 	BaseURL      string
 	SignatureSep string
+	PostalCode   string
 	Timeout      time.Duration
 }
 
@@ -136,6 +137,7 @@ func Load() (Config, error) {
 			PrivateKey:   unescapePEM(os.Getenv("DOKU_PRIVATE_KEY")),
 			BaseURL:      strings.TrimRight(env("DOKU_BASE_URL", SandboxBaseURL), "/"),
 			SignatureSep: env("DOKU_SIGNATURE_SEPARATOR", "newline"),
+			PostalCode:   os.Getenv("DOKU_POSTAL_CODE"),
 			Timeout:      time.Duration(envInt("DOKU_TIMEOUT_SECONDS", 10)) * time.Second,
 		},
 		Email: Email{

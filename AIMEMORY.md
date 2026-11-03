@@ -574,7 +574,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 3. Catalog and pricing | **SELESAI** | Katalog dari PostgreSQL, config publik, quote otoritatif + sesi tamu |
 | 4. Availability and reservations | **SELESAI** | Klaim slot atomik, idempotency, ketersediaan; 50 request paralel -> 1 pemenang |
 | 5. Worker foundation | **SELESAI** | Antrean job durabel + worker ber-lease, heartbeat, shutdown rapi |
-| 6. DOKU adapter | belum mulai | |
+| 6. DOKU adapter | **SELESAI** | Token B2B, SNAP QRIS generate/query, verifikator callback non-SNAP, mock contract test |
 | 7. Financial processing | belum mulai | |
 | 8. Customer integration | belum mulai | |
 | 9. Staff dashboard | belum mulai | |
@@ -671,3 +671,25 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BERUBAH:** `DATABASE_URL` hanya wajib memuat password saat `APP_ENV=production`. Kluster development lokal memakai trust auth tanpa password, dan sebelumnya aturan lama membuat `cmd/worker` gagal start di lokal.
 - **QA PASS:** 8 test antrean (dedupe, klaim tidak berbagi, lease kedaluwarsa diambil ulang dengan `attempts=2`, token basi ditolak, backoff, dead setelah 5 percobaan, heartbeat upsert, jadwal backoff sesuai plan) dan 5 test worker (proses job + heartbeat, pemulihan setelah worker "crash", konkurensi maksimal 2 untuk 6 job, shutdown menunggu job selesai, kegagalan tercatat di `last_error`). Semua paket lulus `TEST_DATABASE_URL=... go test ./...`; `go vet` bersih; frontend tetap PASS.
 - Catatan: job `payment_generate` yang dibuat fase 4 masih menunggu di antrean; handler DOKU didaftarkan pada fase 6.
+
+### 11.8 Fase 6 — adapter DOKU QRIS (SELESAI, 3 November 2026)
+
+- **SUMBER KONTRAK:** dokumentasi resmi DOKU versi markdown (`.md`) dibaca langsung: panduan QRIS SNAP, token B2B, dan notifikasi non-SNAP. Kontrak yang dipakai:
+  - Token: `POST /authorization/v1/access-token/b2b`, header `X-CLIENT-KEY`/`X-TIMESTAMP`/`X-SIGNATURE`, body `{"grantType":"client_credentials"}`. Tanda tangan = `base64(RSA-SHA256(privateKey, clientID + "|" + timestamp))`.
+  - Generate: `POST /snap-adapter/b2b/v1.0/qr/qr-mpm-generate` dengan `partnerReferenceNo`, `amount{value:"500000.00",currency:"IDR"}`, `merchantId`, `terminalId`, `validityPeriod`, `additionalInfo{postalCode,feeType:"1"}`. Header wajib `Authorization: Bearer`, `X-PARTNER-ID`, `X-EXTERNAL-ID`, `X-TIMESTAMP`, `X-SIGNATURE`, `CHANNEL-ID: H2H`.
+  - Tanda tangan SNAP = `base64(HMAC-SHA512(secret, method + ":" + path + ":" + token + ":" + lowerhex(sha256(body)) + ":" + timestamp))`.
+  - Query: `POST /snap-adapter/b2b/v1.0/qr/qr-mpm-query` dengan `originalReferenceNo` hasil generate (bukan merchant ref), `serviceCode:"47"`.
+  - Notifikasi QRIS (non-SNAP): header `Client-Id`/`Request-Id`/`Request-Timestamp`/`Signature`, tanda tangan `HMACSHA256=` dari baris `Client-Id`, `Request-Id`, `Request-Timestamp`, `Request-Target` (path notifikasi merchant), `Digest` (base64 SHA-256 body) dipisah newline.
+- **BARU `internal/qris`:**
+  - `Client` menyimpan token dengan margin 60 detik dan **menggabungkan refresh paralel** menjadi satu request.
+  - `Generate` mengembalikan body request yang dikirim supaya pemanggil bisa menyimpannya lebih dulu (DOKU mensyaratkan body identik untuk retry ber-request-id sama).
+  - `Query` memakai `originalReferenceNo` dari respons generate.
+  - Klasifikasi error: `ErrRejected` (4xx/responseCode non-200, definitif), `ErrAmbiguous` (timeout/5xx; JANGAN buat QR kedua), `ErrInvalidResponse` (200 tapi field wajib kosong/tidak cocok).
+  - Validasi respons: `referenceNo` dan `qrContent` wajib, `partnerReferenceNo`/`terminalId` harus cocok bila dikirim.
+  - `ParseAmount` manual (tanpa float) menolak pecahan rupiah; `FormatAmount` selalu dua desimal.
+  - `Verifier` notifikasi memeriksa client id, timestamp (tolak skew > 5 menit ke depan, terima retry lama), dan tanda tangan constant-time atas **body mentah**.
+  - `New` hanya menerima `https://api-sandbox.doku.com` atau loopback untuk mock; endpoint produksi ditolak eksplisit.
+- **BERUBAH konfigurasi:** `DOKU_POSTAL_CODE` (5 digit) wajib saat `PAYMENT_MODE=sandbox`; `config.ParseRSAPrivateKey` diekspor untuk wiring adapter. `backend/.env.example` diperbarui.
+- **BARU fixture teredaksi:** `internal/qris/testdata/generate-response.json` dan `notification-success.json`; test memastikan tetap valid dan tidak memuat nilai sensitif.
+- **QA PASS:** 14 test adapter dengan mock DOKU yang **memverifikasi** tanda tangan token (RSA), tanda tangan SNAP (HMAC-SHA512), header wajib, body dua desimal, token dipakai ulang (1 request token untuk 2 generate), pemetaan status query, penolakan endpoint produksi, serta notifikasi valid/berubah/client lain/timestamp masa depan/terlambat/pecahan/service bukan QRIS. Seluruh paket lulus `go test ./...` dengan database; frontend tetap PASS.
+- Belum dikerjakan (fase 7): handler worker `payment_generate` yang memakai adapter ini, inbox notifikasi, transaksi konfirmasi, dan rekonsiliasi. Route order lama belum dipensiunkan; reservasi memang tidak melewatinya.
