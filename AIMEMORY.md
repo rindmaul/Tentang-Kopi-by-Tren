@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **1 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **3 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -393,6 +393,12 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - Dependensi frontend diperbarui dengan `npm ci`; typecheck, 3 test konten, dan lint **PASS** sebelum pemulihan perubahan lokal.
 - Go sistem 1.24.1 gagal membangun standard library. Toolchain Go 1.25.7 yang sudah tersedia berhasil menjalankan package backend, tetapi `TestSlowBodyDibatasiTimeout` gagal pada batas waktu 14.9998 detik versus 15 detik. Perlu verifikasi ulang setelah perubahan lokal dipulihkan.
 - Reservasi dari `main` masih prototipe localStorage/QRIS dummy; keberadaan backend DOKU belum berarti alur reservasi sudah memakai pembayaran nyata.
+- **SELESAI:** perubahan lokal dipulihkan setelah merge (`402b62c`); semua konflik selesai. `stash@{0}` tetap disimpan sebagai backup. Perubahan lokal tetap belum di-commit dan belum di-push.
+- Layout beranda terbaru, hero storyboard, carousel meeting room, CTA reservasi, durasi 2 jam, dan harga terbaru dari `main` dipertahankan bersama refactor konten API dan animasi CoffeeJourney lokal.
+- **BERUBAH:** sumber menu runtime sekarang `backend/internal/catalog/data/menu.json`, berisi **77 item** beserta deskripsi/tag/foto terbaru dari `main`. `src/content/menu.json` dan `menu-presentation.ts` dihapus sesuai refactor lokal; catatan bagian 6 tentang kedua modul tersebut adalah riwayat sebelum integrasi.
+- `src/content/reservation-data.ts` menyediakan snapshot seed backend yang aman untuk client agar prototipe reservasi baru dari `main` tetap berjalan tanpa mengimpor loader `server-only`. Reservasi belum dimigrasikan ke API order/DOKU; snapshot ini diperbarui saat build. Halaman konten publik memakai `getMenu()`/`getSite()` dengan `BACKEND_URL` server-side.
+- **QA akhir PASS:** `npm run typecheck`, `npm test` (6 test), `npm run lint`, `npm run build` (12 route), dan seluruh `go test ./...` memakai toolchain Go 1.25.7 yang sudah tersedia. Ekspektasi test katalog diperbarui dari 72 ke 77 item dan kategori makanan dari 9 ke 11. Test timeout yang sempat gagal lulus pada verifikasi berikutnya tanpa perubahan kode test tersebut. Browser/e2e belum dijalankan ulang pada sesi integrasi ini.
+- Langkah berikutnya: lanjutkan pengembangan backend pada `fix/doku-nonsnap-adapter`; tentukan fitur sebelum menghubungkan prototipe reservasi ke pembayaran nyata.
 
 
 1. **Durasi paket berubah dari 3 jam menjadi 2 jam** (`meetingPackage.hours = 2`).
@@ -536,3 +542,45 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - Jika mengubah durasi/harga paket, cek semua tempat yang memakai `meetingPackage`.
 - Jika mengubah alur reservasi, uji refresh, navigasi dari beranda, dan tombol “Buat reservasi baru”.
 - Setiap perubahan wajib meninggalkan jejak di `AIMEMORY.md` agar konteks tidak hilang.
+
+---
+
+## 11. Implementasi plan reservasi DOKU QRIS PostgreSQL (mulai 3 November 2026)
+
+### 11.1 Baseline dan pengamanan kerja
+
+- **BERUBAH:** PRD lengkap disimpan verbatim di `Docs/PRD-reservasi-doku-postgres.md` (1.065 baris, sha256 `e17b658ab81ecf9f2cd33dea375e2ead1f3553363263cc68de3fd93386a0a865`). Dokumen itu sumber kebenaran untuk fase 0–14; catatan di AIMEMORY hanya ringkasan progres.
+- **SELESAI:** seluruh perubahan lokal yang belum di-commit diamankan ke branch `wip/backup-2026-11-03-pre-plan` (commit `3f6e1a4`) memakai `git commit-tree`, sehingga working tree, HEAD, dan 69 perubahan lokal tetap utuh. Stash lama `stash@{0}` tidak dihapus.
+- Baseline 3 November 2026, tepat sebelum implementasi plan:
+
+  | Pemeriksaan | Hasil |
+  |---|---|
+  | `npm test` | PASS — 6 test |
+  | `npm run typecheck` | PASS |
+  | `npm run lint` | PASS |
+  | `go test ./...` (GOTOOLCHAIN=go1.25.7) | PASS — 10 package, `cmd/api` 15,2 s |
+
+- Environment: Node 24.14.0 lewat nvm, Go sistem 1.24.1 tidak dipakai (pakai toolchain 1.25.7 dari cache modul), Docker 29.8 tersedia, PostgreSQL 14 lokal ada tetapi target plan PostgreSQL 18 lewat container.
+- Catatan operasional WSL: `wsl.exe -e bash -lc` tidak mewarisi PATH normal. Selalu set `PATH` eksplisit; pipe seperti `tail` bisa gagal bila `/usr/bin` hilang dari PATH.
+- Konvensi baru: kontrak API ditulis di `openapi/openapi.yaml` dan tipe frontend dihasilkan dari kontrak itu (bukan diketik ulang manual).
+
+### 11.2 Status fase
+
+| Fase | Status | Catatan |
+|---|---|---|
+| 0. Preserve baseline | **SELESAI** | PRD tersimpan, backup branch dibuat, baseline PASS |
+| 1. Contract and configuration | belum mulai | |
+| 2. Database foundation | belum mulai | |
+| 3. Catalog and pricing | belum mulai | |
+| 4. Availability and reservations | belum mulai | |
+| 5. Worker foundation | belum mulai | |
+| 6. DOKU adapter | belum mulai | |
+| 7. Financial processing | belum mulai | |
+| 8. Customer integration | belum mulai | |
+| 9. Staff dashboard | belum mulai | |
+| 10. Notifications | belum mulai | |
+| 11. Performance and failure testing | belum mulai | |
+| 12. VPS sandbox deployment | belum mulai | |
+| 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
+| 14. Handoff | belum mulai | |
+
