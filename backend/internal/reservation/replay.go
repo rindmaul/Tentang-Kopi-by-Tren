@@ -36,7 +36,7 @@ func (s *PostgresStore) Replay(ctx context.Context, sessionID, key string, reque
 		// Transaksi pertama belum selesai; biarkan jalur normal menanganinya.
 		return Reservation{}, false, nil
 	}
-	res, err := s.getReservationTx(ctx, s.pool, *resourceID, sessionID, now)
+	res, err := s.getReservationTx(ctx, s.pool, *resourceID, &sessionID, now)
 	if err != nil {
 		return Reservation{}, false, err
 	}

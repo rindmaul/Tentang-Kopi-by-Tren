@@ -577,7 +577,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 6. DOKU adapter | **SELESAI** | Token B2B, SNAP QRIS generate/query, verifikator callback non-SNAP, mock contract test |
 | 7. Financial processing | **SELESAI** | Worker QR, inbox webhook, transaksi konfirmasi, rekonsiliasi, expiry |
 | 8. Customer integration | **SELESAI** | Wizard server-driven, QR DOKU, polling, tiket server; e2e browser lulus |
-| 9. Staff dashboard | belum mulai | |
+| 9. Staff dashboard | **SELESAI** | Login Argon2id, sesi staf, aksi teraudit, UI /admin, e2e browser |
 | 10. Notifications | belum mulai | |
 | 11. Performance and failure testing | belum mulai | |
 | 12. VPS sandbox deployment | belum mulai | |
@@ -730,3 +730,21 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - **E2E browser** (Playwright, production build + PostgreSQL + API/worker mock): jadwal -> pilih slot -> data & 5 minuman -> quote Rp500.000 -> bayar -> QR tampil -> Periksa status -> tiket `TK-1103-4V3`. Database: `confirmed/paid`, 2 notifikasi queued. Skrip permanen: `tests/reservation-flow.mjs` (`npm run test:reservation`, butuh stack berjalan).
   - Tampilan diperiksa lewat screenshot: jadwal, tinjauan, dan konfirmasi sesuai desain gelap; slot memakai grid; paket tampil 5 minuman · 3 platter.
 - Catatan: pengiriman email masih fase 10; dashboard staf fase 9; `noscript` halaman masih memakai `site` dari `reservation-data` (server component, bukan bundle klien).
+
+### 11.11 Fase 9 — dashboard dan autentikasi staf (SELESAI, 3 November 2026)
+
+- **BARU `internal/admin`:**
+  - Kata sandi Argon2id eksplisit (64 MiB, 3 iterasi, 2 thread) dengan format PHC; verifikasi constant time; email tidak dikenal tetap memverifikasi hash dummy agar waktu respons setara.
+  - Sesi opaque: token 32 byte, hanya hash SHA-256 disimpan; 8 jam absolut dan 30 menit idle (idle diperpanjang tiap request); logout mencabut sesi; CSRF dirotasi pada `GET /v1/admin/session`.
+  - Rate limit login per IP+email: 5 kegagalan per 5 menit (limiter memori, satu instance).
+  - Aksi: batal reservasi (alasan + versi, lepas klaim, antre `refund_due` bila sudah dibayar), konfirmasi telaah (wajib ada `payment_events` berstatus `paid`; klaim diambil ulang dengan constraint yang sama), rekonsiliasi, blokir jadwal (klaim staff-block), hapus blokir, refund manual (akumulasi ≤ nominal dibayar), retry notifikasi. Semua menulis `audit_log` dalam transaksi yang sama.
+- **BARU `cmd/admin`:** `create`, `reset-password` (mencabut sesi lama), `list`; kata sandi dari `ADMIN_PASSWORD` agar tidak masuk riwayat shell.
+- **BARU API admin** sesuai OpenAPI: login, logout, session, daftar (filter tanggal/status + cursor), detail (reservasi + payment events + audit), cancel, confirm, reconcile, blocks list/create/delete, payment-reviews, refunds, email-failures, notification retry. Mutasi wajib sesi + same-origin + CSRF.
+- **PERBAIKAN PENTING:** reverse proxy (rewrite Next) mengubah `Host` yang dilihat API sehingga same-origin menolak mutasi sah. Sekarang origin sah bila host sama **atau** terdaftar di `ALLOWED_ORIGINS`; origin asing tetap 403. Test HTTP menutup kedua kasus.
+- **BARU UI `/admin`:** login, daftar reservasi, detail dengan aksi dan jejak audit, blokir, telaah pembayaran, email gagal. Halaman memakai overlay penuh (menyembunyikan header/footer marketing) dan token CSRF di `sessionStorage` (cookie tetap HttpOnly). Klien: `src/lib/admin-client.ts`.
+- **QA PASS:**
+  - 12 test admin (hash/limiter/login/sesi idle+absolut/logout/rotasi CSRF; cancel versi+alasan+audit; refund_due; confirm butuh bukti dan klaim; blokir bentrok; refund akumulasi; retry notifikasi; filter/cursor).
+  - 4 test HTTP admin (tanpa sesi 401; login + CSRF + origin allowlist; rate limit 429; rotasi CSRF + logout).
+  - **E2E browser** `tests/admin-flow.mjs` (`npm run test:admin`): tanpa sesi → login → daftar → detail → buat blokir lewat form → halaman telaah/email → logout. Lulus terhadap build produksi + PostgreSQL.
+  - `go vet` bersih, seluruh `go test ./...` lulus, frontend `typecheck`/`lint`/`format:check` hijau.
+- Catatan: pengiriman email sebenarnya masih fase 10 (tombol retry hanya mengantrekan job); route marketing lama tidak berubah.

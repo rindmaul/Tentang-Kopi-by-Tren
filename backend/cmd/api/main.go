@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/tentang-kopi/backend/internal/admin"
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/config"
 	"github.com/tentang-kopi/backend/internal/httpapi"
@@ -68,14 +69,18 @@ func run() error {
 		return err
 	}
 
+	adminSvc := admin.New(pool)
+
 	handler := &httpapi.Handler{
-		Catalog:       repo,
-		Orders:        svc,
-		Reservations:  resSvc,
-		Sessions:      session.NewStore(pool),
-		Payments:      paySvc,
-		SecureCookies: cfg.IsProduction(),
-		Log:           slog.Default(),
+		Catalog:        repo,
+		Orders:         svc,
+		Reservations:   resSvc,
+		Sessions:       session.NewStore(pool),
+		Payments:       paySvc,
+		Admin:          adminSvc,
+		SecureCookies:  cfg.IsProduction(),
+		AllowedOrigins: cfg.AllowedOrigins,
+		Log:            slog.Default(),
 	}
 	return serve(cfg, handler, buildNotifier(cfg, store))
 }

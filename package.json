@@ -14,7 +14,8 @@
     "test:e2e": "node tests/browser.mjs",
     "api:types": "node scripts/gen-api-types.mjs",
     "api:types:check": "node scripts/gen-api-types.mjs --check",
-    "test:reservation": "node tests/reservation-flow.mjs"
+    "test:reservation": "node tests/reservation-flow.mjs",
+    "test:admin": "node tests/admin-flow.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.0",

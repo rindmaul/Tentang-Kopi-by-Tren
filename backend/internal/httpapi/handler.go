@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/tentang-kopi/backend/internal/admin"
 	"github.com/tentang-kopi/backend/internal/apierr"
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/model"
@@ -20,13 +21,15 @@ import (
 
 // Handler adalah kumpulan handler yang dipakai router.
 type Handler struct {
-	Catalog       catalog.Repository
-	Orders        OrderCreator
-	Reservations  *reservation.Service
-	Sessions      *session.Store
-	Payments      *payment.Service
-	SecureCookies bool
-	Log           *slog.Logger
+	Catalog        catalog.Repository
+	Orders         OrderCreator
+	Reservations   *reservation.Service
+	Sessions       *session.Store
+	Payments       *payment.Service
+	Admin          *admin.Service
+	SecureCookies  bool
+	AllowedOrigins []string
+	Log            *slog.Logger
 }
 
 // log mengembalikan logger yang selalu bisa dipakai.

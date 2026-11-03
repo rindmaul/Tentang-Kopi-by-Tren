@@ -242,7 +242,7 @@ func (s *PostgresStore) replayIdempotent(ctx context.Context, tx pgx.Tx, params 
 	if resourceID == nil {
 		return Reservation{}, fmt.Errorf("idempotency tercatat tanpa reservasi")
 	}
-	res, err := s.getReservationTx(ctx, tx, *resourceID, params.SessionID, params.Now)
+	res, err := s.getReservationTx(ctx, tx, *resourceID, &params.SessionID, params.Now)
 	if err != nil {
 		return Reservation{}, err
 	}
@@ -253,7 +253,13 @@ func (s *PostgresStore) replayIdempotent(ctx context.Context, tx pgx.Tx, params 
 }
 
 func (s *PostgresStore) GetReservation(ctx context.Context, id, sessionID string, now time.Time) (Reservation, error) {
-	return s.getReservationTx(ctx, s.pool, id, sessionID, now)
+	return s.getReservationTx(ctx, s.pool, id, &sessionID, now)
+}
+
+// GetReservationByID membaca reservasi tanpa batas sesi. Hanya untuk staf:
+// pemanggil wajib sudah memeriksa otorisasi.
+func (s *PostgresStore) GetReservationByID(ctx context.Context, id string, now time.Time) (Reservation, error) {
+	return s.getReservationTx(ctx, s.pool, id, nil, now)
 }
 
 // queryer memungkinkan pembacaan yang sama dipakai pool maupun transaksi.
@@ -262,7 +268,7 @@ type queryer interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id, sessionID string, now time.Time) (Reservation, error) {
+func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id string, sessionID *string, now time.Time) (Reservation, error) {
 	var (
 		res         Reservation
 		packageRaw  []byte
@@ -284,7 +290,7 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id, ses
 			 ORDER BY n.created_at DESC LIMIT 1)
 		FROM reservations r
 		LEFT JOIN payment_attempts p ON p.reservation_id = r.id
-		WHERE r.id = $1::uuid AND r.session_id = $2::uuid`, id, sessionID).
+		WHERE r.id = $1::uuid AND ($2::uuid IS NULL OR r.session_id = $2::uuid)`, id, sessionID).
 		Scan(&res.ID, &res.Code, &res.Status, &res.Start, &res.End,
 			&res.RoomPreference, &res.GuestCount, &res.TableLayout, &res.Purpose,
 			&res.Customer.Name, &res.Customer.Email, &res.Customer.Phone,
