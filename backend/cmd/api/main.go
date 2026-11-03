@@ -67,7 +67,7 @@ func serve(cfg config.Config, h *httpapi.Handler, notify notifier) error {
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 	}()
-	slog.Info("server jalan", "port", cfg.Port, "doku", cfg.Doku.Enabled)
+	slog.Info("server jalan", "port", cfg.Port, "paymentMode", cfg.Payment.Mode)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

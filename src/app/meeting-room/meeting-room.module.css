@@ -1,8 +1,7 @@
 .page {
   min-height: 100svh;
   background:
-    radial-gradient(circle at 18% 62%, #d7b35e0a, transparent 30%),
-    #12110e;
+    radial-gradient(circle at 18% 62%, #d7b35e0a, transparent 30%), #12110e;
   color: #f2ece2;
 }
 .hero {
@@ -16,7 +15,12 @@
 .heroImage {
   object-fit: cover;
   object-position: center;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 54%,
+    transparent 100%
+  );
   mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 100%);
 }
 .heroShade {
@@ -24,7 +28,13 @@
   inset: 0;
   background:
     linear-gradient(90deg, #050505c4 3%, #05050570 43%, #05050514 82%),
-    linear-gradient(0deg, #12110e 0%, #12110ef2 17%, #12110e75 46%, transparent 76%);
+    linear-gradient(
+      0deg,
+      #12110e 0%,
+      #12110ef2 17%,
+      #12110e75 46%,
+      transparent 76%
+    );
 }
 .heroContent {
   position: relative;
@@ -135,11 +145,38 @@
   grid-template-columns: minmax(0, 0.84fr) minmax(290px, 1fr);
   gap: clamp(44px, 10vw, 150px);
 }
-.benefitList { margin: 0; padding: 0; list-style: none; border-top: 1px solid #ffffff22; }
-.benefitList li { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; padding: 16px 4px; border-bottom: 1px solid #ffffff22; color: #d7d0c6; font-size: 15px; line-height: 1.45; }
-.benefitList li span { max-width: 390px; }
-.benefitList li svg { flex: 0 0 auto; color: #e1be67; transition: transform 180ms ease, color 180ms ease; }
-.benefitList li:hover svg { color: #f2ece2; transform: translateX(-4px); }
+.benefitList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #ffffff22;
+}
+.benefitList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 68px;
+  padding: 16px 4px;
+  border-bottom: 1px solid #ffffff22;
+  color: #d7d0c6;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.benefitList li span {
+  max-width: 390px;
+}
+.benefitList li svg {
+  flex: 0 0 auto;
+  color: #e1be67;
+  transition:
+    transform 180ms ease,
+    color 180ms ease;
+}
+.benefitList li:hover svg {
+  color: #f2ece2;
+  transform: translateX(-4px);
+}
 .spaces header {
   margin-bottom: 46px;
 }

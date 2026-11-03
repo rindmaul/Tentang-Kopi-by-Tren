@@ -569,7 +569,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | Fase | Status | Catatan |
 |---|---|---|
 | 0. Preserve baseline | **SELESAI** | PRD tersimpan, backup branch dibuat, baseline PASS |
-| 1. Contract and configuration | belum mulai | |
+| 1. Contract and configuration | **SELESAI** | OpenAPI 3.1, tipe frontend hasil generate, envelope error, konfigurasi tervalidasi |
 | 2. Database foundation | belum mulai | |
 | 3. Catalog and pricing | belum mulai | |
 | 4. Availability and reservations | belum mulai | |
@@ -584,3 +584,13 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
 | 14. Handoff | belum mulai | |
 
+### 11.3 Fase 1 — kontrak dan konfigurasi (SELESAI, 3 November 2026)
+
+- **BARU:** `openapi/openapi.yaml` (OpenAPI 3.1, 28 path, 30 operasi, 57 schema) menjadi sumber tunggal kontrak API. Seluruh `$ref` tervalidasi dan `operationId` unik.
+- **BARU:** `scripts/gen-api-types.mjs` menghasilkan `src/lib/api-types.ts` (57 tipe + `ApiOperations`). Perintah: `npm run api:types`, dan `npm run api:types:check` untuk CI. Devdependency baru `yaml@^2.9.1`; spec YAML ikut Prettier (`npm run format`).
+- **BERUBAH:** bentuk error API menjadi envelope `{ error: { code, message, fields? }, requestId }` lewat `backend/internal/apierr`. `model.ErrorBody` dihapus. Kode error stabil (invalid_body, unknown_field, unauthorized, csrf_failed, slot_unavailable, quote_changed, idempotency_mismatch, stale_version, validation_failed, rate_limited, database_unavailable, payment_disabled, endpoint_retired, internal_error).
+- **BARU:** middleware `X-Request-Id` dipasang paling luar; logging mencatat `request_id`. ID dari klien hanya dipakai bila cocok `[A-Za-z0-9._-]{1,64}`, selain itu diganti ID acak 16 hex.
+- **BERUBAH:** `internal/config` sekarang memvalidasi seluruh environment: `APP_ENV`, `DATABASE_URL` (wajib kecuali `APP_ENV=test`, skema postgres, wajib password), ukuran pool, statement timeout, `PAYMENT_MODE=mock|sandbox`, kredensial DOKU lengkap termasuk kunci RSA >=2048 bit (PKCS#8/PKCS#1), penolakan endpoint produksi DOKU, `EMAIL_PROVIDER`, serta HTTPS wajib saat produksi. `DOKU_ENABLED`/`DOKU_SANDBOX` diganti `PAYMENT_MODE`; `DOKU_PRIVATE_KEY` menerima escape \n.
+- **BARU:** `backend/.env.example` memuat semua variabel baru. `Docs/backend-contract.md` ditandai mulai basi dan menunjuk ke OpenAPI.
+- **QA PASS:** `npm test` (6), `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run api:types:check`, `go vet ./...`, dan `go test ./...` (10 package). Dua file lama (`meeting-room.module.css`, `reservasi/parts.tsx`) dirapikan Prettier supaya `format:check` hijau.
+- Catatan: DTO Go untuk reservasi/admin **belum** ditulis; fase 3–4 akan memakai tipe dari kontrak yang sama. Route `POST /v1/orders` masih hidup sampai fase 6–7 menggantinya.

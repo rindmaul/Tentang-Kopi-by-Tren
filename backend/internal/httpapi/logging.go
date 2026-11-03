@@ -18,6 +18,7 @@ func logging(next http.Handler) http.Handler {
 		slog.Info("http",
 			"method", r.Method,
 			"path", r.URL.Path,
+			"request_id", RequestID(r.Context()),
 			"status", rec.status,
 			"ms", time.Since(start).Milliseconds(),
 		)

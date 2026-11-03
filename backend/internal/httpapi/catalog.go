@@ -19,7 +19,7 @@ func (h *Handler) Menu(w http.ResponseWriter, r *http.Request) {
 	menu, err := h.Catalog.Menu(r.Context())
 	if err != nil {
 		h.log().Error("baca menu", "error", err)
-		writeError(w, http.StatusInternalServerError, "menu_unavailable", "menu tidak dapat dibaca")
+		writeError(w, r, http.StatusInternalServerError, "menu_unavailable", "menu tidak dapat dibaca")
 		return
 	}
 	result := catalog.Search(menu, q.Get("category"), q.Get("q"))
@@ -38,7 +38,7 @@ func (h *Handler) Site(w http.ResponseWriter, r *http.Request) {
 	site, err := h.Catalog.Site(r.Context())
 	if err != nil {
 		h.log().Error("baca site", "error", err)
-		writeError(w, http.StatusInternalServerError, "site_unavailable", "data lokasi tidak dapat dibaca")
+		writeError(w, r, http.StatusInternalServerError, "site_unavailable", "data lokasi tidak dapat dibaca")
 		return
 	}
 	writeJSON(w, http.StatusOK, site)

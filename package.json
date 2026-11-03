@@ -8,10 +8,12 @@
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write src tests *.json *.mjs",
-    "format:check": "prettier --check src tests *.json *.mjs",
+    "format": "prettier --write src tests openapi *.json *.mjs",
+    "format:check": "prettier --check src tests openapi *.json *.mjs",
     "test": "node --test tests/content.test.mjs",
-    "test:e2e": "node tests/browser.mjs"
+    "test:e2e": "node tests/browser.mjs",
+    "api:types": "node scripts/gen-api-types.mjs",
+    "api:types:check": "node scripts/gen-api-types.mjs --check"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.0",
@@ -35,7 +37,8 @@
     "playwright": "1.61.1",
     "prettier": "^3.0.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=24 <25"

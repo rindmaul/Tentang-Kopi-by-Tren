@@ -18,8 +18,13 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 	mux.HandleFunc("GET /v1/site", h.Site)
 	mux.HandleFunc("POST /v1/orders", h.CreateOrder)
 	mux.HandleFunc("GET /v1/orders/{id}", h.GetOrder)
+	// Endpoint uji hanya tersedia pada sandbox DOKU yang aktif.
+	if cfg.PaymentEnabled() && cfg.Doku.BaseURL == config.SandboxBaseURL {
+		mux.HandleFunc("POST /v1/sandbox/orders", h.CreateOrder)
+		mux.HandleFunc("GET /v1/sandbox/orders/{id}", h.GetOrder)
+	}
 	if notify != nil {
 		mux.HandleFunc("POST /v1/payments/doku/notification", notify.Serve)
 	}
-	return logging(cors(mux, cfg.AllowedOrigins))
+	return withRequestID(logging(cors(mux, cfg.AllowedOrigins)))
 }

@@ -8,7 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
+	"github.com/tentang-kopi/backend/internal/apierr"
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/model"
 )
@@ -49,10 +51,6 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	}
 }
 
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, model.ErrorBody{Error: code, Message: message})
-}
-
 // decodeBody membaca JSON dengan batas ukuran dan prohibits unknown field
 // supaya salah kirim field langsung ketahuan.
 //
@@ -63,11 +61,15 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_body", "body tidak valid: "+err.Error())
+		code := apierr.CodeInvalidBody
+		if strings.Contains(err.Error(), "unknown field") {
+			code = apierr.CodeUnknownField
+		}
+		writeError(w, r, http.StatusBadRequest, code, "body tidak valid: "+err.Error())
 		return false
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		writeError(w, http.StatusBadRequest, "invalid_body", "body harus berisi tepat satu objek JSON")
+		writeError(w, r, http.StatusBadRequest, apierr.CodeInvalidBody, "body harus berisi tepat satu objek JSON")
 		return false
 	}
 	return true

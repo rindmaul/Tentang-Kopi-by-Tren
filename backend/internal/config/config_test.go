@@ -1,20 +1,45 @@
-// Package config menguji pembacaan konfigurasi dari environment.
+// Package config menguji pembacaan dan validasi konfigurasi environment.
 package config
 
-import "testing"
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"strings"
+	"testing"
+)
+
+// envKeys adalah semua variabel yang dibaca Load. Test membersihkannya dulu
+// supaya nilai dari mesin developer tidak bocor ke hasil test.
+var envKeys = []string{
+	"APP_ENV", "PORT", "ALLOWED_ORIGINS", "PUBLIC_BASE_URL", "PAYMENT_RETURN_URL",
+	"ORDER_EXPIRY_HOUR", "DATABASE_URL", "DB_API_POOL_MAX", "DB_WORKER_POOL_MAX",
+	"DB_STATEMENT_TIMEOUT_MS", "RESERVATIONS_ENABLED", "PAYMENT_MINUTES",
+	"PAYMENT_GRACE_MINUTES", "PAYMENT_MODE", "DOKU_CLIENT_ID", "DOKU_SECRET_KEY",
+	"DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY", "DOKU_BASE_URL",
+	"DOKU_SIGNATURE_SEPARATOR", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
+	"EMAIL_FROM", "RESEND_API_KEY",
+}
+
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range envKeys {
+		t.Setenv(k, "")
+	}
+}
 
 // TestLoadDefaults memastikan nilai default dipakai saat environment kosong.
 func TestLoadDefaults(t *testing.T) {
-	for _, k := range []string{
-		"PORT", "ALLOWED_ORIGINS", "PUBLIC_BASE_URL", "ORDER_EXPIRY_HOUR",
-		"DOKU_ENABLED", "DOKU_CLIENT_ID", "DOKU_SECRET_KEY", "DOKU_BASE_URL",
-		"DOKU_SIGNATURE_SEPARATOR",
-	} {
-		t.Setenv(k, "")
-	}
+	clearEnv(t)
+	t.Setenv("APP_ENV", "test")
+
 	c, err := Load()
 	if err != nil {
 		t.Fatalf("load: %v", err)
+	}
+	if c.Env != EnvTest {
+		t.Errorf("env: %s", c.Env)
 	}
 	if c.Port != "8080" {
 		t.Errorf("port default: %s", c.Port)
@@ -22,49 +47,198 @@ func TestLoadDefaults(t *testing.T) {
 	if c.OrderExpiryHour != 24 {
 		t.Errorf("expiry default: %d", c.OrderExpiryHour)
 	}
-	if c.Doku.Enabled {
-		t.Error("DOKU harus mati secara default")
+	if c.Payment.Mode != PaymentModeMock {
+		t.Errorf("mode default harus mock: %s", c.Payment.Mode)
 	}
-	if c.Doku.BaseURL != "https://api-sandbox.doku.com" {
+	if c.PaymentEnabled() {
+		t.Error("mode mock tidak boleh mengaktifkan DOKU")
+	}
+	if c.Reservations.PaymentMinutes != 15 || c.Reservations.GraceMinutes != 2 {
+		t.Errorf("deadline default salah: %+v", c.Reservations)
+	}
+	if c.Database.APIPoolMax != 15 || c.Database.WorkerPoolMax != 5 {
+		t.Errorf("pool default salah: %+v", c.Database)
+	}
+	if c.Doku.BaseURL != SandboxBaseURL {
 		t.Errorf("base url harus sandbox: %s", c.Doku.BaseURL)
 	}
 	if c.Doku.SignatureSep != "newline" {
 		t.Errorf("separator default: %s", c.Doku.SignatureSep)
+	}
+	if c.Email.Provider != EmailDisabled {
+		t.Errorf("email default harus disabled: %s", c.Email.Provider)
 	}
 	if c.AllowedOrigins != nil {
 		t.Errorf("origin kosong harus nil, dapat %v", c.AllowedOrigins)
 	}
 }
 
-// TestDokuEnabledRequiresCredentials memastikan proses berhenti saat start,
-// bukan saat request pertama.
-func TestDokuEnabledRequiresCredentials(t *testing.T) {
-	t.Setenv("DOKU_ENABLED", "true")
-	t.Setenv("DOKU_CLIENT_ID", "")
-	t.Setenv("DOKU_SECRET_KEY", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("DOKU aktif tanpa kredensial harus jadi error")
+// TestDatabaseURLRequired memastikan aplikasi tidak jalan tanpa database di
+// luar test. Fallback in-memory dilarang oleh plan.
+func TestDatabaseURLRequired(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "development")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Fatalf("tanpa DATABASE_URL harus gagal dengan pesan jelas, dapat: %v", err)
 	}
 
-	t.Setenv("DOKU_CLIENT_ID", "MCH-1")
-	t.Setenv("DOKU_SECRET_KEY", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("secret key kosong harus jadi error")
+	t.Setenv("APP_ENV", "test")
+	if _, err := Load(); err != nil {
+		t.Fatalf("APP_ENV=test tanpa database harus lolos: %v", err)
 	}
+}
 
-	t.Setenv("DOKU_SECRET_KEY", "secret")
+func TestDatabaseURLValidation(t *testing.T) {
+	cases := []struct {
+		name, url string
+		wantErr   bool
+	}{
+		{"postgres valid", "postgres://user:pass@127.0.0.1:5432/kopi", false},
+		{"postgresql valid", "postgresql://user:pass@db:5432/kopi?sslmode=disable", false},
+		{"skema salah", "mysql://user:pass@127.0.0.1:3306/kopi", true},
+		{"tanpa host", "postgres:///kopi", true},
+		{"tanpa password", "postgres://user@127.0.0.1:5432/kopi", true},
+		{"fragment", "postgres://user:pass@127.0.0.1:5432/kopi#x", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("APP_ENV", "test")
+			t.Setenv("DATABASE_URL", tc.url)
+			_, err := Load()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err=%v, wantErr=%v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestPortValidation(t *testing.T) {
+	for _, port := range []string{"0", "65536", "abc"} {
+		clearEnv(t)
+		t.Setenv("APP_ENV", "test")
+		t.Setenv("PORT", port)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PORT") {
+			t.Errorf("port %q harus ditolak, dapat %v", port, err)
+		}
+	}
+}
+
+// TestSandboxRequiresCompleteCredentials memastikan setiap kredensial wajib
+// disebut namanya, bukan hanya "invalid config".
+func TestSandboxRequiresCompleteCredentials(t *testing.T) {
+	for _, missing := range []string{
+		"DOKU_CLIENT_ID", "DOKU_SECRET_KEY", "DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY",
+	} {
+		t.Run(missing, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("APP_ENV", "test")
+			t.Setenv("PAYMENT_MODE", "sandbox")
+			t.Setenv("DOKU_CLIENT_ID", "MCH-1")
+			t.Setenv("DOKU_SECRET_KEY", "secret")
+			t.Setenv("DOKU_MERCHANT_ID", "merchant")
+			t.Setenv("DOKU_TERMINAL_ID", "terminal")
+			t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
+			t.Setenv(missing, "")
+
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), missing) {
+				t.Fatalf("harus menyebut %s, dapat: %v", missing, err)
+			}
+		})
+	}
+}
+
+// TestSandboxRejectsProductionEndpoint menegakkan aturan rilis: sandbox saja.
+func TestSandboxRejectsProductionEndpoint(t *testing.T) {
+	clearEnv(t)
+	setValidSandboxEnv(t)
+	t.Setenv("DOKU_BASE_URL", "https://api.doku.com")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "sandbox") {
+		t.Fatalf("endpoint produksi harus ditolak dengan pesan jelas, dapat: %v", err)
+	}
+}
+
+// TestSandboxAcceptsValidKey juga memastikan kunci yang dikirim dengan "\n"
+// escaped (satu baris .env) tetap diterima.
+func TestSandboxAcceptsValidKey(t *testing.T) {
+	clearEnv(t)
+	setValidSandboxEnv(t)
+	escaped := strings.ReplaceAll(testKeyPEM(t), "\n", "\\n")
+	if !strings.Contains(escaped, "\\n") || strings.Count(escaped, "\n") != 0 {
+		t.Fatalf("setup test salah: %q", escaped)
+	}
+	t.Setenv("DOKU_PRIVATE_KEY", escaped)
+
 	c, err := Load()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if !c.Doku.Enabled {
-		t.Error("DOKU harus aktif")
+	if !c.PaymentEnabled() {
+		t.Error("mode sandbox harus mengaktifkan pembayaran")
+	}
+	if !strings.Contains(c.Doku.PrivateKey, "BEGIN PRIVATE KEY") {
+		t.Error("kunci harus sudah di-unescape menjadi multiline")
+	}
+}
+
+func TestInvalidRSAKeyRejected(t *testing.T) {
+	clearEnv(t)
+	setValidSandboxEnv(t)
+	t.Setenv("DOKU_PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----\nbukan-kunci\n-----END PRIVATE KEY-----")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "DOKU_PRIVATE_KEY") {
+		t.Fatalf("kunci rusak harus ditolak, dapat: %v", err)
+	}
+}
+
+func TestEmailProviderValidation(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("EMAIL_PROVIDER", "resend")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "RESEND_API_KEY") {
+		t.Fatalf("resend tanpa key harus gagal, dapat: %v", err)
+	}
+
+	t.Setenv("RESEND_API_KEY", "re_test")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "EMAIL_FROM") {
+		t.Fatalf("resend tanpa EMAIL_FROM harus gagal, dapat: %v", err)
+	}
+
+	t.Setenv("EMAIL_FROM", "Tentang Kopi <reservasi@example.com>")
+	if _, err := Load(); err != nil {
+		t.Fatalf("konfigurasi resend valid harus lolos: %v", err)
+	}
+
+	t.Setenv("EMAIL_PROVIDER", "smtp")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "EMAIL_PROVIDER") {
+		t.Fatalf("provider tak dikenal harus gagal, dapat: %v", err)
+	}
+}
+
+func TestProductionRequiresHTTPS(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/kopi")
+	t.Setenv("PUBLIC_BASE_URL", "http://kopi.test")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Fatalf("produksi tanpa https harus gagal, dapat: %v", err)
+	}
+
+	t.Setenv("PUBLIC_BASE_URL", "https://kopi.test")
+	if _, err := Load(); err != nil {
+		t.Fatalf("konfigurasi produksi valid harus lolos: %v", err)
 	}
 }
 
 // TestOrderExpiryHour dibaca dari environment. Nilai ini pernah diabaikan
 // sehingga selalu jatuh ke default.
 func TestOrderExpiryHour(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "test")
 	t.Setenv("ORDER_EXPIRY_HOUR", "1")
 	c, err := Load()
 	if err != nil {
@@ -90,4 +264,36 @@ func TestSplitOrigins(t *testing.T) {
 	if splitCSV("   ") != nil {
 		t.Fatal("string kosong harus jadi nil")
 	}
+}
+
+func setValidSandboxEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("PAYMENT_MODE", "sandbox")
+	t.Setenv("DOKU_CLIENT_ID", "MCH-1")
+	t.Setenv("DOKU_SECRET_KEY", "secret")
+	t.Setenv("DOKU_MERCHANT_ID", "merchant")
+	t.Setenv("DOKU_TERMINAL_ID", "terminal")
+	t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
+}
+
+// testKeyPEM membuat kunci RSA 2048 sekali per test supaya lambatnya generate
+// tidak terulang di setiap subtest.
+var cachedKey string
+
+func testKeyPEM(t *testing.T) string {
+	t.Helper()
+	if cachedKey != "" {
+		return cachedKey
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate key: %v", err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatalf("marshal key: %v", err)
+	}
+	cachedKey = string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	return cachedKey
 }

@@ -1,13 +1,23 @@
 # Kontrak API Backend
 
-Status: kontrak ini dipakai oleh kode di `backend/`; frontend Next.js membaca
-`GET /v1/menu` dan `GET /v1/site` saat build.
+> **BERUBAH (3 November 2026):** kontrak yang berlaku sekarang ada di
+> [`openapi/openapi.yaml`](../openapi/openapi.yaml). Tipe frontend dihasilkan
+> dari file itu dengan `npm run api:types` menjadi `src/lib/api-types.ts`.
+>
+> Bentuk error berubah menjadi envelope:
+>
+> ```json
+> { "error": { "code": "slot_unavailable", "message": "slot sudah diambil" }, "requestId": "cb1f..." }
+> ```
+>
+> Dokumen ini dipertahankan sebagai referensi route lama (`/v1/orders`,
+> route VA/wallet). Route itu dipensiunkan pada fase reservasi; lihat
+> `Docs/PRD-reservasi-doku-postgres.md` bagian 3.1.
+>
+> Status: dokumen ini **mulai basi**. Jangan menambah endpoint baru di sini.
 
-Semua respons JSON. Semua error memakai bentuk yang sama:
+## Riwayat route lama
 
-```json
-{ "error": "kode_machine_readable", "message": "pesan untuk manusia" }
-```
 
 ---
 

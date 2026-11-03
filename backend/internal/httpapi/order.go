@@ -17,37 +17,37 @@ func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := req.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_order", err.Error())
+		writeError(w, r, http.StatusBadRequest, "invalid_order", err.Error())
 		return
 	}
 	if h.Orders == nil {
-		writeError(w, http.StatusServiceUnavailable, "orders_disabled", "pemesanan belum tersedia")
+		writeError(w, r, http.StatusServiceUnavailable, "orders_disabled", "pemesanan belum tersedia")
 		return
 	}
 	res, err := h.Orders.Create(r.Context(), req)
 	if err != nil {
-		h.writeOrderError(w, err)
+		h.writeOrderError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, res)
 }
 
 // writeOrderError memetakan error domain ke status HTTP.
-func (h *Handler) writeOrderError(w http.ResponseWriter, err error) {
+func (h *Handler) writeOrderError(w http.ResponseWriter, r *http.Request, err error) {
 	var notFound *order.ErrNotFound
 	var invalid *order.ErrInvalid
 	var payment *order.ErrPayment
 	switch {
 	case errors.As(err, &notFound):
-		writeError(w, http.StatusNotFound, "order_not_found", notFound.Message)
+		writeError(w, r, http.StatusNotFound, "order_not_found", notFound.Message)
 	case errors.As(err, &invalid):
-		writeError(w, http.StatusBadRequest, "invalid_order", invalid.Message)
+		writeError(w, r, http.StatusBadRequest, "invalid_order", invalid.Message)
 	case errors.As(err, &payment):
 		h.log().Error("pembayaran gagal", "error", payment.Err)
-		writeError(w, http.StatusBadGateway, "payment_failed", "pembayaran sedang tidak tersedia")
+		writeError(w, r, http.StatusBadGateway, "payment_failed", "pembayaran sedang tidak tersedia")
 	default:
 		h.log().Error("buat order", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal", "terjadi kesalahan")
+		writeError(w, r, http.StatusInternalServerError, "internal", "terjadi kesalahan")
 	}
 }
 
@@ -55,12 +55,12 @@ func (h *Handler) writeOrderError(w http.ResponseWriter, err error) {
 func (h *Handler) GetOrder(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if h.Orders == nil || id == "" {
-		writeError(w, http.StatusNotFound, "order_not_found", "pesanan tidak ditemukan")
+		writeError(w, r, http.StatusNotFound, "order_not_found", "pesanan tidak ditemukan")
 		return
 	}
 	res, err := h.Orders.Get(r.Context(), id)
 	if err != nil {
-		h.writeOrderError(w, err)
+		h.writeOrderError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

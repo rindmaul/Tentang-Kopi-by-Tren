@@ -23,8 +23,8 @@ func TestMenuReturnsAllItems(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body.Count != 72 {
-		t.Fatalf("harus 72 item, dapat %d", body.Count)
+	if body.Count != 77 {
+		t.Fatalf("harus 77 item, dapat %d", body.Count)
 	}
 	if len(body.Categories) != 6 {
 		t.Fatalf("harus 6 kategori, dapat %d", len(body.Categories))
@@ -42,8 +42,8 @@ func TestMenuFilterCategory(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body.Count != 9 || len(body.Categories) != 1 {
-		t.Fatalf("filter makanan harus 9 item pada 1 kategori, dapat %d/%d", body.Count, len(body.Categories))
+	if body.Count != 11 || len(body.Categories) != 1 {
+		t.Fatalf("filter makanan harus 11 item pada 1 kategori, dapat %d/%d", body.Count, len(body.Categories))
 	}
 }
 
@@ -57,7 +57,7 @@ func TestMenuSearchQuery(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body.Count == 0 || body.Count >= 72 {
+	if body.Count == 0 || body.Count >= 77 {
 		t.Fatalf("pencarian latte harus menyaring sebagian, dapat %d", body.Count)
 	}
 }

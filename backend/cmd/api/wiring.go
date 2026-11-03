@@ -31,11 +31,16 @@ func httpClient() *http.Client {
 // buildGateway memilih DOKU atau gateway yang dinonaktifkan.
 // Gateway yang dinonaktifkan selalu gagal dengan pesan jelas, bukan diam-diam.
 func buildGateway(cfg config.Config) payments.Gateway {
-	if !cfg.Doku.Enabled {
-		slog.Warn("DOKU nonaktif, pembayaran akan ditolak")
+	if !cfg.PaymentEnabled() {
+		slog.Warn("pembayaran nonaktif (mode mock), order akan ditolak")
 		return payments.Disabled{}
 	}
-	return doku.NewGateway(newDokuClient(cfg), time.Duration(cfg.OrderExpiryHour)*time.Hour)
+	gateway := doku.NewGateway(newDokuClient(cfg), time.Duration(cfg.OrderExpiryHour)*time.Hour)
+	gateway.ReturnURL = cfg.PaymentReturnURL
+	if cfg.PublicBaseURL != "" {
+		gateway.NotificationURL = cfg.PublicBaseURL + "/v1/payments/doku/notification"
+	}
+	return gateway
 }
 
 // newDokuClient membuat klien DOKU dari konfigurasi.
@@ -54,7 +59,7 @@ func newDokuClient(cfg config.Config) *doku.Client {
 // Saat DOKU nonaktif, notifikasi tidak dipasang sama sekali supaya tidak ada
 // endpoint publik yang menerima pembayaran palsu.
 func buildNotifier(cfg config.Config, store dokunotify.OrderStore) notifier {
-	if !cfg.Doku.Enabled {
+	if !cfg.PaymentEnabled() {
 		return nil
 	}
 	return &dokunotify.Handler{

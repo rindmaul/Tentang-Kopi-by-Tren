@@ -8,7 +8,11 @@ import {
   MinusIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
-import { rupiah, type MenuCategory, type MenuItem } from "@/content/site";
+import {
+  rupiah,
+  type MenuCategory,
+  type MenuItem,
+} from "@/content/reservation-data";
 import { meetingPackage } from "@/content/reservation";
 import {
   bookingWindow,
