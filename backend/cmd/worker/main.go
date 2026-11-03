@@ -10,10 +10,12 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/tentang-kopi/backend/internal/config"
+	"github.com/tentang-kopi/backend/internal/email"
 	"github.com/tentang-kopi/backend/internal/jobs"
 	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/storage/postgres"
@@ -53,6 +55,21 @@ func run() error {
 		return err
 	}
 
+	sender, err := buildEmailSender(cfg)
+	if err != nil {
+		return err
+	}
+	dispatcher := &email.Dispatcher{
+		Pool:    pool,
+		Sender:  sender,
+		From:    cfg.Email.From,
+		StaffTo: splitEmails(cfg.Email.StaffTo),
+		Clock:   time.Now,
+	}
+	if sender == nil {
+		slog.Warn("EMAIL_PROVIDER=disabled: notifikasi akan ditandai disabled")
+	}
+
 	queue := jobs.NewQueue(pool)
 	name := os.Getenv("WORKER_NAME")
 	if name == "" {
@@ -67,6 +84,13 @@ func run() error {
 			"payment_reconcile": 2,
 			"email_send":        2,
 		},
+	})
+
+	w.Handle("email_send", func(ctx context.Context, job jobs.Job) error {
+		if job.EntityID == nil {
+			return nil
+		}
+		return dispatcher.Send(ctx, *job.EntityID)
 	})
 
 	if paySvc == nil {
@@ -120,4 +144,30 @@ func sweep(ctx context.Context, svc *payment.Service) {
 			cancel()
 		}
 	}
+}
+
+// buildEmailSender memilih provider email; nil berarti disabled.
+func buildEmailSender(cfg config.Config) (email.Sender, error) {
+	switch cfg.Email.Provider {
+	case config.EmailResend:
+		return email.NewResend(cfg.Email.APIKey, cfg.Email.From), nil
+	case config.EmailCapture:
+		return email.NewCapture(cfg.Email.CaptureDir), nil
+	default:
+		return nil, nil
+	}
+}
+
+func splitEmails(value string) []string {
+	if value == "" {
+		return nil
+	}
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }

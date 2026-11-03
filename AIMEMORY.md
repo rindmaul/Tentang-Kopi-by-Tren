@@ -578,7 +578,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 7. Financial processing | **SELESAI** | Worker QR, inbox webhook, transaksi konfirmasi, rekonsiliasi, expiry |
 | 8. Customer integration | **SELESAI** | Wizard server-driven, QR DOKU, polling, tiket server; e2e browser lulus |
 | 9. Staff dashboard | **SELESAI** | Login Argon2id, sesi staf, aksi teraudit, UI /admin, e2e browser |
-| 10. Notifications | belum mulai | |
+| 10. Notifications | **SELESAI** | Email transaksional + capture lokal, retry ber-idempotency, intent resend |
 | 11. Performance and failure testing | belum mulai | |
 | 12. VPS sandbox deployment | belum mulai | |
 | 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
@@ -748,3 +748,23 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - **E2E browser** `tests/admin-flow.mjs` (`npm run test:admin`): tanpa sesi → login → daftar → detail → buat blokir lewat form → halaman telaah/email → logout. Lulus terhadap build produksi + PostgreSQL.
   - `go vet` bersih, seluruh `go test ./...` lulus, frontend `typecheck`/`lint`/`format:check` hijau.
 - Catatan: pengiriman email sebenarnya masih fase 10 (tombol retry hanya mengantrekan job); route marketing lama tidak berubah.
+
+### 11.12 Fase 10 — notifikasi email (SELESAI, 3 November 2026)
+
+- **BARU `internal/email`:**
+  - `Resend` mengirim lewat API Resend dengan header `Idempotency-Key` stabil per notifikasi+intent; 429/5xx dianggap sementara, 4xx lain permanen (`ErrPermanent`).
+  - `Capture` menulis email ke `EMAIL_CAPTURE_DIR` dalam pengembangan/test (file JSON) dan mengembalikan id capture.
+  - Template v1: struk pelanggan, alert staf reservasi baru, alert telaah pembayaran, dan tugas refund. Waktu selalu WIB; nominal diformat Rp; HTML di-escape.
+  - `Dispatcher` memuat snapshot dari reservasi+item+situs yang sudah commit, menandai `sending`, increments `attempts`, lalu `accepted` + `provider_id` atau `failed` + `last_error`. Kegagalan email tidak pernah mengubah status pembayaran.
+- **BARU migrasi 000007:** `notifications.delivery_intent` (default 1) + indeks antrean retry. Retry otomatis memakai intent yang sama (key sama, tidak dobel); kirim ulang manual staf menaikkan intent sehingga memakai key baru.
+- **BERUBAH:** konfirmasi pembayaran (webhook, rekonsiliasi, admin), kasus `payment_review`, dan `refund_due` sekarang **mengantrekan job `email_send`** dalam transaksi yang sama dengan notifikasi.
+- **BERUBAH worker:** handler `email_send` mendaftarkan dispatcher; provider dipilih dari konfigurasi (`disabled` menandai notifikasi `disabled`, bukan retry tanpa akhir).
+- **BERUBAH konfigurasi:** `STAFF_EMAIL` dan `EMAIL_CAPTURE_DIR`; `EMAIL_PROVIDER=resend` mewajibkan `STAFF_EMAIL`. `.env.example` root dibersihkan (frontend tidak lagi membaca kredensial Resend/Fonnte).
+- **QA PASS:**
+  - Unit: Resend mengirim header/body benar, klasifikasi 400/422/429/500, capture menulis file, template memuat kode/total/alamat/WIB dan template tak dikenal ditolak.
+  - Dispatcher (DB): customer accepted + provider id + file capture, disabled, error permanen tidak diulang, error sementara dikembalikan, staff memakai `StaffTo`, status accepted dilewati, template tak dikenal gagal tanpa retry.
+  - Integrasi worker: job antrean → handler → notifikasi accepted + file capture.
+  - Konfirmasi payment/admin membuat tepat 2 job email; retry manual menaikkan `delivery_intent` menjadi 2 dan memakai job intent baru.
+  - **Live capture:** reservasi `TK-1103-GFQ` dikonfirmasi lewat API+worker mock; dua email tertangkap (pelanggan + staf), notifikasi `accepted` dengan provider id.
+  - Seluruh `go test ./...` lulus; frontend `typecheck`/`lint`/`format:check`/`build` hijau.
+- Catatan: tidak ada endpoint publik pemicu email; satu-satunya jalan adalah transaksi backend dan retry staf yang teraudit. Pengiriman WhatsApp tetap di luar rilis. Migrasi 000007 harus dijalankan di setiap database (dev DB sempat tertinggal dan job email gagal sampai migrasi dijalankan).

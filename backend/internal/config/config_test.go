@@ -19,7 +19,7 @@ var envKeys = []string{
 	"PAYMENT_GRACE_MINUTES", "PAYMENT_MODE", "DOKU_CLIENT_ID", "DOKU_SECRET_KEY",
 	"DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY", "DOKU_BASE_URL",
 	"DOKU_SIGNATURE_SEPARATOR", "DOKU_POSTAL_CODE", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
-	"EMAIL_FROM", "RESEND_API_KEY",
+	"EMAIL_FROM", "RESEND_API_KEY", "STAFF_EMAIL", "EMAIL_CAPTURE_DIR",
 }
 
 func clearEnv(t *testing.T) {
@@ -210,6 +210,7 @@ func TestEmailProviderValidation(t *testing.T) {
 	}
 
 	t.Setenv("EMAIL_FROM", "Tentang Kopi <reservasi@example.com>")
+	t.Setenv("STAFF_EMAIL", "staf@example.com")
 	if _, err := Load(); err != nil {
 		t.Fatalf("konfigurasi resend valid harus lolos: %v", err)
 	}

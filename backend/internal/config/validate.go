@@ -157,6 +157,14 @@ func (c Config) validateEmail() error {
 		if _, err := mail.ParseAddress(c.Email.From); err != nil {
 			return fmt.Errorf("EMAIL_FROM bukan alamat email valid: %w", err)
 		}
+		if c.Email.StaffTo == "" {
+			return errors.New("EMAIL_PROVIDER=resend butuh STAFF_EMAIL untuk alert staf")
+		}
+		for _, addr := range strings.Split(c.Email.StaffTo, ",") {
+			if _, err := mail.ParseAddress(strings.TrimSpace(addr)); err != nil {
+				return fmt.Errorf("STAFF_EMAIL bukan alamat email valid: %w", err)
+			}
+		}
 		return nil
 	default:
 		return fmt.Errorf("EMAIL_PROVIDER harus disabled, capture, atau resend (dapat %q)", c.Email.Provider)

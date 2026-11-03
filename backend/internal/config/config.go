@@ -94,9 +94,11 @@ type Doku struct {
 
 // Email menyimpan konfigurasi pengiriman email.
 type Email struct {
-	Provider string
-	From     string
-	APIKey   string
+	Provider   string
+	From       string
+	APIKey     string
+	StaffTo    string
+	CaptureDir string
 }
 
 // PaymentEnabled melaporkan apakah adapter DOKU nyata dipakai.
@@ -141,9 +143,11 @@ func Load() (Config, error) {
 			Timeout:      time.Duration(envInt("DOKU_TIMEOUT_SECONDS", 10)) * time.Second,
 		},
 		Email: Email{
-			Provider: strings.ToLower(env("EMAIL_PROVIDER", EmailDisabled)),
-			From:     os.Getenv("EMAIL_FROM"),
-			APIKey:   os.Getenv("RESEND_API_KEY"),
+			Provider:   strings.ToLower(env("EMAIL_PROVIDER", EmailDisabled)),
+			From:       os.Getenv("EMAIL_FROM"),
+			APIKey:     os.Getenv("RESEND_API_KEY"),
+			StaffTo:    os.Getenv("STAFF_EMAIL"),
+			CaptureDir: env("EMAIL_CAPTURE_DIR", "./.email-capture"),
 		},
 	}
 	return c, c.validate()

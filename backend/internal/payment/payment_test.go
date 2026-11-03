@@ -302,6 +302,9 @@ func TestNotifikasiSuksesMengonfirmasiSekali(t *testing.T) {
 	if got := count(t, f.pool, "SELECT count(*) FROM resource_claims WHERE reservation_id = $1::uuid AND active", f.reservation); got != 1 {
 		t.Fatalf("klaim harus tetap aktif setelah konfirmasi, dapat %d", got)
 	}
+	if got := count(t, f.pool, "SELECT count(*) FROM jobs WHERE kind = 'email_send'"); got != 2 {
+		t.Fatalf("job email harus 2 (customer+staff), dapat %d", got)
+	}
 
 	// Notifikasi duplikat: tidak menambah event atau notifikasi.
 	body := notificationBody(f.merchantRef, "500000.00", "SUCCESS", (*f.clock).Format(time.RFC3339))

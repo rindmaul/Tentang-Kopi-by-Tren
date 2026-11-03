@@ -134,6 +134,9 @@ func TestConfirmReviewedButuhBuktiDanSlot(t *testing.T) {
 	if got := countRows(t, pool, "SELECT count(*) FROM notifications WHERE reservation_id = $1::uuid", resID); got != 2 {
 		t.Fatalf("notifikasi konfirmasi: %d", got)
 	}
+	if got := countRows(t, pool, "SELECT count(*) FROM jobs WHERE kind = 'email_send'"); got != 2 {
+		t.Fatalf("job email konfirmasi: %d", got)
+	}
 	if err := svc.ConfirmReviewed(context.Background(), "staf@uji.id", resID, "lagi", 2); !errors.Is(err, admin.ErrInvalidState) {
 		t.Fatalf("status non-review harus ditolak, dapat %v", err)
 	}
@@ -212,6 +215,19 @@ func TestRetryNotificationMengantreJob(t *testing.T) {
 	}
 	if got := countRows(t, pool, "SELECT count(*) FROM audit_log WHERE action = 'notification_retried'"); got != 1 {
 		t.Fatalf("audit retry: %d", got)
+	}
+	// Kirim ulang manual menaikkan delivery_intent supaya memakai
+	// idempotency key baru, dan job memakai intent tersebut.
+	var intent int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT delivery_intent FROM notifications WHERE id = $1::uuid", notifID).Scan(&intent); err != nil {
+		t.Fatalf("baca intent: %v", err)
+	}
+	if intent != 2 {
+		t.Fatalf("delivery_intent harus 2, dapat %d", intent)
+	}
+	if got := countRows(t, pool, "SELECT count(*) FROM jobs WHERE dedupe_key LIKE $1", "%:"+notifID+":2"); got != 1 {
+		t.Fatalf("job harus memakai intent baru, dapat %d", got)
 	}
 }
 

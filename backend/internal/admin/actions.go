@@ -246,11 +246,19 @@ func (s *Service) CancelReservation(ctx context.Context, actor, id, reason strin
 		return fmt.Errorf("lepas klaim: %w", err)
 	}
 	if paymentStatus == "paid" {
-		if _, err := tx.Exec(ctx, `
+		var refundNotifID string
+		err := tx.QueryRow(ctx, `
 			INSERT INTO notifications (reservation_id, recipient_kind, event, template_version, status)
 			VALUES ($1::uuid, 'staff', 'refund_due', 'v1', 'queued')
-			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING`, id); err != nil {
+			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING
+			RETURNING id::text`, id).Scan(&refundNotifID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("antre tugas refund: %w", err)
+		}
+		if err == nil {
+			if err := queueEmailJob(ctx, tx, refundNotifID); err != nil {
+				return err
+			}
 		}
 	}
 	return s.auditAndCommit(ctx, tx, actor, "reservation_cancelled", id, reason,
@@ -329,11 +337,20 @@ func (s *Service) ConfirmReviewed(ctx context.Context, actor, id, reason string,
 		return fmt.Errorf("konfirmasi reservasi: %w", err)
 	}
 	for _, recipient := range []string{"customer", "staff"} {
-		if _, err := tx.Exec(ctx, `
+		var notifID string
+		err := tx.QueryRow(ctx, `
 			INSERT INTO notifications (reservation_id, recipient_kind, event, template_version, status)
 			VALUES ($1::uuid, $2, 'reservation_confirmed', 'v1', 'queued')
-			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING`, id, recipient); err != nil {
+			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING
+			RETURNING id::text`, id, recipient).Scan(&notifID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return fmt.Errorf("antre notifikasi: %w", err)
+		}
+		if err := queueEmailJob(ctx, tx, notifID); err != nil {
+			return err
 		}
 	}
 	return s.auditAndCommit(ctx, tx, actor, "reservation_confirmed_by_staff", id, reason,
@@ -552,9 +569,13 @@ func (s *Service) RetryNotification(ctx context.Context, actor, id string) error
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var attempts int
+	var intent int
 	err = tx.QueryRow(ctx, `
-		SELECT attempts FROM notifications WHERE id = $1::uuid FOR UPDATE`, id).Scan(&attempts)
+		UPDATE notifications
+		SET status = 'queued', delivery_intent = delivery_intent + 1,
+		    attempts = 0, last_error = NULL, updated_at = now()
+		WHERE id = $1::uuid
+		RETURNING delivery_intent`, id).Scan(&intent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -562,14 +583,10 @@ func (s *Service) RetryNotification(ctx context.Context, actor, id string) error
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE notifications SET status = 'queued', updated_at = now() WHERE id = $1::uuid`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
 		INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
 		VALUES ('email_send', $1::uuid, $2, now())
 		ON CONFLICT (dedupe_key) DO NOTHING`,
-		id, fmt.Sprintf("email:%s:%d", id, attempts+1)); err != nil {
+		id, fmt.Sprintf("email:%s:%d", id, intent)); err != nil {
 		return err
 	}
 	return s.auditAndCommit(ctx, tx, actor, "notification_retried", id, "kirim ulang manual", nil, nil)
@@ -657,4 +674,16 @@ func nullIfEmpty(v string) *string {
 		return nil
 	}
 	return &v
+}
+
+// queueEmailJob mengantrekan pengiriman email untuk satu notifikasi.
+func queueEmailJob(ctx context.Context, tx pgx.Tx, notificationID string) error {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
+		VALUES ('email_send', $1::uuid, $2, now())
+		ON CONFLICT (dedupe_key) DO NOTHING`,
+		notificationID, "email:"+notificationID+":1"); err != nil {
+		return fmt.Errorf("antre job email: %w", err)
+	}
+	return nil
 }

@@ -184,12 +184,20 @@ func (s *Service) confirm(ctx context.Context, tx pgx.Tx, attemptID, reservation
 	}
 	// Notifikasi otomatis dibuat di transaksi yang sama dengan konfirmasi.
 	for _, recipient := range []string{"customer", "staff"} {
-		if _, err := tx.Exec(ctx, `
+		var notifID string
+		err := tx.QueryRow(ctx, `
 			INSERT INTO notifications (reservation_id, recipient_kind, event, template_version, status)
 			VALUES ($1::uuid, $2, 'reservation_confirmed', 'v1', 'queued')
-			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING`,
-			reservationID, recipient); err != nil {
+			ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING
+			RETURNING id::text`, reservationID, recipient).Scan(&notifID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return fmt.Errorf("antre notifikasi %s: %w", recipient, err)
+		}
+		if err := queueEmailJob(ctx, tx, notifID); err != nil {
+			return err
 		}
 	}
 	after, _ := json.Marshal(map[string]any{
@@ -212,11 +220,19 @@ func (s *Service) markReview(ctx context.Context, tx pgx.Tx, reservationID, resS
 		WHERE id = $1::uuid AND status IN ('awaiting_payment', 'expired')`, reservationID); err != nil {
 		return fmt.Errorf("tandai review: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `
+	var reviewNotifID string
+	err := tx.QueryRow(ctx, `
 		INSERT INTO notifications (reservation_id, recipient_kind, event, template_version, status)
 		VALUES ($1::uuid, 'staff', 'payment_review', 'v1', 'queued')
-		ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING`, reservationID); err != nil {
+		ON CONFLICT (reservation_id, recipient_kind, event) DO NOTHING
+		RETURNING id::text`, reservationID).Scan(&reviewNotifID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("antre notifikasi review: %w", err)
+	}
+	if err == nil {
+		if err := queueEmailJob(ctx, tx, reviewNotifID); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO audit_log (actor, action, entity_type, entity_id, reason, request_id)
@@ -507,4 +523,18 @@ func numericRequestID() string {
 		out[i] = digits[int(b)%10]
 	}
 	return string(out)
+}
+
+// queueEmailJob mengantrekan pengiriman satu notifikasi. Dedupe memakai
+// intent 1: retry otomatis memakai job yang sama, kirim ulang manual membuat
+// intent baru.
+func queueEmailJob(ctx context.Context, tx pgx.Tx, notificationID string) error {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
+		VALUES ('email_send', $1::uuid, $2, now())
+		ON CONFLICT (dedupe_key) DO NOTHING`,
+		notificationID, "email:"+notificationID+":1"); err != nil {
+		return fmt.Errorf("antre job email: %w", err)
+	}
+	return nil
 }
