@@ -16,6 +16,7 @@ import (
 type Charge struct {
 	InvoiceNo string
 	Amount    int64
+	Channel   string
 	Customer  *Customer
 }
 

@@ -49,6 +49,7 @@ func (s *Service) Create(ctx context.Context, req model.CreateOrderRequest) (mod
 	res, err := s.Payments.Charge(ctx, payments.Charge{
 		InvoiceNo: o.InvoiceNo,
 		Amount:    total,
+		Channel:   o.Channel,
 		Customer:  customerOf(req.Contact),
 	})
 	if err != nil {
@@ -56,12 +57,9 @@ func (s *Service) Create(ctx context.Context, req model.CreateOrderRequest) (mod
 		// masuk ke invoice tanpa jejak. Ia akan expired sendiri.
 		return model.CreateOrderResponse{}, &ErrPayment{Err: err}
 	}
-	// Gateway adalah sumber kebenaran untuk masa berlaku kalau ia mengirimnya.
-	// DOKU Direct API VA tidak mengirimnya saat create, jadi nilainya biasanya
-	// tetap expiry lokal yang sudah dikirim sebagai expired_time.
-	if res.ExpiresAt != "" {
-		o.ExpiryAt = res.ExpiresAt
-	}
+	// Simpan metadata pembayaran tanpa menimpa webhook yang tiba saat Charge.
+	s.Store.UpdatePayment(o.ID, res)
+	o, _ = s.Store.Get(o.ID)
 	return model.CreateOrderResponse{
 		Order:      o,
 		PaymentURL: res.RedirectURL,

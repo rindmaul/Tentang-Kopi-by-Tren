@@ -57,7 +57,9 @@ export function GalleryShowcase({ photos }: { photos: readonly Photo[] }) {
               alt={photo.alt}
               fill
               sizes="(max-width: 767px) 100vw, 46vw"
-              style={photo.position ? { objectPosition: photo.position } : undefined}
+              style={
+                photo.position ? { objectPosition: photo.position } : undefined
+              }
             />
           </figure>
           <div className={s.copy}>

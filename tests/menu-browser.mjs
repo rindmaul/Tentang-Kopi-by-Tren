@@ -5,7 +5,10 @@ import { mkdir, readFile } from "node:fs/promises";
 
 const baseURL = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const source = JSON.parse(
-  await readFile(new URL("../src/content/menu.json", import.meta.url), "utf8"),
+  await readFile(
+    new URL("../backend/internal/catalog/data/menu.json", import.meta.url),
+    "utf8",
+  ),
 );
 const browser = await chromium.launch({ headless: true });
 await mkdir("test-results", { recursive: true });

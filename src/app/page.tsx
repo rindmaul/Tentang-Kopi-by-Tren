@@ -5,8 +5,10 @@ import { Visit } from "@/components/Shared";
 import { CoffeeJourney } from "@/components/CoffeeJourney";
 import { CoffeeFlavors } from "@/components/CoffeeFlavors";
 import { MenuPhoto } from "@/components/MenuPhoto";
-import { categories, featured, rupiah } from "@/content/site";
-import { menuPresentation } from "@/content/menu-presentation";
+import { ContentNotice } from "@/components/ContentNotice";
+import { rupiah } from "@/content/format";
+import { findMenuItems, getMenu } from "@/content/menu";
+import { getSite } from "@/content/site";
 import s from "./landing.module.css";
 import { TrenProduct } from "@/components/TrenProduct";
 import { TrenStory } from "@/components/TrenStory";
@@ -14,14 +16,6 @@ import { TrenPartnership } from "@/components/TrenPartnership";
 import { TrenBackground } from "@/components/TrenBackground";
 import { HeroStoryboard } from "@/components/HeroStoryboard";
 
-const featuredMenu = featured.map((item, i) => {
-  const category = categories.find((c) => c.items.includes(item))!;
-  return {
-    ...item,
-    ...menuPresentation(item, category.id),
-    tag: i === 0 ? `Signature · ${category.label}` : category.label,
-  };
-});
 const moments = [
   {
     word: "meet.",
@@ -46,7 +40,20 @@ const moments = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const [menuResult, siteResult] = await Promise.all([getMenu(), getSite()]);
+  const categories = menuResult.data?.categories ?? [];
+  const site = siteResult.data;
+  const featured = site ? findMenuItems(categories, site.featuredIds) : [];
+  const featuredReady = !!site && featured.length === site.featuredIds.length;
+  const featuredMenu = featured.map((item, i) => ({
+    ...item,
+    tag:
+      i === 0
+        ? `Signature · ${categories.find((category) => category.id === item.categoryId)?.label ?? ""}`
+        : (categories.find((category) => category.id === item.categoryId)
+            ?.label ?? ""),
+  }));
   return (
     <main id="main" className={s.page}>
       <HeroStoryboard />
@@ -57,7 +64,7 @@ export default function Home() {
         <TrenPartnership />
       </section>
       <CoffeeJourney />
-      <CoffeeFlavors />
+      <CoffeeFlavors categories={categories} />
       <section id="proses" className={s.process} data-nav-surface="light">
         <p className={s.label}>DARI BIJI KE CANGKIR</p>
         <h2>
@@ -106,30 +113,38 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <ul className={s.featured}>
-          {featuredMenu.map((item) => (
-            <li key={item.id}>
-              <Link href={`/menu#${item.id}`} className={s.featuredCard}>
-                <div className={s.featuredPhoto}>
-                  {item.photo && (
-                    <MenuPhoto photo={item.photo} name={item.name} />
-                  )}
-                </div>
-                <div className={s.featuredBody}>
-                  <p className={s.featuredTag}>{item.tag}</p>
-                  <h3>{item.name}</h3>
-                  <p>{item.description}</p>
-                </div>
-                <div className={s.featuredFoot}>
-                  <span>{rupiah(item.price)}</span>
-                  <span className={s.arrow} aria-hidden="true">
-                    <ArrowUpRightIcon size={18} />
-                  </span>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {featuredReady ? (
+          <ul className={s.featured}>
+            {featuredMenu.map((item) => (
+              <li key={item.id}>
+                <Link href={`/menu#${item.id}`} className={s.featuredCard}>
+                  <div className={s.featuredPhoto}>
+                    {item.photo && (
+                      <MenuPhoto photo={item.photo} name={item.name} />
+                    )}
+                  </div>
+                  <div className={s.featuredBody}>
+                    <p className={s.featuredTag}>{item.tag}</p>
+                    <h3>{item.name}</h3>
+                    <p>{item.description}</p>
+                  </div>
+                  <div className={s.featuredFoot}>
+                    <span>{rupiah(item.price)}</span>
+                    <span className={s.arrow} aria-hidden="true">
+                      <ArrowUpRightIcon size={18} />
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ContentNotice>
+            {menuResult.error ??
+              siteResult.error ??
+              "Pilihan menu unggulan sedang tidak tersedia."}
+          </ContentNotice>
+        )}
       </section>
       <section
         id="space"

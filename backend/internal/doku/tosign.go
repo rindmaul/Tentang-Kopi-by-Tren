@@ -19,7 +19,9 @@ func (c *Client) StringToSign(requestID, timestamp, target, digest string) strin
 		"Request-Id:" + requestID,
 		"Request-Timestamp:" + timestamp,
 		"Request-Target:" + target,
-		"Digest:" + digest,
+	}
+	if digest != "" {
+		parts = append(parts, "Digest:"+digest)
 	}
 	if c.Separator == "concat" {
 		return strings.Join(parts, "")

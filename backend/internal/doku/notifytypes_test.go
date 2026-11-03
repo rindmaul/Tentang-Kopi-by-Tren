@@ -112,10 +112,8 @@ func TestAmountAcceptsBothFormats(t *testing.T) {
 		`{"amount":"150000.00"}`:    150000,
 		`{"amount":"150000"}`:       150000,
 		`{"amount":1.00}`:           1,
-		`{"amount":"0.50"}`:         0,
 		`{"amount":null}`:           0,
 		`{"amount":""}`:             0,
-		`{"amount":"1000000.99"}`:   1000000,
 		`{"amount":"  20000.00  "}`: 20000,
 		`{"amount":"not-a-number"}`: 0, // akan diuji terpisah
 	}

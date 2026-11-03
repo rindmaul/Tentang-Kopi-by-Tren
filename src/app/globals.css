@@ -15,6 +15,15 @@
 * {
   box-sizing: border-box;
 }
+
+.content-notice {
+  width: min(100%, 720px);
+  padding: 16px 18px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  line-height: 1.6;
+}
 html {
   scroll-padding-top: 110px;
 }

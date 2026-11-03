@@ -1,4 +1,4 @@
-import { categories } from "./site";
+import { categories } from "./reservation-data";
 
 export const meetingPackage = {
   floor: 3,

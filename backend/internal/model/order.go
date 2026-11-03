@@ -1,9 +1,6 @@
 package model
 
-// Status order mengikuti kode status DOKU, bukan enum bebas.
-//
-//	00 sukses, 01 initiate, 02 paying, 03 pending,
-//	04 refunded, 05 canceled, 06 failed, 07 not found.
+// Status adalah status pembayaran DOKU yang sudah dinormalisasi.
 type Status string
 
 const (
@@ -25,16 +22,17 @@ type OrderItem struct {
 
 // Order adalah pesanan yang dibuat lewat endpoint order.
 type Order struct {
-	ID        string      `json:"id"`
-	Items     []OrderItem `json:"items"`
-	Total     int64       `json:"total"`
-	Status    Status      `json:"status"`
-	Channel   string      `json:"channel"`
-	InvoiceNo string      `json:"invoiceNumber"`
-	ExpiryAt  string      `json:"expiresAt"`
-	CreatedAt string      `json:"createdAt"`
-	PaidAt    *string     `json:"paidAt,omitempty"`
-	DokuReqID string      `json:"dokuRequestId,omitempty"`
+	ID         string      `json:"id"`
+	Items      []OrderItem `json:"items"`
+	Total      int64       `json:"total"`
+	Status     Status      `json:"status"`
+	Channel    string      `json:"channel"`
+	InvoiceNo  string      `json:"invoiceNumber"`
+	ExpiryAt   string      `json:"expiresAt"`
+	CreatedAt  string      `json:"createdAt"`
+	PaidAt     *string     `json:"paidAt,omitempty"`
+	DokuReqID  string      `json:"dokuRequestId,omitempty"`
+	PaymentURL string      `json:"-"`
 }
 
 // CreateOrderRequest adalah body POST /v1/orders.

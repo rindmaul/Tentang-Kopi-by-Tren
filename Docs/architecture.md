@@ -1,5 +1,9 @@
 > Acuan terbaru: [Redesign v3 — PxPush](redesign-v3.md), termasuk logo kiri atas.
 
+> Pembaruan 7 Oktober 2026: frontend sekarang membaca `GET /v1/menu` dan
+> `GET /v1/site` saat build. Semua route tetap static; lihat
+> [backend-handoff.md](backend-handoff.md).
+
 > Pembaruan 16 September 2026: implementasi dan keputusan visual terbaru berada di [Redesign v2](redesign-v2.md). Keputusan v1 yang bertentangan (foto ruangan dan adegan dua loop) sudah diganti.
 
 # Phase 3: Arsitektur
@@ -20,7 +24,9 @@ flowchart TD
     E --> I[Tautan Instagram, TREN, dan Maps jika valid]
 ```
 
-Tidak ada API bisnis atau database pada versi awal. Client Components menerima props serializable seperlunya, tanpa menarik seluruh katalog ke setiap komponen.
+API bisnis Go menyediakan katalog, data lokasi, dan fondasi order. Server
+Components mengambil data saat build; Client Components menerima props
+serializable seperlunya tanpa membaca `BACKEND_URL` di browser.
 
 ## 2. Struktur folder
 

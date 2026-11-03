@@ -19,7 +19,10 @@ func (s *Service) Get(ctx context.Context, id string) (model.CreateOrderResponse
 		return model.CreateOrderResponse{}, &ErrNotFound{Message: "pesanan tidak ditemukan"}
 	}
 	s.refreshStatus(ctx, &o)
-	return model.CreateOrderResponse{Order: o, Channel: o.Channel}, nil
+	o, _ = s.Store.Get(id)
+	return model.CreateOrderResponse{
+		Order: o, Channel: o.Channel, PaymentURL: o.PaymentURL, ExpiresAt: o.ExpiryAt,
+	}, nil
 }
 
 // refreshStatus mengecek status ke gateway hanya untuk pesanan yang belum

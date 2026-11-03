@@ -2,6 +2,7 @@ package doku
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -65,10 +66,15 @@ type VirtualAccountStatus struct {
 // Mengembalikan string kosong kalau DOKU tidak mengirimnya atau formatnya tidak
 // dikenali, supaya pemanggil memakai expiry miliknya sendiri.
 func (v VirtualAccountStatus) ExpiresAt() string {
-	if v.ExpiredDate == "" {
+	return expiresAt(v.ExpiredDate)
+}
+
+// expired_date VA dan Checkout sama-sama memakai WIB.
+func expiresAt(value string) string {
+	if value == "" {
 		return ""
 	}
-	t, err := time.ParseInLocation("20060102150405", v.ExpiredDate, wib)
+	t, err := time.ParseInLocation("20060102150405", value, wib)
 	if err != nil {
 		return ""
 	}
@@ -99,21 +105,28 @@ type Amount int64
 
 // UnmarshalJSON menerima angka maupun string, dengan atau tanpa desimal.
 func (a *Amount) UnmarshalJSON(raw []byte) error {
-	s := strings.TrimSpace(strings.Trim(string(raw), `"`))
+	s := strings.TrimSpace(string(raw))
+	if strings.HasPrefix(s, `"`) {
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return err
+		}
+		s = strings.TrimSpace(s)
+	}
 	if s == "" || s == "null" {
 		*a = 0
 		return nil
 	}
-	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
-		*a = Amount(n)
-		return nil
+	if whole, fraction, ok := strings.Cut(s, "."); ok {
+		if fraction == "" || strings.Trim(fraction, "0") != "" {
+			return fmt.Errorf("nominal rupiah tidak boleh memiliki pecahan")
+		}
+		s = whole
 	}
-	// Ada desimal: rupiah tidak pernah punya pecahan, jadi potong.
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil {
-		return err
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 {
+		return fmt.Errorf("nominal rupiah tidak valid")
 	}
-	*a = Amount(int64(f))
+	*a = Amount(n)
 	return nil
 }
 

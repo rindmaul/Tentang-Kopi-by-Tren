@@ -47,12 +47,7 @@ func (h *Handler) apply(n doku.Notification) error {
 // Tanpa ini, notifikasi untuk invoice yang mirip tapi berbeda nominal akan
 // menandai pesanan sebagai paid.
 func amountMatches(n doku.Notification, o model.Order) bool {
-	if n.Order.Amount == 0 {
-		// DOKU tidak selalu mengirim nominal. Tidak bisa diverifikasi, tapi
-		// menolak akan menggantung order yang pembayarannya benar.
-		return true
-	}
-	return int64(n.Order.Amount) == o.Total
+	return n.Order.Amount > 0 && int64(n.Order.Amount) == o.Total
 }
 
 // mapStatus menerjemahkan transaction.status DOKU ke status order.

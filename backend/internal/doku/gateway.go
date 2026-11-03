@@ -2,7 +2,7 @@ package doku
 
 import (
 	"context"
-	"strings"
+	"fmt"
 	"time"
 
 	"github.com/tentang-kopi/backend/internal/payments"
@@ -16,6 +16,8 @@ const defaultVAExpiry = 24 * time.Hour
 type Gateway struct {
 	client *Client
 	expiry time.Duration
+	ReturnURL       string
+	NotificationURL string
 }
 
 // NewGateway membungkus Client menjadi payments.Gateway.
@@ -29,11 +31,18 @@ func NewGateway(client *Client, expiry time.Duration) *Gateway {
 	return &Gateway{client: client, expiry: expiry}
 }
 
-// Charge membuat virtual account DOKU dari Charge generik.
+// Charge memilih adapter sesuai channel yang diminta pelanggan.
 //
 // Nominal dikirim dalam rupiah bulat; DOKU menambahkan desimal sendiri pada
 // respons, jadi jangan mengirim string.
 func (g *Gateway) Charge(ctx context.Context, c payments.Charge) (payments.Result, error) {
+	switch c.Channel {
+	case "doku_wallet":
+		return g.chargeWallet(ctx, c)
+	case "", "va":
+	default:
+		return payments.Result{}, fmt.Errorf("channel belum didukung: %s", c.Channel)
+	}
 	req := PaymentRequest{
 		Order: Order{
 			InvoiceNumber: c.InvoiceNo,
@@ -53,64 +62,9 @@ func (g *Gateway) Charge(ctx context.Context, c payments.Charge) (payments.Resul
 	return payments.Result{RedirectURL: res.RedirectURL}, nil
 }
 
-// Status menerjemahkan status DOKU terakhir menjadi status internal.
-func (g *Gateway) Status(ctx context.Context, invoiceNo string) (payments.Status, error) {
-	res, err := g.client.CheckStatus(ctx, invoiceNo)
-	if err != nil {
-		return payments.StatusUnknown, err
-	}
-	return FromDokuStatus(latestStatus(res)), nil
-}
-
-// Expiry mengembalikan masa berlaku VA yang benar-benar dipakai DOKU, dalam
-// RFC3339 UTC.
-//
-// Gateway non-SNAP tidak mengembalikan masa berlaku saat create, jadi nilainya
-// baru diketahui dari expired_date pada Check Status atau notifikasi. String
-// kosong berarti belum diketahui.
-func (g *Gateway) Expiry(ctx context.Context, invoiceNo string) string {
-	res, err := g.client.CheckStatus(ctx, invoiceNo)
-	if err != nil {
-		return ""
-	}
-	return res.VirtualAccountInfo.ExpiresAt()
-}
-
-// latestStatus membaca status transaksi terakhir dari respons check status.
-//
-// VA memakai transaction.status dengan nilai kata, sama seperti notifikasi.
-func latestStatus(res *StatusResponse) string {
-	if res == nil {
-		return ""
-	}
-	return res.Transaction.Status
-}
-
 func customerFor(c *payments.Customer) *Customer {
 	if c == nil {
 		return nil
 	}
 	return &Customer{Name: c.Name, Email: c.Email}
-}
-
-// FromDokuStatus memetakan transaction.status DOKU ke status internal.
-//
-// Nilai DOKU adalah kata, bukan kode numerik: PENDING, SUCCESS, FAILED,
-// EXPIRED, REFUNDED, TIMEOUT, dan REDIRECT. TIMEOUT dan REDIRECT belum final
-// jadi keduanya dipetakan ke pending, bukan failed.
-func FromDokuStatus(status string) payments.Status {
-	switch strings.ToUpper(strings.TrimSpace(status)) {
-	case DokuStatusSuccess:
-		return payments.StatusPaid
-	case DokuStatusPending, DokuStatusTimeout, DokuStatusRedirect:
-		return payments.StatusPending
-	case DokuStatusExpired:
-		return payments.StatusExpired
-	case DokuStatusFailed:
-		return payments.StatusFailed
-	case DokuStatusRefunded:
-		return payments.StatusRefunded
-	default:
-		return payments.StatusUnknown
-	}
 }

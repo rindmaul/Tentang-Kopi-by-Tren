@@ -39,8 +39,8 @@ func TestNewMemoryLoadsSeed(t *testing.T) {
 			}
 		}
 	}
-	if total != 72 {
-		t.Fatalf("harap 72 item, dapat %d", total)
+	if total != 77 {
+		t.Fatalf("harap 77 item, dapat %d", total)
 	}
 }
 

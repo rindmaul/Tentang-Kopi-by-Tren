@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/tentang-kopi/backend/internal/model"
+	"github.com/tentang-kopi/backend/internal/payments"
 )
 
 // Store menyimpan pesanan. Interface ini supaya tests bisa memakai stub.
@@ -16,6 +17,7 @@ type Store interface {
 	// GetByInvoice mencari order lewat invoice_number, yang adalah satu-satunya
 	// identifier yang dibawa notifikasi DOKU.
 	GetByInvoice(invoiceNo string) (model.Order, bool)
+	UpdatePayment(id string, result payments.Result)
 	UpdateStatus(id string, status model.Status, paidAt string)
 }
 
@@ -95,7 +97,7 @@ func (s *memoryStore) UpdateStatus(id string, status model.Status, paidAt string
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.data[id]
-	if !ok {
+	if !ok || o.Status == model.StatusPaid {
 		return
 	}
 	o.Status = status
