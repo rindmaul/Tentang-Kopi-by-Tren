@@ -572,7 +572,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 1. Contract and configuration | **SELESAI** | OpenAPI 3.1, tipe frontend hasil generate, envelope error, konfigurasi tervalidasi |
 | 2. Database foundation | **SELESAI** | 22 tabel, exclusion constraint klaim, seed idempoten, test per-database |
 | 3. Catalog and pricing | **SELESAI** | Katalog dari PostgreSQL, config publik, quote otoritatif + sesi tamu |
-| 4. Availability and reservations | belum mulai | |
+| 4. Availability and reservations | **SELESAI** | Klaim slot atomik, idempotency, ketersediaan; 50 request paralel -> 1 pemenang |
 | 5. Worker foundation | belum mulai | |
 | 6. DOKU adapter | belum mulai | |
 | 7. Financial processing | belum mulai | |
@@ -633,3 +633,23 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BARU migrasi 000003:** menghapus check `expires_at > created_at` pada quote. Masa berlaku dihitung dari jam aplikasi (bisa diinjeksi pada test) sedangkan `created_at` dari jam database; check itu memblokir test yang memakai jam tetap. `end_at > start_at` tetap dijaga.
 - **QA PASS:** `go vet ./...` bersih; `TEST_DATABASE_URL=... go test ./...` hijau untuk semua paket, termasuk 15+ test harga/waktu dan test integrasi `TestAlurQuoteLengkap` (sesi -> config -> menu 77 item -> quote -> 403 tanpa CSRF -> 422 fields -> 400 unknown field -> baris quote benar-benar tersimpan di PostgreSQL). Tanpa database, test PostgreSQL di-skip. Frontend `npm test`/`typecheck`/`lint`/`format:check` tetap PASS.
 - Catatan: endpoint `GET /v1/availability` dan pembuatan reservasi (`POST /v1/reservations`) belum ada; itu fase 4. Route order lama masih hidup sampai fase 6–7.
+
+### 11.6 Fase 4 — ketersediaan dan pembuatan reservasi (SELESAI, 3 November 2026)
+
+- **BARU endpoint:**
+  - `GET /v1/availability?date=YYYY-MM-DD` — slot per jam buka, ditandai terpakai bila ada klaim aktif yang tumpang tindih. Butuh sesi tamu. Ketersediaan bersifat saran; keputusan akhir tetap constraint database.
+  - `POST /v1/reservations` — butuh sesi, `X-CSRF-Token`, header `Idempotency-Key` (UUID), dan body `{quoteId}`. Membalas `202` dengan reservasi berstatus `awaiting_payment` dan `payment.status=queued`.
+  - `GET /v1/reservations` dan `GET /v1/reservations/{id}` — hanya reservasi milik sesi tamu; UUID lain dijawab 404.
+- **Transaksi pembuatan reservasi** (`PostgresStore.CreateReservation`) dalam satu transaksi: kunci idempotency -> kunci quote `FOR UPDATE` dan verifikasi belum terpakai/belum kedaluwarsa/revisi & total sama -> insert reservasi + 7 item snapshot -> insert `resource_claims` (di sinilah pemenang ditentukan) -> tandai quote terpakai -> insert `payment_attempts` `queued` -> insert job `payment_generate` -> simpan hasil idempotency.
+- **Keputusan penting:** replay idempotency diperiksa **sebelum** validasi quote terpakai. Tanpa urutan ini, retry dengan kunci yang sama ditolak "quote kedaluwarsa" setelah percobaan pertama menandai quote terpakai. `Replay` mencari `idempotency_keys`, membandingkan hash payload kanonis (array pilihan diurutkan), lalu mengembalikan reservasi lama.
+- **Kontensi:** pelanggaran exclusion (23P01) dan `lock_timeout` (55P03) sama-sama dipetakan ke `409 slot_unavailable`; tidak ada mutex proses.
+- **BARU migrasi 000004 & 000005:** melepas check `payment_deadline >= created_at` (alasan sama seperti 000003: jam aplikasi vs jam database) dan menambah kolom `payment_attempts.paid_at` yang nanti diisi bukti pembayaran terverifikasi.
+- **BARU kode reservasi:** `TK-MMDD-XXX` dari alfabet tanpa huruf mirip, unik lewat constraint, dicoba ulang maksimal 5 kali bila bentrok.
+- **QA PASS:** `TEST_DATABASE_URL=... go test ./...` hijau. Test kunci:
+  - 50 sesi berbeda memesan slot 10:00 yang sama secara serentak -> tepat 1 reservasi, 49 `slot_unavailable`, 1 klaim, 1 payment attempt.
+  - 10 retry paralel dengan kunci idempotency sama -> satu reservasi, id sama, 1 job.
+  - retry dengan kunci sama tetapi quote berbeda -> `409 idempotency_mismatch`, jumlah reservasi tidak bertambah.
+  - quote yang sudah dipakai dengan kunci baru -> 422.
+  - ketersediaan berubah setelah reservasi dibuat (slot 10:00 tertutup).
+  - alur HTTP `TestBuatDanBacaReservasi`: sesi -> quote -> 202 -> baca ulang -> daftar -> availability.
+- Catatan: worker expiry/pembayaran belum ada (fase 5–7), jadi klaim belum dilepas otomatis dan `payment.paidAt` selalu kosong. `notifications.emailStatus` masih `disabled` sampai fase 10.

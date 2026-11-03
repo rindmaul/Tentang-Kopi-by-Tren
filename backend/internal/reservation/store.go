@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// PostgresStore membaca konfigurasi dan menyimpan quote di PostgreSQL.
+// PostgresStore membaca konfigurasi, menyimpan quote, dan membuat reservasi.
 type PostgresStore struct {
 	pool *pgxpool.Pool
 }
@@ -62,7 +62,7 @@ func (s *PostgresStore) LoadConfig(ctx context.Context) (Config, error) {
 	}
 	optionRows.Close()
 
-	if err := s.pool.QueryRow(ctx, `SELECT id, name FROM resources WHERE active LIMIT 1`).
+	if err := s.pool.QueryRow(ctx, `SELECT id::text, name FROM resources WHERE active LIMIT 1`).
 		Scan(&cfg.ResourceID, &cfg.ResourceLabel); err != nil {
 		if err == pgx.ErrNoRows {
 			return Config{}, fmt.Errorf("resource aktif belum di-seed")
@@ -108,7 +108,6 @@ func (s *PostgresStore) LoadConfig(ctx context.Context) (Config, error) {
 	}
 	itemRows.Close()
 
-	// Revisi konfigurasi = revisi tertinggi yang ikut menentukan harga.
 	if err := s.pool.QueryRow(ctx, `SELECT GREATEST(
 			(SELECT revision FROM site_settings WHERE id = 1),
 			(SELECT revision FROM reservation_packages WHERE id = $1),
@@ -141,95 +140,96 @@ func (s *PostgresStore) SaveQuote(ctx context.Context, sessionID string, q *Quot
 	return id, nil
 }
 
-// quotePayload menghasilkan dua dokumen jsonb: request yang sudah divalidasi
-// dan snapshot harga yang diterima pelanggan.
+// --- dokumen jsonb yang dipakai quote dan reservasi ---
+
+type selectionDoc struct {
+	ItemID   string `json:"itemId"`
+	Quantity int    `json:"quantity"`
+}
+
+type customerDoc struct {
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Phone        string `json:"phone"`
+	Organization string `json:"organization,omitempty"`
+}
+
+type requestDoc struct {
+	Date            string         `json:"date"`
+	StartHour       int            `json:"startHour"`
+	RoomPreference  string         `json:"roomPreference"`
+	GuestCount      int            `json:"guestCount"`
+	TableLayout     string         `json:"tableLayout"`
+	Purpose         string         `json:"purpose"`
+	Customer        customerDoc    `json:"customer"`
+	Notes           string         `json:"notes,omitempty"`
+	PlatterQuantity int            `json:"platterQuantity"`
+	Drinks          []selectionDoc `json:"drinks"`
+	Extras          []selectionDoc `json:"extras"`
+}
+
+type lineDoc struct {
+	ItemID           string `json:"itemId"`
+	Name             string `json:"name"`
+	Selection        string `json:"selection"`
+	Quantity         int    `json:"quantity"`
+	IncludedQuantity int    `json:"includedQuantity"`
+	ChargedQuantity  int    `json:"chargedQuantity"`
+	UnitPrice        int64  `json:"unitPrice"`
+	LineTotal        int64  `json:"lineTotal"`
+}
+
+type packageDoc struct {
+	ID               string `json:"id"`
+	Price            int64  `json:"price"`
+	Currency         string `json:"currency"`
+	DurationMinutes  int    `json:"durationMinutes"`
+	MaxGuests        int    `json:"maxGuests"`
+	IncludedDrinks   int    `json:"includedDrinks"`
+	IncludedPlatters int    `json:"includedPlatters"`
+}
+
+type pricingDoc struct {
+	Package  packageDoc `json:"package"`
+	Lines    []lineDoc  `json:"lines"`
+	Total    int64      `json:"total"`
+	Currency string     `json:"currency"`
+}
+
 func quotePayload(q *Quote) (request []byte, pricing []byte, err error) {
-	type selection struct {
-		ItemID   string `json:"itemId"`
-		Quantity int    `json:"quantity"`
-	}
-	type customer struct {
-		Name         string `json:"name"`
-		Email        string `json:"email"`
-		Phone        string `json:"phone"`
-		Organization string `json:"organization,omitempty"`
-	}
-	type requestDoc struct {
-		Date            string      `json:"date"`
-		StartHour       int         `json:"startHour"`
-		RoomPreference  string      `json:"roomPreference"`
-		GuestCount      int         `json:"guestCount"`
-		TableLayout     string      `json:"tableLayout"`
-		Purpose         string      `json:"purpose"`
-		Customer        customer    `json:"customer"`
-		Notes           string      `json:"notes,omitempty"`
-		PlatterQuantity int         `json:"platterQuantity"`
-		Drinks          []selection `json:"drinks"`
-		Extras          []selection `json:"extras"`
-	}
 	reqDoc := requestDoc{
 		Date: q.Request.Date, StartHour: q.Request.StartHour,
 		RoomPreference: q.Request.RoomPreference, GuestCount: q.Request.GuestCount,
 		TableLayout: q.Request.TableLayout, Purpose: q.Request.Purpose,
-		Customer: customer{
+		Customer: customerDoc{
 			Name: q.Request.Customer.Name, Email: q.Request.Customer.Email,
 			Phone: q.Request.Customer.Phone, Organization: q.Request.Customer.Organization,
 		},
 		Notes: q.Request.Notes, PlatterQuantity: q.Request.PlatterQuantity,
 	}
 	for _, d := range q.Request.Drinks {
-		reqDoc.Drinks = append(reqDoc.Drinks, selection{ItemID: d.ItemID, Quantity: d.Quantity})
+		reqDoc.Drinks = append(reqDoc.Drinks, selectionDoc{ItemID: d.ItemID, Quantity: d.Quantity})
 	}
 	for _, e := range q.Request.Extras {
-		reqDoc.Extras = append(reqDoc.Extras, selection{ItemID: e.ItemID, Quantity: e.Quantity})
+		reqDoc.Extras = append(reqDoc.Extras, selectionDoc{ItemID: e.ItemID, Quantity: e.Quantity})
 	}
 	if reqDoc.Drinks == nil {
-		reqDoc.Drinks = []selection{}
+		reqDoc.Drinks = []selectionDoc{}
 	}
 	if reqDoc.Extras == nil {
-		reqDoc.Extras = []selection{}
+		reqDoc.Extras = []selectionDoc{}
 	}
 
-	type line struct {
-		ItemID           string `json:"itemId"`
-		Name             string `json:"name"`
-		Selection        string `json:"selection"`
-		Quantity         int    `json:"quantity"`
-		IncludedQuantity int    `json:"includedQuantity"`
-		ChargedQuantity  int    `json:"chargedQuantity"`
-		UnitPrice        int64  `json:"unitPrice"`
-		LineTotal        int64  `json:"lineTotal"`
-	}
-	type packageDoc struct {
-		ID               string `json:"id"`
-		Price            int64  `json:"price"`
-		Currency         string `json:"currency"`
-		DurationMinutes  int    `json:"durationMinutes"`
-		MaxGuests        int    `json:"maxGuests"`
-		IncludedDrinks   int    `json:"includedDrinks"`
-		IncludedPlatters int    `json:"includedPlatters"`
-	}
-	type pricingDoc struct {
-		Package  packageDoc `json:"package"`
-		Lines    []line     `json:"lines"`
-		Total    int64      `json:"total"`
-		Currency string     `json:"currency"`
-	}
-	priceDoc := pricingDoc{Total: q.Total, Currency: q.Currency}
-	priceDoc.Package = packageDoc{
-		ID: q.Package.ID, Price: q.Package.Price, Currency: q.Package.Currency,
-		DurationMinutes: q.Package.DurationMinutes, MaxGuests: q.Package.MaxGuests,
-		IncludedDrinks: q.Package.IncludedDrinks, IncludedPlatters: q.Package.IncludedPlatters,
-	}
+	priceDoc := pricingDoc{Package: packageToDoc(q.Package), Total: q.Total, Currency: q.Currency}
 	for _, l := range q.Lines {
-		priceDoc.Lines = append(priceDoc.Lines, line{
+		priceDoc.Lines = append(priceDoc.Lines, lineDoc{
 			ItemID: l.ItemID, Name: l.Name, Selection: l.Selection,
 			Quantity: l.Quantity, IncludedQuantity: l.IncludedQuantity,
 			ChargedQuantity: l.ChargedQuantity, UnitPrice: l.UnitPrice, LineTotal: l.LineTotal,
 		})
 	}
 	if priceDoc.Lines == nil {
-		priceDoc.Lines = []line{}
+		priceDoc.Lines = []lineDoc{}
 	}
 
 	if request, err = json.Marshal(reqDoc); err != nil {
@@ -239,4 +239,56 @@ func quotePayload(q *Quote) (request []byte, pricing []byte, err error) {
 		return nil, nil, fmt.Errorf("encode harga quote: %w", err)
 	}
 	return request, pricing, nil
+}
+
+func packageToDoc(p Package) packageDoc {
+	return packageDoc{
+		ID: p.ID, Price: p.Price, Currency: p.Currency,
+		DurationMinutes: p.DurationMinutes, MaxGuests: p.MaxGuests,
+		IncludedDrinks: p.IncludedDrinks, IncludedPlatters: p.IncludedPlatters,
+	}
+}
+
+func decodeRequest(raw []byte) (Request, error) {
+	var doc requestDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return Request{}, fmt.Errorf("decode request quote: %w", err)
+	}
+	req := Request{
+		Date: doc.Date, StartHour: doc.StartHour, RoomPreference: doc.RoomPreference,
+		GuestCount: doc.GuestCount, TableLayout: doc.TableLayout, Purpose: doc.Purpose,
+		Notes: doc.Notes, PlatterQuantity: doc.PlatterQuantity,
+		Customer: Customer{
+			Name: doc.Customer.Name, Email: doc.Customer.Email,
+			Phone: doc.Customer.Phone, Organization: doc.Customer.Organization,
+		},
+	}
+	for _, d := range doc.Drinks {
+		req.Drinks = append(req.Drinks, Selection{ItemID: d.ItemID, Quantity: d.Quantity})
+	}
+	for _, e := range doc.Extras {
+		req.Extras = append(req.Extras, Selection{ItemID: e.ItemID, Quantity: e.Quantity})
+	}
+	return req, nil
+}
+
+func decodePricing(raw []byte) (Package, []Line, error) {
+	var doc pricingDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return Package{}, nil, fmt.Errorf("decode harga: %w", err)
+	}
+	pkg := Package{
+		ID: doc.Package.ID, Price: doc.Package.Price, Currency: doc.Package.Currency,
+		DurationMinutes: doc.Package.DurationMinutes, MaxGuests: doc.Package.MaxGuests,
+		IncludedDrinks: doc.Package.IncludedDrinks, IncludedPlatters: doc.Package.IncludedPlatters,
+	}
+	lines := make([]Line, 0, len(doc.Lines))
+	for _, l := range doc.Lines {
+		lines = append(lines, Line{
+			ItemID: l.ItemID, Name: l.Name, Selection: l.Selection,
+			Quantity: l.Quantity, IncludedQuantity: l.IncludedQuantity,
+			ChargedQuantity: l.ChargedQuantity, UnitPrice: l.UnitPrice, LineTotal: l.LineTotal,
+		})
+	}
+	return pkg, lines, nil
 }

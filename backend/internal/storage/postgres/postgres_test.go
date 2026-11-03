@@ -30,7 +30,7 @@ func TestMigrasiNaikTurun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("schema version: %v", err)
 	}
-	if version != 3 || dirty {
+	if version != 5 || dirty {
 		t.Fatalf("versi skema: %d dirty=%v", version, dirty)
 	}
 

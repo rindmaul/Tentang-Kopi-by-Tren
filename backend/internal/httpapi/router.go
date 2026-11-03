@@ -19,6 +19,10 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 	mux.HandleFunc("GET /v1/reservation-config", h.ReservationConfig)
 	mux.HandleFunc("POST /v1/guest-session", h.CreateGuestSession)
 	mux.HandleFunc("POST /v1/reservation-quotes", h.CreateQuote)
+	mux.HandleFunc("GET /v1/availability", h.Availability)
+	mux.HandleFunc("POST /v1/reservations", h.CreateReservation)
+	mux.HandleFunc("GET /v1/reservations", h.ListReservations)
+	mux.HandleFunc("GET /v1/reservations/{id}", h.GetReservation)
 	mux.HandleFunc("POST /v1/orders", h.CreateOrder)
 	mux.HandleFunc("GET /v1/orders/{id}", h.GetOrder)
 	// Endpoint uji hanya tersedia pada sandbox DOKU yang aktif.

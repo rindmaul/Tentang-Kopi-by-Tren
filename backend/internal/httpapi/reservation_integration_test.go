@@ -245,3 +245,10 @@ func TestQuoteTanpaSesiDitolak(t *testing.T) {
 		t.Fatalf("tanpa sesi harus 401, dapat %d %v", status, body)
 	}
 }
+
+func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
+
+func decodeJSON(res *http.Response, dst any) error {
+	defer res.Body.Close()
+	return json.NewDecoder(res.Body).Decode(dst)
+}
