@@ -1,56 +1,55 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
 import { Visit } from "@/components/Shared";
 import { CoffeeJourney } from "@/components/CoffeeJourney";
 import { CoffeeFlavors } from "@/components/CoffeeFlavors";
-import { featured, rupiah, site } from "@/content/site";
+import { MenuPhoto } from "@/components/MenuPhoto";
+import { categories, featured, rupiah } from "@/content/site";
+import { menuPresentation } from "@/content/menu-presentation";
 import s from "./landing.module.css";
 import { TrenProduct } from "@/components/TrenProduct";
 import { TrenStory } from "@/components/TrenStory";
 import { TrenPartnership } from "@/components/TrenPartnership";
 import { TrenBackground } from "@/components/TrenBackground";
+import { HeroStoryboard } from "@/components/HeroStoryboard";
+
+const featuredMenu = featured.map((item, i) => {
+  const category = categories.find((c) => c.items.includes(item))!;
+  return {
+    ...item,
+    ...menuPresentation(item, category.id),
+    tag: i === 0 ? `Signature · ${category.label}` : category.label,
+  };
+});
+const moments = [
+  {
+    word: "meet.",
+    copy: "Sofa dan meja bundar untuk obrolan santai.",
+    src: "/images/tentang-kopi-gallery/sudut-sofa.jpeg",
+    alt: "Sudut sofa biru dan kursi rotan di bawah logo Tentang Kopi pada dinding kayu",
+    sizes: "(max-width:767px) 100vw, 34vw",
+  },
+  {
+    word: "work.",
+    copy: "Meja kayu untuk fokus sejenak.",
+    src: "/images/tentang-kopi-gallery/area-kedai.jpeg",
+    alt: "Meja dan kursi kayu di area duduk Tentang Kopi dengan bar kopi di belakangnya",
+    sizes: "(max-width:767px) 100vw, 50vw",
+  },
+  {
+    word: "connect.",
+    copy: "Bar kopi, tempat banyak percakapan dimulai.",
+    src: "/images/tentang-kopi-gallery/bar-kopi.jpeg",
+    alt: "Mesin espresso dan penggiling biji kopi di balik meja bar kayu",
+    sizes: "(max-width:767px) 100vw, 50vw",
+  },
+];
+
 export default function Home() {
   return (
     <main id="main" className={s.page}>
-      <section id="beranda" className={s.hero} aria-labelledby="hero-title">
-        <Image
-          src="/images/outlet-malam.png"
-          alt="Tampak depan Tentang Kopi by TREN pada malam hari dengan pencahayaan hangat"
-          fill
-          preload
-          sizes="(max-width: 767px) max(1350px, 178svh), 100vw"
-          className={s.heroImage}
-        />
-        <div className={s.shade} />
-        <div
-          className={s.heroNavSurface}
-          data-nav-surface="dark"
-          aria-hidden="true"
-        />
-        <div className={s.heroCopy}>
-          <h1 id="hero-title">
-            <Image
-              src="/images/logo tk x tren center.png"
-              alt="Tentang Kopi by TREN"
-              width={3137}
-              height={1006}
-              priority
-            />
-          </h1>
-          <a
-            className={s.scrollMouse}
-            href="#tren"
-            aria-label="Scroll ke chapter TREN"
-          >
-            <span aria-hidden="true" />
-          </a>
-          <p className={s.heroScroll} aria-hidden="true">
-            SCROLL KE BAWAH
-          </p>
-        </div>
-        <p className={s.heroLocation}>Tangerang Selatan</p>
-        <div id="hero-end" className={s.heroEnd} />
-      </section>
+      <HeroStoryboard />
       <section className={s.trenWorld} aria-label="Dunia TREN">
         <TrenBackground />
         <TrenStory />
@@ -59,12 +58,12 @@ export default function Home() {
       </section>
       <CoffeeJourney />
       <CoffeeFlavors />
-      <section id="proses" className={s.process}>
+      <section id="proses" className={s.process} data-nav-surface="light">
         <p className={s.label}>DARI BIJI KE CANGKIR</p>
         <h2>
           Hal kecil.
           <br />
-          Bagian dari setiap seduhan.
+          Bagian dari setiap seduhan
         </h2>
         <div className={s.steps}>
           {[
@@ -79,87 +78,107 @@ export default function Home() {
             </div>
           ))}
         </div>
-        <div
-          className={s.processFadeSurface}
-          data-nav-surface="light"
-          aria-hidden="true"
-        />
       </section>
-      <section id="menu" className={s.menu}>
-        <div>
-          <p className={s.label}>DI MEJA KOPI</p>
-          <h2>
-            Ada teman
-            <br />
-            untuk setiap cerita.
-          </h2>
-          <p>
-            Kopi, non-kopi, dan makanan.
-            <br />
-            Pilih yang paling pas untuk harimu.
-          </p>
-        </div>
-        <div className={s.menuList}>
-          {featured.map((item) => (
-            <Link href="/menu" key={item.id}>
-              <h3>{item.name}</h3>
-              <span>{rupiah(item.price)}</span>
-              <span>↗</span>
-            </Link>
-          ))}
-          <Link href="/menu" className={s.button}>
-            Lihat Menu ↗
-          </Link>
-        </div>
-      </section>
-      <section id="space" className={s.space}>
-        <div className={s.spaceLayout}>
-          <div className={s.spaceStory}>
-            <p className={s.label}>SPACE & COMMUNITY</p>
-            <h2>
-              Satu tempat.
+      <section
+        id="menu"
+        className={s.menu}
+        aria-labelledby="menu-title"
+        data-nav-surface="light"
+      >
+        <div className={s.menuHead}>
+          <div>
+            <p className={s.label}>DI MEJA KOPI</p>
+            <h2 id="menu-title">
+              Ada teman
               <br />
-              <em>Banyak cerita.</em>
+              untuk setiap cerita
             </h2>
-            <div className={s.spaceBottom}>
-              <p>
-                Datang sendiri, ajak teman, atau mulai percakapan baru. Temukan
-                cerita dan kabar dari kedai melalui Instagram kami.
-              </p>
-              <a href={site.instagram} className={s.button}>
-                Ikuti cerita kedai ↗
-              </a>
-            </div>
-            <p className={s.words}>meet. work. connect.</p>
           </div>
-          <div className={s.spaceGallery}>
-            <figure className={s.spaceMainPhoto}>
-              <div className={s.spacePhotoFrame}>
-                <Image
-                  src="/images/interior.png"
-                  alt="Area duduk kedai dengan kursi, meja kecil, dan logo Tentang Kopi pada dinding kayu"
-                  fill
-                  sizes="(max-width:767px) 100vw, 48vw"
-                />
-              </div>
-              <figcaption>Sudut untuk bertemu.</figcaption>
-            </figure>
-            <figure className={s.spaceDetailPhoto}>
-              <div className={s.spacePhotoFrame}>
-                <Image
-                  src="/images/counter.png"
-                  alt="Meja dan area bar kopi dengan lampu gantung di kedai Tentang Kopi"
-                  fill
-                  sizes="(max-width:767px) 55vw, 24vw"
-                />
-              </div>
-              <figcaption>Di balik secangkir kopi.</figcaption>
-            </figure>
-            <span className={s.photoSource}>Suasana kedai · Google Maps</span>
+          <div className={s.menuIntro}>
+            <p>
+              Kopi, non-kopi, dan makanan. Pilih yang paling pas untuk harimu.
+            </p>
+            <div className={s.actions}>
+              <Link href="/menu" className={`button ${s.cta}`}>
+                Lihat Menu Lengkap
+                <ArrowUpRightIcon size={18} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </div>
+        <ul className={s.featured}>
+          {featuredMenu.map((item) => (
+            <li key={item.id}>
+              <Link href={`/menu#${item.id}`} className={s.featuredCard}>
+                <div className={s.featuredPhoto}>
+                  {item.photo && (
+                    <MenuPhoto photo={item.photo} name={item.name} />
+                  )}
+                </div>
+                <div className={s.featuredBody}>
+                  <p className={s.featuredTag}>{item.tag}</p>
+                  <h3>{item.name}</h3>
+                  <p>{item.description}</p>
+                </div>
+                <div className={s.featuredFoot}>
+                  <span>{rupiah(item.price)}</span>
+                  <span className={s.arrow} aria-hidden="true">
+                    <ArrowUpRightIcon size={18} />
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-      <Visit dark />
+      <section
+        id="space"
+        className={s.space}
+        aria-labelledby="space-title"
+        data-nav-surface="light"
+      >
+        <div>
+          <p className={s.label}>SPACE & COMMUNITY</p>
+          <h2 id="space-title">
+            Satu tempat.
+            <br />
+            <em>Banyak cerita</em>
+          </h2>
+        </div>
+        <ul className={s.moments}>
+          {moments.map((moment) => (
+            <li key={moment.word}>
+              <figure>
+                <Image
+                  src={moment.src}
+                  alt={moment.alt}
+                  fill
+                  sizes={moment.sizes}
+                />
+                <figcaption>
+                  <span>{moment.word}</span>
+                  {moment.copy}
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <figure className={s.storefront} data-nav-surface="light">
+        <div className={s.storefrontPhoto}>
+          <Image
+            src="/images/outlet-malam.png"
+            alt="Tampak depan ruko Tentang Kopi by TREN di malam hari dengan kanopi hijau dan lampu dinding yang menyala"
+            fill
+            sizes="(max-width:767px) 100vw, 84vw"
+          />
+        </div>
+        <figcaption>
+          Cari kanopi hijau dan papan Tentang Kopi by TREN di deretan Ruko
+          Allerton Lane.
+        </figcaption>
+      </figure>
+      <Visit />
     </main>
   );
 }

@@ -17,7 +17,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${baseURL}/menu`, { waitUntil: "networkidle" });
-  assert.equal(await page.locator("[data-menu-item]").count(), 72);
+  assert.equal(await page.locator("[data-menu-item]").count(), 77);
   for (const category of source) {
     for (const item of category.items) {
       const card = page.locator(`[data-menu-item="${item.id}"]`);
@@ -36,19 +36,19 @@ try {
   }
   await page.screenshot({ path: "test-results/menu-desktop-top.png" });
   await page.getByRole("button", { name: "Makanan", exact: true }).click();
-  assert.equal(await page.locator("[data-menu-item]").count(), 9);
+  assert.equal(await page.locator("[data-menu-item]").count(), 11);
   await page.getByRole("button", { name: "Semua", exact: true }).click();
   await page.getByRole("searchbox", { name: "Cari menu" }).fill("  MATCHA  ");
-  assert.equal(await page.locator("[data-menu-item]").count(), 2);
-  assert.equal(await page.getByRole("status").textContent(), "2 pilihan");
+  assert.equal(await page.locator("[data-menu-item]").count(), 3);
+  assert.equal(await page.getByRole("status").textContent(), "3 pilihan");
   await page.getByRole("button", { name: "Hot Drinks", exact: true }).click();
   assert.equal(await page.locator("[data-menu-item]").count(), 1);
   await page.getByRole("searchbox").fill("menu-yang-tidak-ada");
   assert.equal(await page.locator("[data-menu-item]").count(), 0);
   await page.getByRole("button", { name: "Tampilkan semua menu" }).click();
-  assert.equal(await page.locator("[data-menu-item]").count(), 72);
+  assert.equal(await page.locator("[data-menu-item]").count(), 77);
   await page.locator("summary").click();
-  assert.equal(await page.locator("details[open] dt").count(), 72);
+  assert.equal(await page.locator("details[open] dt").count(), 77);
   assert.ok(
     (await page.locator("details[open]").textContent())
       .replace(/\s/g, "")
@@ -124,11 +124,11 @@ try {
   const noJS = await browser.newContext({ javaScriptEnabled: false });
   const staticPage = await noJS.newPage();
   await staticPage.goto(`${baseURL}/menu`);
-  assert.equal(await staticPage.locator("[data-menu-item]").count(), 72);
+  assert.equal(await staticPage.locator("[data-menu-item]").count(), 77);
   await staticPage.locator("summary").click();
-  assert.equal(await staticPage.locator("details[open] dt").count(), 72);
+  assert.equal(await staticPage.locator("details[open] dt").count(), 77);
   console.log(
-    "PASS: 72 source items and prices, search, categories, empty/reset, full menu, 5 viewport widths, mobile navigation, dark preference, reduced motion, axe, item anchors, images, no-JS.",
+    "PASS: 77 source items and prices, search, categories, empty/reset, full menu, 5 viewport widths, mobile navigation, dark preference, reduced motion, axe, item anchors, images, no-JS.",
   );
 } finally {
   await browser.close();

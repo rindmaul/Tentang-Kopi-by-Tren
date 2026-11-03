@@ -63,6 +63,16 @@ const details: Record<string, Detail> = {
     "signature",
     -1,
   ],
+  "kopi-dingin-ice-avocado-coffee-latte": [
+    "Kopi susu dingin dengan alpukat yang lembut.",
+    "iced",
+    0,
+  ],
+  "kopi-dingin-ice-coffee-matcha-latte": [
+    "Perpaduan kopi dan matcha dalam sajian dingin.",
+    "flavors",
+    0,
+  ],
   "minuman-panas-espresso": [
     "Kopi pekat dengan karakter yang tegas.",
     "hot",
@@ -197,6 +207,16 @@ const details: Record<string, Detail> = {
     "Nasi goreng dengan cita rasa khas Jawa.",
     "food",
     2,
+  ],
+  "makanan-nasi-goreng-kecombrang": [
+    "Nasi goreng dengan aroma khas kecombrang.",
+    "food",
+    2,
+  ],
+  "makanan-bakso-tulang-rangu": [
+    "Bakso tulang rangu untuk teman makan siang.",
+    "food",
+    3,
   ],
   "makanan-nasi-ayam-penut": [
     "Sajian nasi dan ayam untuk waktu makanmu.",

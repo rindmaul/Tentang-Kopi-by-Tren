@@ -1,12 +1,16 @@
 import menuData from "./menu.json";
 
+// Nomor WhatsApp admin, format 62… tanpa spasi (mis. "6281234567890").
+// Dipakai untuk tombol kontak sekaligus penerima notifikasi booking (Fonnte).
+const whatsappNumber = null as string | null;
+
 export const site = {
   name: "Tentang Kopi by TREN",
   address:
     "Ruko Allerton Lane Blok CCI No.02, Sawah Lima, Ciputat, Serua Indah, Tangerang Selatan, Banten 15413, Indonesia.",
   instagram: "https://www.instagram.com/tentangkopibytren/",
-  // Ganti dengan URL wa.me resmi ketika nomor reservasi sudah dikonfirmasi.
-  whatsapp: null as string | null,
+  whatsappNumber,
+  whatsapp: whatsappNumber ? `https://wa.me/${whatsappNumber}` : null,
   tren: "https://trenworld.com/",
   maps: null as string | null,
   hours: [
@@ -21,6 +25,8 @@ export type MenuItem = {
   name: string;
   price: number;
   maxPrice?: number;
+  // Keterangan isi / catatan singkat, tampil di bawah nama.
+  note?: string;
 };
 export type MenuCategory = { id: string; label: string; items: MenuItem[] };
 export const categories: MenuCategory[] = menuData;

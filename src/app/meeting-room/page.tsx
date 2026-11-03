@@ -1,31 +1,58 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { ArrowUpRightIcon, CheckIcon } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import {
+  ArmchairIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CoffeeIcon,
+  ForkKnifeIcon,
+  PresentationChartIcon,
+  WifiHighIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { site } from "@/content/site";
 import s from "./meeting-room.module.css";
 
 export const metadata: Metadata = { title: "Meeting Room TREN" };
 
 const benefits = [
-  "5 item all drinks",
-  "3 paket platter",
-  "TV, sound system, dan mic untuk presentasi",
-  "Wi-Fi dan karaoke",
-  "Meja sesuai kebutuhan hingga ±25 kursi",
+  {
+    label: "5 minuman pilihan dari menu",
+    Icon: CoffeeIcon,
+  },
+  {
+    label: "3 paket platter pilihan",
+    Icon: ForkKnifeIcon,
+  },
+  {
+    label: "TV, sound system, dan mic untuk presentasi",
+    Icon: PresentationChartIcon,
+  },
+  {
+    label: "Wi-Fi dan karaoke",
+    Icon: WifiHighIcon,
+  },
+  {
+    label: "Meja sesuai kebutuhan hingga ±25 kursi",
+    Icon: ArmchairIcon,
+  },
 ];
 
 const spaces = [
   {
     name: "Ruang indoor",
-    copy: "Pilihan utama untuk rapat, presentasi, gathering, dan acara yang membutuhkan kenyamanan di dalam ruangan.",
-    image: "/images/interior.png",
-    alt: "Area indoor untuk pertemuan dengan kursi dan layar presentasi",
+    copy: "Area utama untuk rapat, presentasi, gathering, dan acara yang membutuhkan kenyamanan di dalam ruangan.",
+    image: "/images/meeting-room-latter-u.jpeg",
+    alt: "Ruang indoor Meeting Room TREN dengan meja flip, kursi kayu, dan layar presentasi",
+    // Foto potret: turun sedikit framing agar plafon tidak ikut terpotong
+    position: "50% 62%",
   },
   {
     name: "Ruang outdoor",
-    copy: "Area terbuka untuk pertemuan santai, arisan, atau sesi kecil dengan suasana yang lebih lepas.",
-    image: "/images/outlet.png",
-    alt: "Placeholder area outdoor Meeting Room TREN",
+    copy: "Area terbuka untuk rehat sejenak, berbincang santai, atau melengkapi rangkaian acaramu.",
+    image: "/images/meeting-room-outdoor.jpeg",
+    alt: "Area outdoor yang termasuk dalam Meeting Room TREN",
+    position: "center 50%",
   },
 ];
 
@@ -39,8 +66,8 @@ export default function MeetingRoomPage() {
     <main id="main" className={s.page}>
       <section className={s.hero} aria-labelledby="meeting-room-title">
         <Image
-          src="/images/interior.png"
-          alt="Ruang meeting TREN dengan area duduk dan fasilitas presentasi"
+          src="/images/meeting-room-brand-wall.jpeg"
+          alt="Deretan kursi kosong di ruang meeting TREN"
           fill
           preload
           sizes="100vw"
@@ -50,56 +77,77 @@ export default function MeetingRoomPage() {
         <div className={`container ${s.heroContent}`}>
           <p>MEETING ROOM TREN</p>
           <h1 id="meeting-room-title">
-            Satu ruang.
+            Satu ruang
             <br />
-            Banyak kemungkinan.
+            Banyak kemungkinan
           </h1>
-          <a className={s.heroButton} href={contactHref}>
-            {contactLabel}
-            <ArrowUpRightIcon size={18} aria-hidden="true" />
-          </a>
+          <div className={s.heroActions}>
+            <Link className={s.heroButton} href="/meeting-room/reservasi">
+              Reservasi sekarang
+              <ArrowRightIcon size={18} aria-hidden="true" />
+            </Link>
+            <a className={s.heroSecondary} href={contactHref}>
+              {contactLabel}
+              <ArrowUpRightIcon size={18} aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </section>
 
-      <section className={`container ${s.package}`} aria-labelledby="package-title">
+      <section
+        className={`container ${s.package}`}
+        aria-labelledby="package-title"
+      >
         <div className={s.packageIntro}>
           <p>PAKET MEETING ROOM</p>
-          <h2 id="package-title">Ruang yang siap menemani agendamu.</h2>
+          <h2 id="package-title">Ruang yang siap menemani agendamu</h2>
           <span>Harga belum termasuk tambahan makanan dan minuman.</span>
         </div>
         <div className={s.priceCard}>
           <span>Mulai dari</span>
           <strong>Rp500.000</strong>
-          <small>untuk 3 jam penggunaan</small>
-          <a href={contactHref}>{contactLabel}</a>
+          <small>untuk 2 jam penggunaan</small>
+          <Link href="/meeting-room/reservasi">Reservasi & bayar via QRIS</Link>
         </div>
       </section>
 
-      <section className={`container ${s.benefits}`} aria-labelledby="benefit-title">
+      <section
+        className={`container ${s.benefits}`}
+        aria-labelledby="benefit-title"
+      >
         <header>
           <p>SUDAH TERMASUK</p>
-          <h2 id="benefit-title">Datang, bertemu, dan mulai berdiskusi.</h2>
+          <h2 id="benefit-title">Datang, bertemu, dan mulai berdiskusi</h2>
         </header>
-        <ul>
+        <ul className={s.benefitList}>
           {benefits.map((benefit) => (
-            <li key={benefit}>
-              <CheckIcon size={19} aria-hidden="true" />
-              {benefit}
+            <li key={benefit.label}>
+              <span>{benefit.label}</span>
+              <benefit.Icon size={27} weight="regular" aria-hidden="true" />
             </li>
           ))}
         </ul>
       </section>
 
-      <section className={`container ${s.spaces}`} aria-labelledby="spaces-title">
+      <section
+        className={`container ${s.spaces}`}
+        aria-labelledby="spaces-title"
+      >
         <header>
-          <p>PILIH RUANGMU</p>
-          <h2 id="spaces-title">Indoor atau outdoor.</h2>
+          <p>AREA YANG TERMASUK</p>
+          <h2 id="spaces-title">Indoor dan outdoor</h2>
         </header>
         <div className={s.spaceGrid}>
           {spaces.map((space) => (
             <article key={space.name} className={s.spaceCard}>
               <div className={s.spaceImage}>
-                <Image src={space.image} alt={space.alt} fill sizes="(max-width: 767px) 100vw, 50vw" />
+                <Image
+                  src={space.image}
+                  alt={space.alt}
+                  fill
+                  sizes="(max-width: 767px) 100vw, 50vw"
+                  style={{ objectPosition: space.position }}
+                />
               </div>
               <h3>{space.name}</h3>
               <p>{space.copy}</p>
@@ -112,7 +160,9 @@ export default function MeetingRoomPage() {
         <div className="container">
           <p>RENCANAKAN PERTEMUANMU</p>
           <h2>Butuh tanggal atau setup khusus?</h2>
-          <span>Hubungi admin untuk mengecek ketersediaan dan kebutuhan acara.</span>
+          <span>
+            Hubungi admin untuk mengecek ketersediaan dan kebutuhan acara.
+          </span>
           <a href={contactHref}>
             {contactLabel}
             <ArrowUpRightIcon size={18} aria-hidden="true" />

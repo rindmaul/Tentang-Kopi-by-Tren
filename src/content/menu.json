@@ -6,72 +6,82 @@
       {
         "id": "kopi-dingin-americano",
         "name": "Americano",
-        "price": 17500
+        "price": 19500
       },
       {
         "id": "kopi-dingin-cafe-latte",
         "name": "Cafe Latte",
-        "price": 18500
+        "price": 20500
       },
       {
         "id": "kopi-dingin-cappuccino",
         "name": "Cappuccino",
-        "price": 20000
+        "price": 21500
       },
       {
         "id": "kopi-dingin-dolce-latte",
         "name": "Dolce Latte",
-        "price": 21000
+        "price": 22500
       },
       {
         "id": "kopi-dingin-affogato",
         "name": "Affogato",
-        "price": 17500
+        "price": 24500
       },
       {
         "id": "kopi-dingin-hazelnut-latte",
         "name": "Hazelnut Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-caramel-latte",
         "name": "Caramel Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-coconut-latte",
         "name": "Coconut Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-vanilla-latte",
         "name": "Vanilla Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-tiramisu-latte",
         "name": "Tiramisu Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-pandan-latte",
         "name": "Pandan Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-coconut-sugar-latte",
         "name": "Coconut Sugar Latte",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-mochaccino",
         "name": "Mochaccino",
-        "price": 23000
+        "price": 24500
       },
       {
         "id": "kopi-dingin-palm-sugar-coffee-latte",
         "name": "Palm Sugar Coffee Latte",
-        "price": 20000
+        "price": 21500
+      },
+      {
+        "id": "kopi-dingin-ice-avocado-coffee-latte",
+        "name": "Ice Avocado Coffee Latte",
+        "price": 26000
+      },
+      {
+        "id": "kopi-dingin-ice-coffee-matcha-latte",
+        "name": "Ice Coffee Matcha Latte",
+        "price": 26000
       }
     ]
   },
@@ -82,82 +92,82 @@
       {
         "id": "minuman-panas-espresso",
         "name": "Espresso",
-        "price": 14000
+        "price": 16500
       },
       {
         "id": "minuman-panas-double-espresso",
         "name": "Double Espresso",
-        "price": 17500
+        "price": 19000
       },
       {
         "id": "minuman-panas-americano",
         "name": "Americano",
-        "price": 16500
+        "price": 18000
       },
       {
         "id": "minuman-panas-cafe-latte",
         "name": "Cafe Latte",
-        "price": 17500
+        "price": 19000
       },
       {
         "id": "minuman-panas-cappuccino",
         "name": "Cappuccino",
-        "price": 18500
+        "price": 20000
       },
       {
         "id": "minuman-panas-hot-hazelnut-latte",
         "name": "Hot Hazelnut Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-caramel-latte",
         "name": "Hot Caramel Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-coconut-latte",
         "name": "Hot Coconut Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-vanilla-latte",
         "name": "Hot Vanilla Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-tiramisu-latte",
         "name": "Hot Tiramisu Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-pandan-latte",
         "name": "Hot Pandan Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-coconut-sugar-latte",
         "name": "Hot Coconut Sugar Latte",
-        "price": 22000
+        "price": 25000
       },
       {
         "id": "minuman-panas-hot-chocolate",
         "name": "Hot Chocolate",
-        "price": 17500
+        "price": 20500
       },
       {
         "id": "minuman-panas-hot-red-velvet",
         "name": "Hot Red Velvet",
-        "price": 18500
+        "price": 21500
       },
       {
         "id": "minuman-panas-hot-green-matcha",
         "name": "Hot Green Matcha",
-        "price": 20000
+        "price": 23500
       },
       {
         "id": "minuman-panas-hot-sweety-americano",
         "name": "Hot Sweety Americano",
-        "price": 17500
+        "price": 18500
       }
     ]
   },
@@ -168,27 +178,27 @@
       {
         "id": "non-kopi-orange-squash",
         "name": "Orange Squash",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-strawberry-squash",
         "name": "Strawberry Squash",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-melon-squash",
         "name": "Melon Squash",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-lychee-squash",
         "name": "Lychee Squash",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-cocopandan-squash",
         "name": "Cocopandan Squash",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-iced-tea",
@@ -203,17 +213,17 @@
       {
         "id": "non-kopi-ice-chocolate",
         "name": "Ice Chocolate",
-        "price": 15000
+        "price": 16500
       },
       {
         "id": "non-kopi-ice-red-velvet-latte",
         "name": "Ice Red Velvet Latte",
-        "price": 20000
+        "price": 21500
       },
       {
         "id": "non-kopi-ice-green-matcha-latte",
         "name": "Ice Green Matcha Latte",
-        "price": 21000
+        "price": 22500
       }
     ]
   },
@@ -223,47 +233,57 @@
     "items": [
       {
         "id": "makanan-indomie-varian-telur",
-        "name": "Indomie varian + telur",
+        "name": "Indomie Varian + Telur",
         "price": 15000
       },
       {
         "id": "makanan-indomie-varian",
-        "name": "Indomie varian",
+        "name": "Indomie Varian",
         "price": 10000
       },
       {
         "id": "makanan-doubel-indomie-varian",
-        "name": "Doubel Indomie Varian",
+        "name": "Double Indomie Varian",
         "price": 17000
       },
       {
         "id": "makanan-doubel-indomie-varian-telur",
-        "name": "Doubel Indomie Varian + Telur",
+        "name": "Double Indomie Varian + Telur",
         "price": 20000
       },
       {
         "id": "makanan-nasi-goreng-jawa",
-        "name": "Nasi goreng Jawa",
-        "price": 25000
+        "name": "Nasi Goreng Jowo",
+        "price": 28000
+      },
+      {
+        "id": "makanan-nasi-goreng-kecombrang",
+        "name": "Nasi Goreng Kecombrang",
+        "price": 28000
       },
       {
         "id": "makanan-nasi-ayam-penut",
-        "name": "Nasi ayam penut",
-        "price": 28000
+        "name": "Nasi Ayam Penut",
+        "price": 32000
       },
       {
         "id": "makanan-nasi-ayam-lombok-ijo",
-        "name": "Nasi ayam lombok ijo",
-        "price": 30000
+        "name": "Nasi Ayam Lombok Ijo",
+        "price": 35000
       },
       {
         "id": "makanan-nasi-ayam-pedas",
-        "name": "Nasi ayam pedas",
-        "price": 28000
+        "name": "Nasi Ayam Pedas",
+        "price": 32000
       },
       {
         "id": "makanan-chiken-katsu",
-        "name": "Chiken Katsu",
+        "name": "Chicken Katsu",
+        "price": 28000
+      },
+      {
+        "id": "makanan-bakso-tulang-rangu",
+        "name": "Bakso Tulang Rangu",
         "price": 25000
       }
     ]
@@ -274,12 +294,12 @@
     "items": [
       {
         "id": "camilan-french-fries",
-        "name": "French fries",
+        "name": "French Fries",
         "price": 15000
       },
       {
         "id": "camilan-fried-sausage",
-        "name": "Fried sausage",
+        "name": "Fried Sausage",
         "price": 15000
       },
       {
@@ -289,13 +309,13 @@
       },
       {
         "id": "camilan-chiken-wings",
-        "name": "Chiken Wings",
+        "name": "Chicken Wings",
         "price": 20000
       },
       {
         "id": "camilan-plater",
-        "name": "Plater",
-        "price": 30000
+        "name": "Platter",
+        "price": 35000
       },
       {
         "id": "camilan-dimsum",
@@ -305,8 +325,7 @@
       {
         "id": "camilan-varian-pastry",
         "name": "Varian Pastry",
-        "price": 10000,
-        "maxPrice": 25000
+        "price": 15000
       },
       {
         "id": "camilan-pisang-goreng-krispi",
@@ -335,21 +354,6 @@
         "price": 15000
       },
       {
-        "id": "tambahan-mineral-water",
-        "name": "Mineral Water",
-        "price": 6000
-      },
-      {
-        "id": "tambahan-varian-soda",
-        "name": "Varian Soda",
-        "price": 8000
-      },
-      {
-        "id": "tambahan-nasi-putih",
-        "name": "Nasi Putih",
-        "price": 6000
-      },
-      {
         "id": "tambahan-es-batu",
         "name": "Es Batu",
         "price": 3000
@@ -370,13 +374,18 @@
         "price": 2000
       },
       {
+        "id": "tambahan-varian-soda",
+        "name": "Varian Soda",
+        "price": 8000
+      },
+      {
         "id": "tambahan-varian-sambal",
         "name": "Varian Sambal",
         "price": 5000
       },
       {
         "id": "tambahan-extra-shoot-espresso",
-        "name": "Extra Shoot Espresso",
+        "name": "Extra Shot Espresso",
         "price": 7000
       },
       {
@@ -393,6 +402,21 @@
         "id": "tambahan-strawberry-ice-cream",
         "name": "Strawberry Ice Cream",
         "price": 10000
+      },
+      {
+        "id": "tambahan-mineral-water-sedang",
+        "name": "Mineral Water Sedang",
+        "price": 8000
+      },
+      {
+        "id": "tambahan-mineral-water-kecil",
+        "name": "Mineral Water Kecil",
+        "price": 5000
+      },
+      {
+        "id": "tambahan-nasi-putih",
+        "name": "Nasi Putih",
+        "price": 6000
       }
     ]
   }

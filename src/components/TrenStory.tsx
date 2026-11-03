@@ -64,11 +64,13 @@ export function TrenStory() {
             />
           </h2>
           <div className={s.profile} data-tren-profile>
-            <p className={s.label}>YOUR INTERNET SOLUTION AND FINANCIAL SOLUTION</p>
+            <p className={s.label}>
+              YOUR INTERNET SOLUTION AND FINANCIAL SOLUTION
+            </p>
             <h3>
               Lebih dari modem.
               <br />
-              Platform yang menembus batas.
+              Platform yang menembus batas
             </h3>
             <p>
               Koneksi membuka kesempatan. Sejak akhir 2020, TREN menghubungkan
@@ -99,8 +101,8 @@ export function TrenStory() {
               TREN adalah perusahaan teknologi asal Indonesia, berdiri sejak
               akhir 2020 di bawah PT TREN World Technology, yang menghadirkan
               solusi internet tanpa kartu SIM lewat teknologi auto-switch
-              multi-provider. Perangkatnya otomatis mengunci sinyal 4G terkuat
-              di lebih dari 160 negara.
+              multi-provider. Perangkatnya otomatis mengunci sinyal 5G terkuat
+              di 160+ negara.
             </p>
             <p>
               Sejak produk pertamanya, TREN MOBILE GT-1 (2021), TREN terus
@@ -132,8 +134,8 @@ export function TrenStory() {
             <p className={s.label}>SELF-THINKING TECHNOLOGY</p>
             <h3>Koneksi yang membaca sekitar.</h3>
             <p>
-              Saat kondisi jaringan berubah, TREN mencari opsi yang paling
-              kuat agar koneksi tetap terasa lancar tanpa langkah tambahan dari
+              Saat kondisi jaringan berubah, TREN mencari opsi yang paling kuat
+              agar koneksi tetap terasa lancar tanpa langkah tambahan dari
               pengguna.
             </p>
             <div className={s.techTags}>

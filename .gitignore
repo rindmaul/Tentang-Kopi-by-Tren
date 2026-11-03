@@ -11,3 +11,7 @@ next-env.d.ts
 backend/.env
 backend/api
 backend/bin/
+
+# Area kerja lokal untuk foto yang mau diganti ke website.
+# File di sini TIDAK ikut git; salin ke public/images/ dulu sebelum dipakai.
+UPDATE FOTO/
