@@ -582,7 +582,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 11. Performance and failure testing | **SELESAI** | 100k data, gate 50 rps lulus, rencana query & uji DB mati |
 | 12. VPS sandbox deployment | **ARTEFAK SIAP (lokal)** | Compose/Caddy/backup/restore/metrics; smoke via Caddy & drill restore lulus; VPS menunggu host |
 | 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
-| 14. Handoff | belum mulai | |
+| 14. Handoff | **SELESAI** | README, runbook operator, deployment, performa, dan batasan |
 
 ### 11.3 Fase 1 — kontrak dan konfigurasi (SELESAI, 3 November 2026)
 
@@ -794,3 +794,10 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **Smoke lokal:** build standalone + API + Caddy 2.9.1 sebagai proxy (:8088). Semua pemeriksaan lulus (health, menu, site, sesi, ketersediaan, halaman login staf, 401 admin, 404 metrics). Webhook dalam mode mock mengembalikan 503 (verifier DOKU tidak dipasang) sehingga smoke memberi peringatan; deployment sandbox wajib 401.
 - **Validasi statis:** YAML compose dapat di-parse, ketiga skrip lolos `sh -n`, rahasia tidak dilacak git.
 - **BELUM:** eksekusi di VPS nyata (host/DNS/rclone remote belum tersedia), uji HTTPS/ACME, dan verifikasi webhook 401 dengan kredensial DOKU. Fase 13 tetap terblokir sampai kredensial sandbox asli diberikan.
+
+### 11.15 Fase 14 — handoff (SELESAI, 3 November 2026)
+
+- **README ditulis ulang:** status jujur (sandbox siap, DOKU asli belum), stack, cara menjalankan lokal (DB, migrasi, seed, admin, API/worker/web), perintah test, deployment, struktur, dan batasan.
+- **BARU §Docs/HANDOFF.md§:** status fase, daftar kredensial yang dibutuhkan, tabel environment, alur data reservasi→pembayaran→email, referensi API (cookie/CSRF/idempotency/status/error), tugas harian staf, tabel diagnosis, bukti pengujian terakhir, batasan/risiko, dan langkah serah terima.
+- **Dokumen pendukung yang sudah ada:** §Docs/DEPLOY.md§ (deploy/backup/restore/rollback/monitoring), §Docs/performance.md§ (beban + rencana query), §openapi/openapi.yaml§ + tipe hasil generate, §AIMEMORY.md§ sebagai catatan keputusan.
+- **Status akhir:** fase 0–11 dan 14 selesai; fase 12 artefak + smoke lokal + restore drill lulus tetapi eksekusi VPS belum; fase 13 terblokir menunggu kredensial DOKU sandbox asli dan hostname HTTPS publik.

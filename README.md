@@ -1,58 +1,99 @@
 # Tentang Kopi by TREN
 
-Prototipe lokal Phase 4 v3: cangkir krom di langit berawan dengan navbar tengah, logo kiri atas, judul besar, parallax lembut, dan cangkir 3D interaktif. Halaman Menu, Tentang Kami, dan Lokasi tersedia. Detail revisi dan aset: [Redesign v3](Docs/redesign-v3.md).
+Situs kedai kopi di Tangerang Selatan dengan reservasi meeting room berbasis
+PostgreSQL dan pembayaran QRIS DOKU (sandbox). Reservasi, harga, ketersediaan,
+pembayaran, email, dan dashboard staf ditangani backend Go; frontend Next.js
+hanya menampilkan data server dan tidak pernah membuat payload pembayaran.
 
-## Menjalankan
+Status: aplikasi siap sandbox, tetapi **transaksi QRIS DOKU asli belum
+diverifikasi** (Fase 13 menunggu kredensial). Deployment VPS belum dieksekusi;
+artefak dan drill lokal sudah tersedia.
 
-Runtime yang digunakan: Node.js 24.16.0 dan npm 11.13.0. Dependensi dikunci di package-lock.json.
+## Stack
 
-```powershell
+- Next.js 16 (App Router), React 19, TypeScript, CSS Modules.
+- Go 1.25.7, net/http, pgx/v5, golang-migrate.
+- PostgreSQL 18 di produksi (14 untuk pengembangan lokal).
+- Caddy, Docker Compose, image non-root, backup terenkripsi.
+
+## Mulai lokal
+
+Prasyarat: Go 1.25.7 (lewati lewat `GOTOOLCHAIN`), Node 24, PostgreSQL lokal.
+
+```bash
+scripts/dev-db.sh start
+cd backend
+export DATABASE_URL="$(scripts/dev-db.sh url)"
+export GOTOOLCHAIN=go1.25.7
+go run ./cmd/migrate up
+go run ./cmd/seed
+
+# terminal terpisah
+go run ./cmd/api       # :8080
+go run ./cmd/worker    # job pembayaran/email
+
+# akun staf (tidak ada pendaftaran publik)
+ADMIN_PASSWORD='rahasia-staf-123' go run ./cmd/admin create --email staf@toko.id
+```
+
+Frontend:
+
+```bash
+cp .env.example .env.local   # BACKEND_URL=http://127.0.0.1:8080
 npm ci
-npm run dev
+npm run dev                  # http://localhost:3000
 ```
 
-Buka http://127.0.0.1:3000. Untuk preview produksi:
-
-```powershell
-npm run build
-npm run start
-```
+Pembayaran lokal memakai `PAYMENT_MODE=mock`. Email lokal memakai
+`EMAIL_PROVIDER=capture` dan ditulis ke `EMAIL_CAPTURE_DIR`.
 
 ## Pemeriksaan
 
-```powershell
-npm run lint
-npm run typecheck
-npm test
-npm run format:check
+```bash
+cd backend
+TEST_DATABASE_URL='postgres://kopi@127.0.0.1:55432/kopi_test?sslmode=disable' \
+  GOTOOLCHAIN=go1.25.7 go test ./... -count=1
+
+npm run typecheck && npm run lint && npm run format:check && npm test
+npm run test:reservation   # butuh API+web+DB
+npm run test:admin         # butuh akun staf
 ```
 
-Dengan server produksi aktif:
+Uji beban dan laporan performa: lihat [Docs/performance.md](Docs/performance.md).
 
-```powershell
-npx playwright install chromium
-npm run test:e2e
-node tests/performance.mjs
+## Deployment
+
+Ikuti [Docs/DEPLOY.md](Docs/DEPLOY.md). Ringkasnya:
+
+```bash
+cp deploy/.env.example deploy/.env   # isi rahasia
+cd deploy && docker compose build && docker compose up -d
+BASE_URL=https://domain sh smoke.sh
 ```
 
-Browser yang sudah terpasang dapat dipakai melalui environment variable CHROME_PATH yang berisi path executable. TEST_BASE_URL dapat mengubah alamat target. Laporan/screenshot disimpan di test-results (diabaikan Git).
+## Dokumentasi
+
+- [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD dan batasan rilis.
+- [AIMEMORY.md](AIMEMORY.md) — catatan keputusan dan status tiap fase.
+- [Docs/HANDOFF.md](Docs/HANDOFF.md) — runbook operator, API, diagnosis.
+- [Docs/DEPLOY.md](Docs/DEPLOY.md) — deployment, backup, restore, rollback.
+- [Docs/performance.md](Docs/performance.md) — hasil uji beban dan rencana query.
+- [openapi/openapi.yaml](openapi/openapi.yaml) — kontrak API (28 path, 30 operasi).
 
 ## Struktur
 
-- src/app: empat halaman, layout, dan CSS.
-- src/components: header, komponen bersama, dan clipboard.
-- src/content/menu.json: data 58 item hasil transkripsi menu pertama.
-- src/content/site.ts: data bisnis dan lookup tiga menu unggulan.
-- src/assets/fonts: font Outfit lokal dan lisensinya.
-- Assets/references: aset asli yang diberikan pengguna.
-- public/images: salinan aset untuk prototipe lokal; belum disetujui sebagai aset produksi.
-- Docs: perencanaan dan [catatan Phase 4](Docs/phase-4.md).
+- `src/app` — halaman publik, wizard reservasi, dashboard `/admin`.
+- `src/lib` — klien API, tipe hasil generate OpenAPI, draft reservasi.
+- `backend/cmd` — `api`, `worker`, `migrate`, `admin`, `seed`, `loadtest`.
+- `backend/internal` — domain reservasi, pembayaran, QRIS, email, admin, worker.
+- `backend/migrations` — 8 migrasi SQL.
+- `deploy` — Compose, Caddy, backup/restore, smoke test.
+- `tests` — e2e Playwright reservasi dan dashboard staf.
 
-## Status prototipe
+## Batasan
 
-- Belum dipublikasikan; metadata noindex dipasang sengaja.
-- Hero memakai ilustrasi AI bergaya render 3D, bukan foto atau representasi outlet. Foto ruangan lama tidak ditampilkan.
-- Menu unggulan ditampilkan sebagai teks/harga karena pemetaan foto belum dikonfirmasi.
-- Pin Maps belum tersedia; alamat dapat disalin, tanpa pin tebakan.
-- Hero memakai Motion untuk parallax. Cangkir prosedural Three.js/Fiber dimuat setelah tombol aktivasi ditekan; reduced motion dan kegagalan WebGL memakai ilustrasi statis.
-- Tidak ada CMS, checkout, autentikasi, atau reservasi.
+- Hanya DOKU sandbox; endpoint produksi ditolak konfigurasi.
+- Fase 13 (transaksi QRIS asli) belum dijalankan.
+- Deployment VPS/HTTPS/backup off-site belum dieksekusi.
+- Satu VPS tanpa HA; refund hanya catatan manual, bukan transfer otomatis.
+- WhatsApp di luar cakupan rilis.
