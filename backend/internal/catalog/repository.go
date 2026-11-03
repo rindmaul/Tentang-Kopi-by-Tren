@@ -27,6 +27,32 @@ type Repository interface {
 	FindItems(ctx context.Context, ids []string) ([]model.MenuItem, error)
 }
 
+// SeedMenu mengembalikan data menu awal dari JSON yang di-embed.
+//
+// Fungsi ini dipakai seeder PostgreSQL dan repository in-memory, supaya tidak
+// ada dua salinan data yang bisa berbeda.
+func SeedMenu() ([]model.MenuCategory, error) {
+	var menu []model.MenuCategory
+	if err := json.Unmarshal(menuJSON, &menu); err != nil {
+		return nil, fmt.Errorf("parse menu seed: %w", err)
+	}
+	for i := range menu {
+		for j := range menu[i].Items {
+			menu[i].Items[j].CategoryID = menu[i].ID
+		}
+	}
+	return menu, nil
+}
+
+// SeedSite mengembalikan data bisnis awal dari JSON yang di-embed.
+func SeedSite() (model.Site, error) {
+	var site model.Site
+	if err := json.Unmarshal(siteJSON, &site); err != nil {
+		return model.Site{}, fmt.Errorf("parse site seed: %w", err)
+	}
+	return site, nil
+}
+
 // Memory adalah repository in-memory dengan cache yang dibangun sekali
 // saat program start.
 //
@@ -41,18 +67,17 @@ type Memory struct {
 
 // NewMemory memuat seed JSON dan membangun index berdasarkan id item.
 func NewMemory() (*Memory, error) {
-	var menu []model.MenuCategory
-	if err := json.Unmarshal(menuJSON, &menu); err != nil {
-		return nil, fmt.Errorf("parse menu seed: %w", err)
+	menu, err := SeedMenu()
+	if err != nil {
+		return nil, err
 	}
-	var site model.Site
-	if err := json.Unmarshal(siteJSON, &site); err != nil {
-		return nil, fmt.Errorf("parse site seed: %w", err)
+	site, err := SeedSite()
+	if err != nil {
+		return nil, err
 	}
 	m := &Memory{menu: menu, site: site, index: map[string]model.MenuItem{}}
 	for _, c := range menu {
 		for _, item := range c.Items {
-			item.CategoryID = c.ID
 			m.index[item.ID] = item
 		}
 	}
@@ -72,7 +97,7 @@ func (m *Memory) Site(context.Context) (model.Site, error) {
 // FindItems mengembalikan item untuk id yang diminta.
 //
 // Id yang tidak ditemukan menghasilkan error agar handler bisa menolak
-// pesanan, bukan[…] silently mengabaikannya.
+// pesanan, bukan diam-diam mengabaikannya.
 func (m *Memory) FindItems(_ context.Context, ids []string) ([]model.MenuItem, error) {
 	out := make([]model.MenuItem, 0, len(ids))
 	for _, id := range ids {

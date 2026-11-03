@@ -570,7 +570,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 |---|---|---|
 | 0. Preserve baseline | **SELESAI** | PRD tersimpan, backup branch dibuat, baseline PASS |
 | 1. Contract and configuration | **SELESAI** | OpenAPI 3.1, tipe frontend hasil generate, envelope error, konfigurasi tervalidasi |
-| 2. Database foundation | belum mulai | |
+| 2. Database foundation | **SELESAI** | 22 tabel, exclusion constraint klaim, seed idempoten, test per-database |
 | 3. Catalog and pricing | belum mulai | |
 | 4. Availability and reservations | belum mulai | |
 | 5. Worker foundation | belum mulai | |
@@ -594,3 +594,22 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BARU:** `backend/.env.example` memuat semua variabel baru. `Docs/backend-contract.md` ditandai mulai basi dan menunjuk ke OpenAPI.
 - **QA PASS:** `npm test` (6), `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run api:types:check`, `go vet ./...`, dan `go test ./...` (10 package). Dua file lama (`meeting-room.module.css`, `reservasi/parts.tsx`) dirapikan Prettier supaya `format:check` hijau.
 - Catatan: DTO Go untuk reservasi/admin **belum** ditulis; fase 3–4 akan memakai tipe dari kontrak yang sama. Route `POST /v1/orders` masih hidup sampai fase 6–7 menggantinya.
+
+### 11.4 Fase 2 — fondasi PostgreSQL (SELESAI, 3 November 2026)
+
+- **BARU:** migrasi SQL berversi dengan golang-migrate v4.19.1 (Go 1.25.7 tidak bisa memakai v4.20.1 karena butuh Go >= 1.25.11). File ada di `backend/migrations/`, di-embed lewat `migrations/embed.go`.
+  - `000001_init`: 22 tabel (katalog, site, paket, opsi, resource, sesi tamu, quote, reservasi, item, staff block, resource claim, payment attempt/event, webhook inbox, job, notifikasi, admin user/session, audit, refund, idempotency) + trigger `updated_at`.
+  - `000002_site_booking_hours`: kolom `booking_hours` jsonb (jam buka numerik per hari) tanpa mengubah teks `hours` untuk tampilan.
+- **Batasan yang diputuskan database, bukan kode:**
+  - `resource_claims_tanpa_tumpang_tindih` = EXCLUDE USING gist (resource_id =, tstzrange[start,end) &&) WHERE active, dengan `btree_gist`. Interval bersambung (10–12 dan 12–14) tetap boleh.
+  - `payment_attempts_nominal_sama` = FK komposit (reservation_id, amount) -> `reservations (id, total)`, jadi nominal pembayaran wajib sama dengan total yang diterima.
+  - `reservations_satu_belum_bayar` = partial unique index per sesi tamu pada status `awaiting_payment`.
+  - Klaim wajib punya pemilik (reservasi atau staff block), satu payment attempt per reservasi, satu notifikasi otomatis per (reservasi, penerima, event).
+- **BARU:** `backend/internal/storage/postgres` — pool pgx/v5 dengan `statement_timeout` dan `lock_timeout` 50 ms per koneksi, `Migrate`/`Rollback`/`DropAll`, `SchemaVersion`.
+- **BARU:** `backend/internal/seed` — seeder idempoten dari `catalog.SeedMenu()`/`SeedSite()`: 6 kategori, 77 item, 11 opsi, 1 resource, 1 paket Rp500.000/120 menit. `menu_items.active` sengaja tidak ditimpa supaya item yang dimatikan staf tidak hidup lagi. Revisi konfigurasi dihitung `seed.Rev()` (GREATEST site/paket/katalog).
+- **BARU:** `backend/cmd/migrate` (up/down) dan `backend/cmd/seed`, serta `backend/Makefile` (db-start, migrate, seed, test-db).
+- **BARU:** `scripts/dev-db.sh` menjalankan kluster PostgreSQL lokal tanpa root di port 55432 (data di `~/.local/share/kopi-pg`). Ini **deviasi sadar**: mesin ini hanya punya PostgreSQL 14 dan Docker butuh sudo; target produksi tetap PostgreSQL 18 lewat container.
+- **BARU:** `backend/internal/testsupport` membuat satu database baru per test (CREATE DATABASE dari template0), menjalankan migrasi, lalu menghapusnya. Test paket berbeda jadi aman berjalan paralel.
+- **QA PASS:** `TEST_DATABASE_URL=... go test ./...` — semua paket, termasuk 6 test skema + 3 test seed, memakai PostgreSQL sungguhan. Tanpa `TEST_DATABASE_URL` test database di-skip (bukan diganti in-memory). `go vet ./...` bersih. Frontend `npm test`, `lint`, `typecheck` tetap PASS.
+- Alur manual terbukti: `scripts/dev-db.sh reset` -> `go run ./cmd/migrate up` -> `go run ./cmd/seed` (dua kali) -> 77 item, revisi tetap 1.
+- Catatan: catalog/site/konfigurasi masih dibaca dari JSON in-memory oleh API; pemakaian repository PostgreSQL baru mulai fase 3.
