@@ -60,6 +60,10 @@ var (
 
 	// ErrInvalidResponse: DOKU membalas 200 tetapi isinya tidak lengkap.
 	ErrInvalidResponse = errors.New("respons doku tidak valid")
+
+	// ErrToken: kegagalan pada langkah token, sebelum generate benar-benar
+	// dikirim. Aman untuk dicoba ulang karena belum ada invoice dibuat.
+	ErrToken = errors.New("gagal memperoleh token doku")
 )
 
 // Config adalah kredensial dan endpoint adapter.
@@ -196,29 +200,29 @@ func (c *Client) fetchToken(ctx context.Context) (string, time.Time, error) {
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("%w: token: %v", ErrAmbiguous, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w: token: %v", ErrToken, ErrAmbiguous, err)
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("%w: baca token: %v", ErrAmbiguous, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w: baca token: %v", ErrToken, ErrAmbiguous, err)
 	}
 	if res.StatusCode >= 500 {
-		return "", time.Time{}, fmt.Errorf("%w: token HTTP %d", ErrAmbiguous, res.StatusCode)
+		return "", time.Time{}, fmt.Errorf("%w: %w: token HTTP %d", ErrToken, ErrAmbiguous, res.StatusCode)
 	}
 	if res.StatusCode != http.StatusOK {
-		return "", time.Time{}, fmt.Errorf("%w: token HTTP %d: %s", ErrRejected, res.StatusCode, snippet(raw))
+		return "", time.Time{}, fmt.Errorf("%w: %w: token HTTP %d: %s", ErrToken, ErrRejected, res.StatusCode, snippet(raw))
 	}
 
 	var tr tokenResponse
 	if err := json.Unmarshal(raw, &tr); err != nil {
-		return "", time.Time{}, fmt.Errorf("%w: token bukan JSON: %v", ErrInvalidResponse, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w: token bukan JSON: %v", ErrToken, ErrInvalidResponse, err)
 	}
 	if tr.AccessToken == "" {
-		return "", time.Time{}, fmt.Errorf("%w: accessToken kosong (code %s)", ErrInvalidResponse, tr.ResponseCode)
+		return "", time.Time{}, fmt.Errorf("%w: %w: accessToken kosong (code %s)", ErrToken, ErrInvalidResponse, tr.ResponseCode)
 	}
 	if !strings.HasPrefix(tr.ResponseCode, "200") {
-		return "", time.Time{}, fmt.Errorf("%w: token ditolak: %s %s", ErrRejected, tr.ResponseCode, tr.ResponseMessage)
+		return "", time.Time{}, fmt.Errorf("%w: %w: token ditolak: %s %s", ErrToken, ErrRejected, tr.ResponseCode, tr.ResponseMessage)
 	}
 
 	ttl := parseTTL(tr.ExpiresIn)
@@ -295,29 +299,28 @@ type GenerateResult struct {
 	RawBody            []byte
 }
 
-// Generate membuat QRIS baru.
+// BuildGenerateRequest menyusun body JSON yang akan dikirim dan ditandatangani.
 //
-// Body yang dikirim dikembalikan supaya pemanggil bisa menyimpannya sebelum
-// request karena DOKU mensyaratkan body identik untuk retry ber-request-id sama.
-func (c *Client) Generate(ctx context.Context, req GenerateRequest) (GenerateResult, []byte, error) {
+// Dipisah dari Generate supaya pemanggil bisa menyimpan byte exact ini sebelum
+// melakukan panggilan jaringan: DOKU mengikat request id ke body yang sama.
+func (c *Client) BuildGenerateRequest(req GenerateRequest) ([]byte, error) {
 	if req.PartnerReferenceNo == "" || req.ExternalRequestID == "" {
-		return GenerateResult{}, nil, errors.New("qris: partnerReferenceNo dan externalRequestID wajib")
+		return nil, errors.New("qris: partnerReferenceNo dan externalRequestID wajib")
 	}
 	if req.Amount.Value <= 0 {
-		return GenerateResult{}, nil, errors.New("qris: nominal harus positif")
+		return nil, errors.New("qris: nominal harus positif")
 	}
 	postal := req.PostalCode
 	if postal == "" {
 		postal = c.cfg.PostalCode
 	}
 	if postal == "" {
-		return GenerateResult{}, nil, errors.New("qris: postalCode wajib diisi konfigurasi merchant")
+		return nil, errors.New("qris: postalCode wajib diisi konfigurasi merchant")
 	}
 	validity := req.ValidityPeriod
 	if validity <= 0 {
 		validity = 15 * time.Minute
 	}
-
 	body := map[string]any{
 		"partnerReferenceNo": req.PartnerReferenceNo,
 		"amount":             req.Amount.wire(),
@@ -329,29 +332,65 @@ func (c *Client) Generate(ctx context.Context, req GenerateRequest) (GenerateRes
 			"feeType":    "1",
 		},
 	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode body generate: %w", err)
+	}
+	return raw, nil
+}
 
-	rawResp, err := c.do(ctx, GeneratePath, req.ExternalRequestID, body)
+// Generate membuat QRIS baru (BuildGenerateRequest lalu GenerateWithBody).
+func (c *Client) Generate(ctx context.Context, req GenerateRequest) (GenerateResult, []byte, error) {
+	body, err := c.BuildGenerateRequest(req)
 	if err != nil {
 		return GenerateResult{}, nil, err
 	}
+	res, err := c.GenerateWithBody(ctx, body, req.ExternalRequestID)
+	if err != nil {
+		return GenerateResult{}, nil, err
+	}
+	return res, body, nil
+}
+
+// GenerateWithBody mengirim body yang sudah disusun (dan disimpan) sebelumnya.
+func (c *Client) GenerateWithBody(ctx context.Context, body []byte, externalRequestID string) (GenerateResult, error) {
+	if externalRequestID == "" {
+		return GenerateResult{}, errors.New("qris: externalRequestID wajib")
+	}
+	var reqDoc map[string]any
+	if err := json.Unmarshal(body, &reqDoc); err != nil {
+		return GenerateResult{}, fmt.Errorf("body generate tidak valid: %w", err)
+	}
+	partnerRef, _ := reqDoc["partnerReferenceNo"].(string)
+	validityRaw, _ := reqDoc["validityPeriod"].(string)
+
+	rawResp, err := c.doRaw(ctx, GeneratePath, externalRequestID, body)
+	if err != nil {
+		return GenerateResult{}, err
+	}
 	var gr generateResponse
 	if err := json.Unmarshal(rawResp, &gr); err != nil {
-		return GenerateResult{}, nil, fmt.Errorf("%w: generate bukan JSON: %v", ErrInvalidResponse, err)
+		return GenerateResult{}, fmt.Errorf("%w: generate bukan JSON: %v", ErrInvalidResponse, err)
 	}
 	if !strings.HasPrefix(gr.ResponseCode, "200") {
-		return GenerateResult{}, nil, fmt.Errorf("%w: generate %s %s", ErrRejected, gr.ResponseCode, gr.ResponseMessage)
+		return GenerateResult{}, fmt.Errorf("%w: generate %s %s", ErrRejected, gr.ResponseCode, gr.ResponseMessage)
 	}
 	if gr.ReferenceNo == "" || gr.QRContent == "" {
-		return GenerateResult{}, nil, fmt.Errorf("%w: referenceNo/qrContent kosong", ErrInvalidResponse)
+		return GenerateResult{}, fmt.Errorf("%w: referenceNo/qrContent kosong", ErrInvalidResponse)
 	}
-	if gr.PartnerReferenceNo != "" && gr.PartnerReferenceNo != req.PartnerReferenceNo {
-		return GenerateResult{}, nil, fmt.Errorf("%w: partnerReferenceNo tidak cocok", ErrInvalidResponse)
+	if gr.PartnerReferenceNo != "" && gr.PartnerReferenceNo != partnerRef {
+		return GenerateResult{}, fmt.Errorf("%w: partnerReferenceNo tidak cocok", ErrInvalidResponse)
 	}
 	if gr.TerminalID != "" && gr.TerminalID != c.cfg.TerminalID {
-		return GenerateResult{}, nil, fmt.Errorf("%w: terminalId tidak cocok", ErrInvalidResponse)
+		return GenerateResult{}, fmt.Errorf("%w: terminalId tidak cocok", ErrInvalidResponse)
 	}
 
-	expires := c.now().Add(validity)
+	expires := c.now().Add(15 * time.Minute)
+	if validityRaw != "" {
+		if parsed, perr := time.Parse(time.RFC3339, validityRaw); perr == nil {
+			expires = parsed
+		}
+	}
 	if gr.AdditionalInfo.ValidityPeriod != "" {
 		if parsed, perr := time.Parse(time.RFC3339, gr.AdditionalInfo.ValidityPeriod); perr == nil {
 			expires = parsed
@@ -364,7 +403,7 @@ func (c *Client) Generate(ctx context.Context, req GenerateRequest) (GenerateRes
 		ExpiresAt:          expires,
 		ResponseCode:       gr.ResponseCode,
 		RawBody:            rawResp,
-	}, rawResp, nil
+	}, nil
 }
 
 // QueryRequest adalah body qr-mpm-query.
@@ -453,12 +492,17 @@ func (c *Client) Query(ctx context.Context, req QueryRequest) (QueryResult, erro
 	}, nil
 }
 
-// do menjalankan satu request SNAP bertanda tangan.
+// do menjalankan satu request SNAP bertanda tangan (body di-marshal dulu).
 func (c *Client) do(ctx context.Context, path, externalID string, body any) ([]byte, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode body: %w", err)
 	}
+	return c.doRaw(ctx, path, externalID, raw)
+}
+
+// doRaw menandatangani byte body apa adanya lalu mengirimnya.
+func (c *Client) doRaw(ctx context.Context, path, externalID string, raw []byte) ([]byte, error) {
 	token, err := c.AccessToken(ctx)
 	if err != nil {
 		return nil, err

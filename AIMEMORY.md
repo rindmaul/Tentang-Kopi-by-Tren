@@ -575,7 +575,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 4. Availability and reservations | **SELESAI** | Klaim slot atomik, idempotency, ketersediaan; 50 request paralel -> 1 pemenang |
 | 5. Worker foundation | **SELESAI** | Antrean job durabel + worker ber-lease, heartbeat, shutdown rapi |
 | 6. DOKU adapter | **SELESAI** | Token B2B, SNAP QRIS generate/query, verifikator callback non-SNAP, mock contract test |
-| 7. Financial processing | belum mulai | |
+| 7. Financial processing | **SELESAI** | Worker QR, inbox webhook, transaksi konfirmasi, rekonsiliasi, expiry |
 | 8. Customer integration | belum mulai | |
 | 9. Staff dashboard | belum mulai | |
 | 10. Notifications | belum mulai | |
@@ -693,3 +693,21 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BARU fixture teredaksi:** `internal/qris/testdata/generate-response.json` dan `notification-success.json`; test memastikan tetap valid dan tidak memuat nilai sensitif.
 - **QA PASS:** 14 test adapter dengan mock DOKU yang **memverifikasi** tanda tangan token (RSA), tanda tangan SNAP (HMAC-SHA512), header wajib, body dua desimal, token dipakai ulang (1 request token untuk 2 generate), pemetaan status query, penolakan endpoint produksi, serta notifikasi valid/berubah/client lain/timestamp masa depan/terlambat/pecahan/service bukan QRIS. Seluruh paket lulus `go test ./...` dengan database; frontend tetap PASS.
 - Belum dikerjakan (fase 7): handler worker `payment_generate` yang memakai adapter ini, inbox notifikasi, transaksi konfirmasi, dan rekonsiliasi. Route order lama belum dipensiunkan; reservasi memang tidak melewatinya.
+
+### 11.9 Fase 7 — pemrosesan finansial (SELESAI, 3 November 2026)
+
+- **BARU `internal/payment`:**
+  - `Generate`: kunci attempt+reservasi, simpan `creating` + body persis + `external_request_id` dan **commit sebelum panggilan jaringan**. Sukses menyimpan `pending` + `qr_content` + `provider_reference` hanya bila status masih `creating` (tidak menimpa status finansial yang lebih baru). Expiry QR diambil yang lebih awal antara DOKU dan deadline pembayaran.
+  - Pemulihan crash: attempt berstatus `creating` saat job dijalankan lagi menjadi `unknown` tanpa memanggil DOKU (mungkin sudah pernah terkirim).
+  - Kegagalan token (`qris.ErrToken`) mengembalikan attempt ke `queued` dan job diulang dengan backoff; `ErrAmbiguous`/$ErrInvalidResponse$ menjadi `unknown`; `ErrRejected` menandai gagal + reservasi `payment_failed` + melepas klaim + audit, semuanya satu transaksi.
+  - `Ingest`: verifikasi tanda tangan non-SNAP, simpan inbox + job `webhook_process` dalam satu transaksi, dedupe (provider, merchant, request id). Body sama = `duplicate`; request id sama dengan body berbeda = `quarantined`.
+  - `ProcessWebhook` memakai satu fungsi `applyEvidence`: hanya bukti sukses dengan nominal cocok, klaim aktif, dan masih dalam deadline+tenggang yang menghasilkan `paid` + `confirmed`; notifikasi customer+staff dan audit dibuat di transaksi yang sama. Nominal tidak cocok / pembayaran setelah klaim dilepas / reservasi sudah expired menjadi `payment_review` (dengan alert staf). Kegagalan tidak pernah menimpa `paid`; sukses berulang tidak menambah tiket/imel.
+  - `Reconcile` memakai `originalReferenceNo` hasil generate; status `00` = sukses, status tak dikenal hanya dicatat (state tidak diubah).
+  - `ExpireDue` mengakhiri reservasi lewat deadline+tenggang, melepas klaim, menandai attempt `expired`, dan menulis audit — semua dalam satu transaksi.
+  - `QueueRefresh` mengoaleskan klik menjadi satu job per 10 detik; `EnqueueDueReconciliations` mengantrekan rekonsiliasi periodik untuk attempt terbuka.
+- **BARU HTTP:**
+  - `POST /v1/payments/doku/notification` memakai verifier baru, batas body 256 KiB, 401 untuk tanda tangan salah, 503 bila bukti belum tersimpan (supaya DOKU retry), 200 hanya setelah commit. Route lama `dokunotify` hanya dipakai bila adapter baru tidak aktif.
+  - `POST /v1/reservations/{id}/payment-refresh` (sesi + CSRF) mengembalikan 202 dan hanya mengantrekan job.
+- **BERUBAH worker:** handler `payment_generate`, `webhook_process`, `payment_reconcile` kini terdaftar; goroutine sweeper tiap 30 detik menjalankan expiry dan rekonsiliasi periodik. Mode mock tetap tidak mendaftarkan handler pembayaran.
+- **QA PASS:** 13 test payment (generate sukses/ambigu/ditolak/crash `creating`/gagal token; notifikasi sukses sekali; duplikat; request id sama body beda; nominal tidak cocok; pembayaran terlambat setelah expiry; kegagalan tidak menimpa paid; rekonsiliasi memulihkan callback hilang; expiry melepas klaim; refresh terkoaleskan) + 3 test HTTP (tanda tangan salah 401, notifikasi sah 200 lalu duplicate, refresh 403 tanpa CSRF dan 202 dengan CSRF). Seluruh paket lulus `go test ./...` dengan database; frontend PASS.
+- Catatan: `notifications` masih berstatus `queued`; pengiriman email baru fase 10. Dashboard staf untuk menindaklanjuti `payment_review` baru fase 9. Pemetaan status query DOKU sengaja konservatif sampai fixtures sandbox nyata tersedia (fase 13).

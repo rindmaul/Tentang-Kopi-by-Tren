@@ -18,6 +18,7 @@ import (
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/config"
 	"github.com/tentang-kopi/backend/internal/httpapi"
+	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/session"
 	"github.com/tentang-kopi/backend/internal/storage/postgres"
@@ -62,11 +63,17 @@ func run() error {
 	resSvc.PaymentMinutes = cfg.Reservations.PaymentMinutes
 	resSvc.GraceMinutes = cfg.Reservations.GraceMinutes
 
+	paySvc, err := payment.NewFromConfig(cfg, pool)
+	if err != nil {
+		return err
+	}
+
 	handler := &httpapi.Handler{
 		Catalog:       repo,
 		Orders:        svc,
 		Reservations:  resSvc,
 		Sessions:      session.NewStore(pool),
+		Payments:      paySvc,
 		SecureCookies: cfg.IsProduction(),
 		Log:           slog.Default(),
 	}

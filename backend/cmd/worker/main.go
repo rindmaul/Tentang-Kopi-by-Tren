@@ -1,9 +1,8 @@
-// Command worker menjalankan job durabel dari PostgreSQL.
+// Command worker menjalankan job durabel: pembuatan QR, pemrosesan
+// notifikasi, rekonsiliasi, dan penyapuan reservasi kedaluwarsa.
 //
-// Instance ini tidak melayani HTTP. Ia mengambil job dengan lease, menjalankan
-// handler, lalu menyimpan hasilnya. Handler pembayaran DOKU dan email
-// didaftarkan pada fase berikutnya; tanpa handler worker tetap hidup dan
-// mengirim heartbeat, sehingga deployment bisa diuji lebih dulu.
+// Instance ini tidak melayani HTTP. Handler hanya didaftarkan bila adapter
+// pembayaran aktif; tanpa itu worker tetap heartbeat.
 package main
 
 import (
@@ -16,6 +15,7 @@ import (
 
 	"github.com/tentang-kopi/backend/internal/config"
 	"github.com/tentang-kopi/backend/internal/jobs"
+	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/storage/postgres"
 	"github.com/tentang-kopi/backend/internal/worker"
 )
@@ -37,8 +37,6 @@ func run() error {
 	startCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Worker memakai pool sendiri yang kecil supaya tidak menghabiskan
-	// koneksi milik API.
 	pool, err := postgres.NewPool(startCtx, config.Database{
 		URL:              cfg.Database.URL,
 		APIPoolMax:       cfg.Database.WorkerPoolMax,
@@ -50,6 +48,11 @@ func run() error {
 	}
 	defer pool.Close()
 
+	paySvc, err := payment.NewFromConfig(cfg, pool)
+	if err != nil {
+		return err
+	}
+
 	queue := jobs.NewQueue(pool)
 	name := os.Getenv("WORKER_NAME")
 	if name == "" {
@@ -57,16 +60,64 @@ func run() error {
 	}
 
 	w := worker.New(queue, worker.Config{
-		Name:        name,
-		Concurrency: map[string]int{"payment_generate": 2, "email_send": 2},
+		Name: name,
+		Concurrency: map[string]int{
+			"payment_generate":  2,
+			"webhook_process":   2,
+			"payment_reconcile": 2,
+			"email_send":        2,
+		},
 	})
 
-	// Fase 6 dan 10 mendaftarkan handler di sini. Sampai saat itu worker
-	// hanya menjaga heartbeat dan tidak mengambil job apa pun.
-	slog.Warn("worker belum punya handler terdaftar; hanya heartbeat",
-		"kinds", w.Kinds())
+	if paySvc == nil {
+		slog.Warn("pembayaran mode mock: handler pembayaran tidak didaftarkan")
+	} else {
+		w.Handle("payment_generate", entityHandler(paySvc.Generate, "payment_generate"))
+		w.Handle("webhook_process", entityHandler(paySvc.ProcessWebhook, "webhook_process"))
+		w.Handle("payment_reconcile", entityHandler(paySvc.Reconcile, "payment_reconcile"))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if paySvc != nil {
+		go sweep(ctx, paySvc)
+	}
 	return w.Run(ctx)
+}
+
+// entityHandler membungkus fungsi yang bekerja pada satu entity id.
+func entityHandler(fn func(context.Context, string) error, kind string) worker.Handler {
+	return func(ctx context.Context, job jobs.Job) error {
+		if job.EntityID == nil {
+			slog.Warn("job tanpa entity, dilewati", "kind", kind, "job", job.ID)
+			return nil
+		}
+		return fn(ctx, *job.EntityID)
+	}
+}
+
+// sweep menjalankan expiry dan rekonsiliasi periodik setiap 30 detik.
+func sweep(ctx context.Context, svc *payment.Service) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			sweepCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			if n, err := svc.ExpireDue(sweepCtx, 50); err != nil {
+				slog.Warn("expiry gagal", "error", err)
+			} else if n > 0 {
+				slog.Info("reservasi kedaluwarsa", "jumlah", n)
+			}
+			if n, err := svc.EnqueueDueReconciliations(sweepCtx, 50); err != nil {
+				slog.Warn("rekonsiliasi periodik gagal", "error", err)
+			} else if n > 0 {
+				slog.Info("rekonsiliasi diantrekan", "jumlah", n)
+			}
+			cancel()
+		}
+	}
 }

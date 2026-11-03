@@ -13,6 +13,7 @@ import (
 	"github.com/tentang-kopi/backend/internal/apierr"
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/model"
+	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/session"
 )
@@ -23,6 +24,7 @@ type Handler struct {
 	Orders        OrderCreator
 	Reservations  *reservation.Service
 	Sessions      *session.Store
+	Payments      *payment.Service
 	SecureCookies bool
 	Log           *slog.Logger
 }

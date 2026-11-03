@@ -23,6 +23,7 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 	mux.HandleFunc("POST /v1/reservations", h.CreateReservation)
 	mux.HandleFunc("GET /v1/reservations", h.ListReservations)
 	mux.HandleFunc("GET /v1/reservations/{id}", h.GetReservation)
+	mux.HandleFunc("POST /v1/reservations/{id}/payment-refresh", h.PaymentRefresh)
 	mux.HandleFunc("POST /v1/orders", h.CreateOrder)
 	mux.HandleFunc("GET /v1/orders/{id}", h.GetOrder)
 	// Endpoint uji hanya tersedia pada sandbox DOKU yang aktif.
@@ -30,7 +31,11 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 		mux.HandleFunc("POST /v1/sandbox/orders", h.CreateOrder)
 		mux.HandleFunc("GET /v1/sandbox/orders/{id}", h.GetOrder)
 	}
-	if notify != nil {
+	// Route notifikasi QRIS memakai verifier baru (non-SNAP). Handler lama
+	// hanya dipakai bila adapter pembayaran baru tidak aktif.
+	if h.Payments != nil {
+		mux.HandleFunc("POST /v1/payments/doku/notification", h.DokuNotification)
+	} else if notify != nil {
 		mux.HandleFunc("POST /v1/payments/doku/notification", notify.Serve)
 	}
 	return withRequestID(logging(cors(mux, cfg.AllowedOrigins)))
