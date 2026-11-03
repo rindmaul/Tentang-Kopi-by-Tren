@@ -22,7 +22,7 @@ func (h *Handler) Metrics(w http.ResponseWriter, r *http.Request) {
 	var (
 		jobsQueued, jobsFailed, jobsStale int
 		reviews, notifFailed, pendingLate int
-		heartbeatAge                      float64
+		heartbeatAge, backupAge           float64
 	)
 	err := h.Pool.QueryRow(ctx, `
 		SELECT
@@ -34,8 +34,10 @@ func (h *Handler) Metrics(w http.ResponseWriter, r *http.Request) {
 			(SELECT count(*) FROM payment_attempts
 			  WHERE status IN ('pending', 'unknown') AND expires_at < now()),
 			COALESCE((SELECT EXTRACT(EPOCH FROM now() - max(beat_at))
-			          FROM worker_heartbeats), 0)`).
-		Scan(&jobsQueued, &jobsFailed, &jobsStale, &reviews, &notifFailed, &pendingLate, &heartbeatAge)
+			          FROM worker_heartbeats), 0),
+			COALESCE((SELECT EXTRACT(EPOCH FROM now() - max(finished_at))
+			          FROM backup_runs WHERE status = 'success'), -1)`).
+		Scan(&jobsQueued, &jobsFailed, &jobsStale, &reviews, &notifFailed, &pendingLate, &heartbeatAge, &backupAge)
 	if err != nil {
 		writeError(w, r, http.StatusServiceUnavailable, "metrics_unavailable", "metrik tidak tersedia")
 		return
@@ -62,4 +64,5 @@ func (h *Handler) Metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# HELP kopi_email_failed Notifikasi gagal.\n# TYPE kopi_email_failed gauge\nkopi_email_failed %d\n", notifFailed)
 	fmt.Fprintf(w, "# HELP kopi_payments_past_deadline Pembayaran pending melewati batas.\n# TYPE kopi_payments_past_deadline gauge\nkopi_payments_past_deadline %d\n", pendingLate)
 	fmt.Fprintf(w, "# HELP kopi_worker_heartbeat_age_seconds Umur heartbeat worker terakhir.\n# TYPE kopi_worker_heartbeat_age_seconds gauge\nkopi_worker_heartbeat_age_seconds %.1f\n", heartbeatAge)
+	fmt.Fprintf(w, "# HELP kopi_backup_age_seconds Umur backup sukses terakhir; -1 bila belum ada.\n# TYPE kopi_backup_age_seconds gauge\nkopi_backup_age_seconds %.0f\n", backupAge)
 }

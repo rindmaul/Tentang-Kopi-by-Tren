@@ -53,16 +53,22 @@ func runWorker(t *testing.T, w *worker.Worker) func() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
 	go func() { result <- w.Run(ctx) }()
-	return func() error {
-		cancel()
-		select {
-		case err := <-result:
-			return err
-		case <-time.After(5 * time.Second):
-			t.Fatal("worker tidak berhenti")
-			return nil
-		}
+	var once sync.Once
+	var stopErr error
+	stop := func() error {
+		once.Do(func() {
+			cancel()
+			select {
+			case stopErr = <-result:
+			case <-time.After(15 * time.Second):
+				stopErr = context.DeadlineExceeded
+			}
+		})
+		return stopErr
 	}
+	// Pastikan worker berhenti sebelum pool test ditutup oleh cleanup.
+	t.Cleanup(func() { _ = stop() })
+	return stop
 }
 
 func TestWorkerMemprosesJobDanHeartbeat(t *testing.T) {
@@ -135,10 +141,14 @@ func TestWorkerMemulihkanLeaseBasi(t *testing.T) {
 	})
 
 	stop := runWorker(t, w)
-	waitFor(t, 5*time.Second, "job dipulihkan", func() bool { return processed.Load() == 1 })
-	if status, attempts := jobStatus(t, pool, id); status != "done" || attempts != 2 {
-		t.Fatalf("status=%s attempts=%d", status, attempts)
-	}
+	waitFor(t, 15*time.Second, "job dipulihkan", func() bool {
+		if processed.Load() != 1 {
+			return false
+		}
+		// Handler selesai lebih dulu; tunggu worker menandai job done.
+		status, attempts := jobStatus(t, pool, id)
+		return status == "done" && attempts == 2
+	})
 	if err := stop(); err != nil {
 		t.Fatalf("berhenti: %v", err)
 	}
@@ -181,7 +191,7 @@ func TestWorkerMembatasiKonkurensi(t *testing.T) {
 	})
 
 	stop := runWorker(t, w)
-	waitFor(t, 10*time.Second, "semua job selesai", func() bool { return processed.Load() == total })
+	waitFor(t, 20*time.Second, "semua job selesai", func() bool { return processed.Load() == total })
 	if got := maxActive.Load(); got > 2 {
 		t.Fatalf("konkurensi maksimal %d, mau <= 2", got)
 	}

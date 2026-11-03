@@ -50,3 +50,7 @@ fi
 find "$HOUR_DIR" -type f -name '*.enc*' -mtime +7 -delete
 find "$DAILY_DIR" -type f -name '*.enc*' -mtime +30 -delete
 echo "[$(date -u +%FT%TZ)] backup selesai: $ENC"
+
+# Catat backup sukses agar umur backup dapat dipantau.
+SIZE="$(wc -c < "$ENC" | tr -d ' ')"
+psql -v ON_ERROR_STOP=1 -c "INSERT INTO backup_runs (finished_at, size_bytes, status) VALUES (now(), $SIZE, 'success')"

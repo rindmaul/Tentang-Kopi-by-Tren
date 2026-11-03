@@ -86,7 +86,8 @@ docker compose run --rm -e PGHOST=postgres -e PGDATABASE=kopi_restore \
 
 Bukti drill lokal 3 November 2026 (dataset 100.136 reservasi): backup 15 MB
 selesai 1,7 detik; restore 3,5 detik; jumlah reservasi, payment attempt, dan
-`schema_version=8` identik dengan sumber.
+`schema_version=9` identik dengan sumber. Setiap backup sukses tercatat di
+tabel `backup_runs`.
 
 ## Rollback
 
@@ -102,11 +103,16 @@ Metrik Prometheus di `/metrics` (hanya jaringan internal):
 - `kopi_db_pool_connections`, `kopi_db_pool_acquire_total`
 - `kopi_jobs{state=queued|failed|stale}`
 - `kopi_payment_reviews`, `kopi_email_failed`, `kopi_payments_past_deadline`
-- `kopi_worker_heartbeat_age_seconds`, `kopi_uptime_seconds`
+- `kopi_worker_heartbeat_age_seconds`, `kopi_backup_age_seconds`, `kopi_uptime_seconds`
 
-Alert minimum: worker heartbeat > 120 detik, job stale > 10 menit, email gagal
-naik, payment review > 0, dan backup tidak bertambah > 2 jam (cek eksternal
-terhadap remote, karena API tidak mengetahui status backup).
+Aturan alert siap pakai ada di `deploy/alerts.yml`: worker berhenti, job
+stale/gagal menumpuk, payment review, email gagal, pembayaran lewat deadline,
+dan backup lebih dari 2 jam (atau belum pernah ada). Scrape `/metrics` dari
+jaringan internal (mis. target Prometheus `api:8080`), bukan lewat Caddy.
+
+Backup sukses menulis baris `backup_runs`, sehingga API dapat menghitung
+`kopi_backup_age_seconds`. Verifikasi berkala file di remote tetap dilakukan
+karena isi remote tidak diketahui API.
 
 ## Batasan yang diketahui
 

@@ -54,5 +54,9 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 	} else if notify != nil {
 		mux.HandleFunc("POST /v1/payments/doku/notification", notify.Serve)
 	}
-	return withRequestID(logging(cors(mux, cfg.AllowedOrigins)))
+	var handler http.Handler = logging(cors(mux, cfg.AllowedOrigins))
+	if h.RequestDeadline > 0 {
+		handler = withRequestDeadline(handler)
+	}
+	return withRequestID(handler)
 }

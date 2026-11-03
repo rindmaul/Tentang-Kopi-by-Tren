@@ -24,17 +24,18 @@ import (
 
 // Handler adalah kumpulan handler yang dipakai router.
 type Handler struct {
-	Pool           *pgxpool.Pool
-	StartedAt      time.Time
-	Catalog        catalog.Repository
-	Orders         OrderCreator
-	Reservations   *reservation.Service
-	Sessions       *session.Store
-	Payments       *payment.Service
-	Admin          *admin.Service
-	SecureCookies  bool
-	AllowedOrigins []string
-	Log            *slog.Logger
+	Pool            *pgxpool.Pool
+	StartedAt       time.Time
+	RequestDeadline time.Duration
+	Catalog         catalog.Repository
+	Orders          OrderCreator
+	Reservations    *reservation.Service
+	Sessions        *session.Store
+	Payments        *payment.Service
+	Admin           *admin.Service
+	SecureCookies   bool
+	AllowedOrigins  []string
+	Log             *slog.Logger
 }
 
 // log mengembalikan logger yang selalu bisa dipakai.

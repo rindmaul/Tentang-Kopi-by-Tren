@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,10 @@ import (
 
 func TestMetricsMenyajikanAgregat(t *testing.T) {
 	pool := testsupport.New(t)
+	if _, err := pool.Exec(context.Background(),
+		"INSERT INTO backup_runs (finished_at, size_bytes, status) VALUES (now() - interval '1 hour', 1024, 'success')"); err != nil {
+		t.Fatalf("backup run: %v", err)
+	}
 	h := &httpapi.Handler{
 		Pool:      pool,
 		StartedAt: time.Now().Add(-time.Minute),
@@ -37,10 +42,14 @@ func TestMetricsMenyajikanAgregat(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(res.Body)
 	body := string(raw)
-	for _, want := range []string{"kopi_up 1", "kopi_db_pool_connections", "kopi_jobs", "kopi_worker_heartbeat_age_seconds", "kopi_payment_reviews"} {
+	for _, want := range []string{"kopi_up 1", "kopi_db_pool_connections", "kopi_jobs",
+		"kopi_worker_heartbeat_age_seconds", "kopi_payment_reviews", "kopi_backup_age_seconds"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrik tidak memuat %q", want)
 		}
+	}
+	if !strings.Contains(body, "kopi_backup_age_seconds 3") {
+		t.Errorf("umur backup tidak dihitung: %s", body)
 	}
 }
 

@@ -801,3 +801,12 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BARU §Docs/HANDOFF.md§:** status fase, daftar kredensial yang dibutuhkan, tabel environment, alur data reservasi→pembayaran→email, referensi API (cookie/CSRF/idempotency/status/error), tugas harian staf, tabel diagnosis, bukti pengujian terakhir, batasan/risiko, dan langkah serah terima.
 - **Dokumen pendukung yang sudah ada:** §Docs/DEPLOY.md§ (deploy/backup/restore/rollback/monitoring), §Docs/performance.md§ (beban + rencana query), §openapi/openapi.yaml§ + tipe hasil generate, §AIMEMORY.md§ sebagai catatan keputusan.
 - **Status akhir:** fase 0–11 dan 14 selesai; fase 12 artefak + smoke lokal + restore drill lulus tetapi eksekusi VPS belum; fase 13 terblokir menunggu kredensial DOKU sandbox asli dan hostname HTTPS publik.
+
+### 11.16 Pengerasan pasca-Fase 12 (3 November 2026)
+
+- **Deadline request 350 ms:** middleware baru membatalkan context dan mengembalikan 503 `request_timeout` bila handler belum menulis apa pun. Middleware diaktifkan lewat `Handler.RequestDeadline` dan hanya dipasang `cmd/api` (350 ms); test tidak terkena agar uji konkurensi tidak flaky. Caddy membatasi `response_header_timeout 450ms` untuk upstream API.
+- **Monitoring backup:** migrasi 000009 menambah `backup_runs`; skrip backup mencatat setiap backup sukses. `/metrics` sekarang mengekspos `kopi_backup_age_seconds` (-1 bila belum ada). Aturan alert siap pakai di `deploy/alerts.yml` (worker berhenti, job stale/gagal, payment review, email gagal, pembayaran lewat deadline, backup > 2 jam).
+- **Drill ulang:** migrasi 000009 diterapkan; backup 14,8 MB + restore 100.136 reservasi, `schema_version=9`, baris `backup_runs` tercatat.
+- **E2E dengan deadline aktif:** admin flow OK; reservation flow OK (`TK-1103-USV`) dengan 2 email capture accepted. Deadline 350 ms tidak mengganggu alur nyata.
+- **Test harness worker diperbaiki:** `runWorker` kini idempoten + cleanup, menunggu job berstatus `done` (bukan hanya handler selesai), dan timeout uji diperlonggar agar stabil di bawah beban paralel.
+- **QA:** seluruh `go test ./...` hijau (termasuk uji 50 permintaan satu slot dan pemulihan lease), `go vet` bersih, frontend typecheck/lint/format hijau.
