@@ -1,24 +1,207 @@
 # Tentang Kopi by TREN
 
-Situs kedai kopi di Tangerang Selatan dengan reservasi meeting room berbasis
-PostgreSQL dan pembayaran QRIS DOKU (sandbox). Reservasi, harga, ketersediaan,
-pembayaran, email, dan dashboard staf ditangani backend Go; frontend Next.js
-hanya menampilkan data server dan tidak pernah membuat payload pembayaran.
+Situs kedai kopi di Tangerang Selatan sekaligus sistem reservasi meeting room
+berbasis PostgreSQL dan QRIS DOKU (sandbox). Frontend Next.js hanya
+menampilkan data dari backend Go: harga, ketersediaan, status pembayaran, dan
+QR seluruhnya berasal dari server.
 
-Status: aplikasi siap sandbox, tetapi **transaksi QRIS DOKU asli belum
-diverifikasi** (Fase 13 menunggu kredensial). Deployment VPS belum dieksekusi;
-artefak dan drill lokal sudah tersedia.
+**Status rilis:** aplikasi siap sandbox. Transaksi QRIS DOKU asli dan deployment
+VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 
-## Stack
+## Daftar isi
 
-- Next.js 16 (App Router), React 19, TypeScript, CSS Modules.
-- Go 1.25.7, net/http, pgx/v5, golang-migrate.
-- PostgreSQL 18 di produksi (14 untuk pengembangan lokal).
-- Caddy, Docker Compose, image non-root, backup terenkripsi.
+- [Ringkasan fitur](#ringkasan-fitur)
+- [Alur reservasi dan pembayaran](#alur-reservasi-dan-pembayaran)
+- [Dashboard staf](#dashboard-staf)
+- [Notifikasi email](#notifikasi-email)
+- [Keamanan dan konsistensi data](#keamanan-dan-konsistensi-data)
+- [API](#api)
+- [Operasional dan deployment](#operasional-dan-deployment)
+- [Menjalankan lokal](#menjalankan-lokal)
+- [Pengujian](#pengujian)
+- [Struktur repositori](#struktur-repositori)
+- [Status fase dan batasan](#status-fase-dan-batasan)
 
-## Mulai lokal
+## Ringkasan fitur
 
-Prasyarat: Go 1.25.7 (lewati lewat `GOTOOLCHAIN`), Node 24, PostgreSQL lokal.
+### Situs publik
+
+- Beranda, Menu, Tentang, Galeri Kopi, Kontak, dan Meeting Room.
+- Katalog menu dan data lokasi dibaca dari API Go, bukan salinan statis di
+  frontend.
+- Tampilan responsif, hero/cangkah 3D yang sudah ada dipertahankan, dukungan
+  reduced motion dan fallback tanpa WebGL.
+- Metadata noindex untuk prototipe; tidak ada CMS atau checkout umum.
+
+### Reservasi meeting room
+
+- Wizard empat langkah: pilih jadwal → isi detail → tinjau harga → QR/tiket.
+- Ketersediaan per slot dihitung dari klaim aktif dan blokir staf.
+- Jendela pemesanan: besok sampai 60 hari ke depan, zona Asia/Jakarta.
+- Satu paket rilis ini: **Meeting Room 2 Jam**; jam mulai harus bulat dan
+  reservasi selesai sebelum jam tutup hari itu.
+- Harga dihitung server: paket, minuman, plakat, dan tambahan tervalidasi.
+  Frontend tidak pernah mengirim atau menentukan total.
+- Quote berlaku **2 menit**, menyimpan snapshot paket dan revisi konfigurasi.
+- Reservasi memakai **Idempotency-Key**; retry tidak menggandakan data.
+- Satu sesi tamu hanya boleh punya satu reservasi belum dibayar (constraint DB).
+- Slot dikunci dengan constraint eksklusif PostgreSQL; 50 permintaan bersamaan
+  pada satu slot menghasilkan tepat satu pemenang.
+- Batas pembayaran **15 menit** (+2 menit grace); worker menandai reservasi
+  kedaluwarsa dan melepas klaim.
+- Tiket berisi kode, jadwal, status, dan QR; halaman memantau status dan dapat
+  meminta refresh QR.
+
+### Pembayaran QRIS
+
+- Adapter DOKU non-SNAP: token B2B RSA-SHA256, generate/query QRIS, signature
+  SNAP HMAC-SHA512, dan verifier callback terpisah (HMAC-SHA256 non-SNAP).
+- Callback menggunakan path tetap `/v1/payments/doku/notification`.
+- Nominal dan merchant diverifikasi sebelum bukti diterapkan.
+- Hasil ambigu dari provider ditandai `unknown`, tidak dianggap sukses.
+- Webhook masuk ke inbox idempoten; event ganda/balapan menghasilkan satu
+  keputusan.
+- Rekonsiliasi manual dan otomatis tersedia; pembayaran telat saat slot sudah
+  hilang masuk ke `payment_review` untuk diputuskan staf.
+- QR dirender lokal dari payload DOKU; browser tidak dapat membuat payload
+  pembayaran sendiri.
+- Mode `mock` hanya untuk development/test dan tidak pernah aktif di produksi;
+  endpoint DOKU produksi ditolak konfigurasi.
+
+### Dashboard staf
+
+- Login tanpa pendaftaran publik; akun dibuat lewat CLI operator.
+- Kata sandi Argon2id (parameter eksplisit, verifikasi constant-time).
+- Sesi cookie `tk_admin` HttpOnly, SameSite=Lax, Secure di produksi; idle 30
+  menit dan absolut 8 jam.
+- CSRF untuk semua mutasi, rotasi token pada sesi, same-origin + allowlist
+  origin untuk reverse proxy.
+- Rate limit login 5 kegagalan per 5 menit per IP+email.
+- Daftar reservasi dengan filter tanggal/status dan cursor pagination.
+- Detail reservasi: data tamu, item, bukti pembayaran, dan jejak audit.
+- Aksi staf:
+  - batalkan reservasi (alasan + versi, melepas klaim, membuat tugas refund
+    bila sudah dibayar);
+  - konfirmasi pembayaran telaah (wajib bukti sukses terverifikasi dan slot
+    berhasil diambil ulang);
+  - minta rekonsiliasi;
+  - buat/hapus blokir jadwal;
+  - catat refund manual dengan batas akumulasi;
+  - kirim ulang email gagal.
+- Semua mutasi menulis `audit_log` (aktor, alasan, sebelum/sesudah) dalam
+  transaksi yang sama.
+- User interface: `/admin`, `/admin/login`, `/admin/reservations/[id]`,
+  `/admin/blocks`, `/admin/reviews`, `/admin/emails`.
+
+### Notifikasi email
+
+- Email dibuat dari snapshot reservasi yang sudah commit, bukan dari request
+  browser.
+- Template v1: struk pelanggan, alert staf reservasi baru, alert telaah
+  pembayaran, dan tugas refund.
+- Pengiriman lewat job durabel; kegagalan email tidak mengubah status
+  pembayaran atau reservasi.
+- Provider: `capture` (file JSON untuk lokal/test) dan `resend`; `disabled`
+  menandai notifikasi tanpa retry tanpa akhir.
+- Idempotency key stabil per notifikasi + delivery intent; retry otomatis tidak
+  menduplikasi email, kirim ulang manual membuat intent baru.
+- Status pengiriman, jumlah percobaan, provider message id, dan error terakhir
+  tersimpan dan terlihat di dashboard.
+
+### Operasional
+
+- Migrasi SQL berversi (9 migrasi) dan seed idempoten.
+- API dan worker terpisah; worker menangani pembuatan QR, inbox webhook,
+  rekonsiliasi, expiry, dan email dengan lease/heartbeat.
+- Graceful shutdown, konfigurasi tervalidasi saat start, dan mode eksplisit.
+- Metrik internal `/metrics` untuk pool DB, job, payment review, email gagal,
+  pembayaran lewat deadline, heartbeat worker, dan umur backup.
+- Aturan alert Prometheus di `deploy/alerts.yml`.
+- Backup terenkripsi tiap jam, retensi 7 hari hourly/30 hari daily, wajib
+  off-site; skrip restore dan smoke test tersedia.
+- Deadline request API 350 ms; proxy Caddy 450 ms.
+
+## Alur reservasi dan pembayaran
+
+```
+Browser                 API Go                    PostgreSQL / Worker
+   |  guest-session       |                              |
+   |--------------------->|  cookie tk_guest + CSRF      |
+   |  availability        |                              |
+   |--------------------->|  klaim aktif + blokir        |
+   |  quote               |                              |
+   |--------------------->|  harga server + snapshot     |
+   |  create reservation  |                              |
+   |--------------------->|  klaim slot (EXCLUDE)        |
+   |                      |  quote hangus + attempt      |
+   |                      |  job payment_generate ------>|
+   |  poll status/QR      |                              |  DOKU generate
+   |<---------------------|                              |  simpan QR
+   |                      |<---------- webhook/reconcile |
+   |                      |  bukti + konfirmasi + email   |
+   |  confirmed + tiket   |                              |
+```
+
+Status reservasi: `awaiting_payment`, `confirmed`, `payment_review`,
+`expired`, `cancelled`, `payment_failed`.
+
+Status pembayaran: `unpaid`, `pending`, `paid`, `failed`, `expired`,
+`unknown`, `review`.
+
+## Keamanan dan konsistensi data
+
+- PostgreSQL adalah sumber kebenaran; tidak ada fallback in-memory.
+- Harga, ketersediaan, dan status tidak pernah dipercaya dari klien.
+- Klaim slot memakai `EXCLUDE USING gist` sehingga double-booking ditolak
+  database, bukan hanya dicek aplikasi.
+- Idempotency key disimpan dalam transaksi yang sama dengan reservasi.
+- Quote dikonsumsi tepat sekali; replay mengembalikan reservasi yang sama.
+- Transaksi memakai row lock/constraint; statement dan lock timeout dibatasi.
+- Cookie sesi HttpOnly; token sesi hanya disimpan sebagai hash.
+- CSRF wajib untuk mutasi tamu dan staf.
+- Audit staf menyimpan aktor, aksi, alasan, dan perubahan.
+- Metrics dan database tidak diekspos publik; Caddy mengembalikan 404 untuk
+  `/metrics`.
+- Rahasia tidak masuk Git; `deploy/.env` dan `deploy/secrets/*` di-ignore.
+
+## API
+
+- Kontrak OpenAPI 3.1: `openapi/openapi.yaml` — 28 path, 30 operasi, 57 skema.
+- Tipe TypeScript dihasilkan dengan `npm run api:types`; CI dapat memeriksa
+  dengan `npm run api:types:check`.
+- Error konsisten: `{"error":{"code","message","fields?","requestId"}}`.
+
+Kelompok endpoint utama:
+
+| Area       | Endpoint                                                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Katalog    | `GET /v1/menu`, `GET /v1/site`                                                                                                                                                                                           |
+| Sesi tamu  | `POST /v1/guest-session`                                                                                                                                                                                                 |
+| Reservasi  | `GET /v1/reservation-config`, `GET /v1/availability`, `POST /v1/reservation-quotes`, `POST /v1/reservations`, `GET /v1/reservations/{id}`, `POST /v1/reservations/{id}/payment-refresh`                                  |
+| Pembayaran | `POST /v1/payments/doku/notification`                                                                                                                                                                                    |
+| Staf       | `/v1/admin/login`, `/v1/admin/session`, `/v1/admin/reservations*`, `/v1/admin/blocks*`, `/v1/admin/payment-reviews`, `/v1/admin/payments/{id}/refunds`, `/v1/admin/email-failures`, `/v1/admin/notifications/{id}/retry` |
+| Operasi    | `GET /healthz`, `GET /metrics` (internal)                                                                                                                                                                                |
+
+## Operasional dan deployment
+
+Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
+[Docs/HANDOFF.md](Docs/HANDOFF.md).
+
+- Docker Compose: PostgreSQL 18, migrate satu kali, api, worker, web, Caddy,
+  backup. Build image di luar runtime, user non-root.
+- Caddy menangani HTTPS/ACME, meneruskan `/v1/*` tanpa mengubah path.
+- Migrasi: `go run ./cmd/migrate up`.
+- Seed: `go run ./cmd/seed`.
+- CLI staf: `cmd/admin create|reset-password|list`.
+- Backup: `deploy/backup/backup.sh`; restore: `deploy/restore.sh`; smoke:
+  `deploy/smoke.sh`.
+- Worker jobs: `payment_generate`, `webhook_process`, `payment_reconcile`,
+  `email_send`, plus sweeper expiry/rekonsiliasi.
+
+## Menjalankan lokal
+
+Prasyarat: Go 1.25.7, Node 24, PostgreSQL lokal (skrip menyediakan kluster
+tanpa root di port 55432).
 
 ```bash
 scripts/dev-db.sh start
@@ -28,72 +211,110 @@ export GOTOOLCHAIN=go1.25.7
 go run ./cmd/migrate up
 go run ./cmd/seed
 
+ADMIN_PASSWORD='rahasia-staf-123' go run ./cmd/admin create --email staf@toko.id
+
 # terminal terpisah
 go run ./cmd/api       # :8080
 go run ./cmd/worker    # job pembayaran/email
 
-# akun staf (tidak ada pendaftaran publik)
-ADMIN_PASSWORD='rahasia-staf-123' go run ./cmd/admin create --email staf@toko.id
-```
-
-Frontend:
-
-```bash
+cd ..
 cp .env.example .env.local   # BACKEND_URL=http://127.0.0.1:8080
 npm ci
 npm run dev                  # http://localhost:3000
 ```
 
-Pembayaran lokal memakai `PAYMENT_MODE=mock`. Email lokal memakai
-`EMAIL_PROVIDER=capture` dan ditulis ke `EMAIL_CAPTURE_DIR`.
+Variabel lokal penting:
 
-## Pemeriksaan
+| Variabel            | Nilai lokal                                         |
+| ------------------- | --------------------------------------------------- |
+| `APP_ENV`           | `development`                                       |
+| `PAYMENT_MODE`      | `mock`                                              |
+| `EMAIL_PROVIDER`    | `capture`                                           |
+| `EMAIL_CAPTURE_DIR` | `./.email-capture`                                  |
+| `ALLOWED_ORIGINS`   | `http://localhost:3100` saat memakai build produksi |
+
+Admin: http://localhost:3000/admin — login dengan akun yang dibuat CLI.
+
+## Pengujian
 
 ```bash
 cd backend
 TEST_DATABASE_URL='postgres://kopi@127.0.0.1:55432/kopi_test?sslmode=disable' \
   GOTOOLCHAIN=go1.25.7 go test ./... -count=1
+GOTOOLCHAIN=go1.25.7 go vet ./...
 
-npm run typecheck && npm run lint && npm run format:check && npm test
-npm run test:reservation   # butuh API+web+DB
-npm run test:admin         # butuh akun staf
+cd ..
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+
+# butuh stack lokal berjalan
+npm run test:reservation
+npm run test:admin
+
+# uji beban (dataset 100 ribu)
+cd backend
+DATABASE_URL=... go run ./cmd/loadtest -mode seed -count 100000
+go run ./cmd/loadtest -mode run -base http://127.0.0.1:8080 -rps 50 -duration 60s
 ```
 
-Uji beban dan laporan performa: lihat [Docs/performance.md](Docs/performance.md).
+Hasil terakhir yang tercatat:
 
-## Deployment
+- Seluruh `go test ./...` hijau, termasuk 50 permintaan satu slot dan pemulihan
+  lease worker; `go vet` bersih.
+- Frontend typecheck, lint, format, dan build hijau.
+- E2E pelanggan dan staf lulus terhadap build produksi + PostgreSQL + mock
+  gateway.
+- Beban lokal 50 rps: p99 9,6 ms, 0 error; 200 rps: p99 8,7 ms, 0 error.
+- Restore drill 100.136 reservasi: backup 14,8 MB, restore 3,5 detik, jumlah
+  baris dan `schema_version=9` identik.
 
-Ikuti [Docs/DEPLOY.md](Docs/DEPLOY.md). Ringkasnya:
+Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 
-```bash
-cp deploy/.env.example deploy/.env   # isi rahasia
-cd deploy && docker compose build && docker compose up -d
-BASE_URL=https://domain sh smoke.sh
-```
+## Struktur repositori
+
+- `src/app` — halaman publik, wizard `/meeting-room/reservasi`, dashboard
+  `/admin`.
+- `src/lib` — klien API, tipe OpenAPI, draft dan aturan tampilan reservasi.
+- `src/components` — header, footer, komponen visual yang sudah ada.
+- `backend/cmd` — `api`, `worker`, `migrate`, `seed`, `admin`, `loadtest`.
+- `backend/internal` — catalog, reservation, payment, qris, email, admin,
+  jobs, worker, httpapi, session.
+- `backend/migrations` — 9 migrasi SQL.
+- `deploy` — Compose, Caddy, backup/restore, smoke, alert.
+- `tests` — e2e Playwright reservasi dan dashboard staf.
+- `openapi` — kontrak API dan skrip generator tipe.
+
+## Status fase dan batasan
+
+| Fase | Status                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------- |
+| 0–8  | Selesai: baseline, kontrak, database, katalog, reservasi, worker, adapter DOKU, pembayaran, integrasi pelanggan |
+| 9    | Selesai: autentikasi staf, aksi teraudit, dashboard                                                             |
+| 10   | Selesai: email durabel, template, retry, capture                                                                |
+| 11   | Selesai: uji beban 100 ribu, indeks, uji DB mati                                                                |
+| 12   | Artefak siap + smoke Caddy + restore drill lokal; **eksekusi VPS belum**                                        |
+| 13   | **Terblokir**: menunggu akun/kredensial DOKU sandbox asli                                                       |
+| 14   | Selesai: README, runbook, dokumentasi handoff                                                                   |
+
+Batasan yang diketahui:
+
+- Belum ada transaksi QRIS DOKU asli; jangan memberi label “DOKU sandbox
+  verified”.
+- Deployment VPS, HTTPS/ACME, dan backup ke remote nyata belum dijalankan.
+- Pengiriman Resend belum diverifikasi dengan akun nyata; yang diuji adalah
+  capture dan kontrak HTTP.
+- Refund hanya catatan manual, bukan transfer otomatis.
+- Satu VPS tanpa HA; image belum dipin digest immutable.
+- Tidak ada rate limit HTTP umum; baru login staf yang dibatasi.
+- WhatsApp, CMS, dan pembayaran selain QRIS di luar cakupan rilis.
 
 ## Dokumentasi
 
-- [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD dan batasan rilis.
-- [AIMEMORY.md](AIMEMORY.md) — catatan keputusan dan status tiap fase.
-- [Docs/HANDOFF.md](Docs/HANDOFF.md) — runbook operator, API, diagnosis.
+- [AIMEMORY.md](AIMEMORY.md) — keputusan, status, dan bukti per fase.
+- [Docs/HANDOFF.md](Docs/HANDOFF.md) — runbook operator dan diagnosis.
 - [Docs/DEPLOY.md](Docs/DEPLOY.md) — deployment, backup, restore, rollback.
-- [Docs/performance.md](Docs/performance.md) — hasil uji beban dan rencana query.
-- [openapi/openapi.yaml](openapi/openapi.yaml) — kontrak API (28 path, 30 operasi).
-
-## Struktur
-
-- `src/app` — halaman publik, wizard reservasi, dashboard `/admin`.
-- `src/lib` — klien API, tipe hasil generate OpenAPI, draft reservasi.
-- `backend/cmd` — `api`, `worker`, `migrate`, `admin`, `seed`, `loadtest`.
-- `backend/internal` — domain reservasi, pembayaran, QRIS, email, admin, worker.
-- `backend/migrations` — 8 migrasi SQL.
-- `deploy` — Compose, Caddy, backup/restore, smoke test.
-- `tests` — e2e Playwright reservasi dan dashboard staf.
-
-## Batasan
-
-- Hanya DOKU sandbox; endpoint produksi ditolak konfigurasi.
-- Fase 13 (transaksi QRIS asli) belum dijalankan.
-- Deployment VPS/HTTPS/backup off-site belum dieksekusi.
-- Satu VPS tanpa HA; refund hanya catatan manual, bukan transfer otomatis.
-- WhatsApp di luar cakupan rilis.
+- [Docs/performance.md](Docs/performance.md) — uji beban dan rencana query.
+- [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD rilis.
+- [openapi/openapi.yaml](openapi/openapi.yaml) — kontrak API.
