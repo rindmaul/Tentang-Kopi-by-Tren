@@ -8,24 +8,16 @@ import {
   MinusIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
+import type { QuoteItem } from "@/lib/api-types";
+import { formatIDR } from "@/lib/reservation-client";
 import {
-  rupiah,
-  type MenuCategory,
-  type MenuItem,
-} from "@/content/reservation-data";
-import { meetingPackage } from "@/content/reservation";
-import {
-  bookingWindow,
-  extrasTotal,
-  groupCount,
   isoDate,
   longDate,
   parseDate,
   total,
   type Counts,
-  type Extra,
   type Step,
-} from "./booking";
+} from "@/lib/reservation-draft";
 import s from "./reservasi.module.css";
 
 export function SectionTitle({
@@ -75,18 +67,20 @@ export function Steps({ current }: { current: Step }) {
 
 const weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
+// Calendar hanya membatasi tanggal sesuai jendela dari server.
 export function Calendar({
-  today,
+  min,
+  max,
   value,
   onChange,
 }: {
-  today: string;
+  min: string;
+  max: string;
   value: string;
   onChange: (date: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
-  if (!today) return <div className={s.calendarSkeleton} />;
-  const { min, max } = bookingWindow(today);
+  if (!min || !max) return <div className={s.calendarSkeleton} />;
   const base = parseDate(min);
   const first = new Date(base.getFullYear(), base.getMonth() + offset, 1);
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -155,6 +149,13 @@ export function Calendar({
   );
 }
 
+export type PickerItem = {
+  id: string;
+  name: string;
+  price?: number;
+  note?: string;
+};
+
 export function Picker({
   items,
   counts,
@@ -163,7 +164,7 @@ export function Picker({
   priced = false,
   onChange,
 }: {
-  items: MenuItem[];
+  items: PickerItem[];
   counts: Counts;
   limit?: number;
   maxEach?: number;
@@ -179,7 +180,9 @@ export function Picker({
           <li key={item.id} data-active={qty > 0 || undefined}>
             <span>
               {item.name}
-              {priced && <small>{rupiah(item.price)}</small>}
+              {priced && item.price !== undefined && (
+                <small>{formatIDR(item.price)}</small>
+              )}
               {!priced && item.note && <small>{item.note}</small>}
             </span>
             <div className={s.stepper}>
@@ -214,7 +217,7 @@ export function GroupTabs({
   value,
   onChange,
 }: {
-  groups: MenuCategory[];
+  groups: { id: string; label: string; items: { id: string }[] }[];
   counts: Counts;
   value: string;
   onChange: (id: string) => void;
@@ -222,7 +225,10 @@ export function GroupTabs({
   return (
     <div className={s.chips}>
       {groups.map((group) => {
-        const n = groupCount(group, counts);
+        const n = group.items.reduce(
+          (sum, item) => sum + (counts[item.id] ?? 0),
+          0,
+        );
         return (
           <button
             key={group.id}
@@ -239,39 +245,47 @@ export function GroupTabs({
   );
 }
 
+// PriceLines menampilkan rincian otoritatif dari server (quote atau reservasi).
 export function PriceLines({
-  extras,
+  packageLabel,
+  packagePrice,
+  includedLabel,
+  items,
+  total,
   totalLabel = "Total",
 }: {
-  extras: Extra[];
+  packageLabel: string;
+  packagePrice: number;
+  includedLabel: string;
+  items: QuoteItem[];
+  total: number;
   totalLabel?: string;
 }) {
   return (
     <div className={s.prices}>
       <dl>
         <div>
-          <dt>Paket Area Lantai {meetingPackage.floor}</dt>
-          <dd>{rupiah(meetingPackage.price)}</dd>
+          <dt>{packageLabel}</dt>
+          <dd>{formatIDR(packagePrice)}</dd>
         </div>
         <div className={s.muted}>
-          <dt>
-            {meetingPackage.drinks} minuman · {meetingPackage.platters} piring
-            platter
-          </dt>
+          <dt>{includedLabel}</dt>
           <dd>Termasuk</dd>
         </div>
-        {extras.map((e) => (
-          <div key={e.name}>
-            <dt>
-              {e.qty}× {e.name}
-            </dt>
-            <dd>{rupiah(e.price * e.qty)}</dd>
-          </div>
-        ))}
+        {items
+          .filter((item) => item.chargedQuantity > 0)
+          .map((item) => (
+            <div key={`${item.selection}-${item.itemId}`}>
+              <dt>
+                {item.chargedQuantity}× {item.name}
+              </dt>
+              <dd>{formatIDR(item.lineTotal)}</dd>
+            </div>
+          ))}
       </dl>
       <p className={s.grandTotal}>
         <span>{totalLabel}</span>
-        <strong>{rupiah(meetingPackage.price + extrasTotal(extras))}</strong>
+        <strong>{formatIDR(total)}</strong>
       </p>
     </div>
   );

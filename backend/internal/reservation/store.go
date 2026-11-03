@@ -272,6 +272,21 @@ func decodeRequest(raw []byte) (Request, error) {
 	return req, nil
 }
 
+// decodePackage membaca package_snapshot yang disimpan sebagai objek datar
+// (bukan dibungkus pricing). Memakai decodePricing untuk snapshot adalah bug:
+// hasilnya nol tanpa error.
+func decodePackage(raw []byte) (Package, error) {
+	var doc packageDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return Package{}, fmt.Errorf("decode snapshot paket: %w", err)
+	}
+	return Package{
+		ID: doc.ID, Price: doc.Price, Currency: doc.Currency,
+		DurationMinutes: doc.DurationMinutes, MaxGuests: doc.MaxGuests,
+		IncludedDrinks: doc.IncludedDrinks, IncludedPlatters: doc.IncludedPlatters,
+	}, nil
+}
+
 func decodePricing(raw []byte) (Package, []Line, error) {
 	var doc pricingDoc
 	if err := json.Unmarshal(raw, &doc); err != nil {

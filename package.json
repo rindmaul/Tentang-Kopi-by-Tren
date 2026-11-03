@@ -13,13 +13,15 @@
     "test": "node --test tests/content.test.mjs",
     "test:e2e": "node tests/browser.mjs",
     "api:types": "node scripts/gen-api-types.mjs",
-    "api:types:check": "node scripts/gen-api-types.mjs --check"
+    "api:types:check": "node scripts/gen-api-types.mjs --check",
+    "test:reservation": "node tests/reservation-flow.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.0",
     "gsap": "^3.15.0",
     "html-to-image": "^1.11.13",
     "next": "16.3.5",
+    "qrcode": "^1.5.4",
     "react": "19.2",
     "react-dom": "19.2",
     "three": "^0.186.0"
@@ -28,6 +30,7 @@
     "@axe-core/playwright": "^4.10.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.186.0",

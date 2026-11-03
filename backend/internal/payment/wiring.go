@@ -20,6 +20,21 @@ const NotificationPath = "/v1/payments/doku/notification"
 // Mengembalikan (nil, nil) bila pembayaran berjalan dalam mode mock: tidak ada
 // adapter DOKU, sehingga route notifikasi juga tidak dipasang.
 func NewFromConfig(cfg config.Config, pool *pgxpool.Pool) (*Service, error) {
+	if cfg.Payment.Mode == config.PaymentModeMock {
+		// Mode mock hanya untuk lokal/test. Di produksi tidak ada gateway:
+		// lebih baik pembayaran mati daripada menerima QR palsu.
+		if cfg.IsProduction() {
+			return nil, nil
+		}
+		return &Service{
+			Pool:           pool,
+			Gateway:        NewMockGateway(),
+			ClientID:       "mock",
+			Clock:          time.Now,
+			GraceMinutes:   cfg.Reservations.GraceMinutes,
+			PaymentMinutes: cfg.Reservations.PaymentMinutes,
+		}, nil
+	}
 	if !cfg.PaymentEnabled() {
 		return nil, nil
 	}

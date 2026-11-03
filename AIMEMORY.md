@@ -576,7 +576,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 5. Worker foundation | **SELESAI** | Antrean job durabel + worker ber-lease, heartbeat, shutdown rapi |
 | 6. DOKU adapter | **SELESAI** | Token B2B, SNAP QRIS generate/query, verifikator callback non-SNAP, mock contract test |
 | 7. Financial processing | **SELESAI** | Worker QR, inbox webhook, transaksi konfirmasi, rekonsiliasi, expiry |
-| 8. Customer integration | belum mulai | |
+| 8. Customer integration | **SELESAI** | Wizard server-driven, QR DOKU, polling, tiket server; e2e browser lulus |
 | 9. Staff dashboard | belum mulai | |
 | 10. Notifications | belum mulai | |
 | 11. Performance and failure testing | belum mulai | |
@@ -711,3 +711,22 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **BERUBAH worker:** handler `payment_generate`, `webhook_process`, `payment_reconcile` kini terdaftar; goroutine sweeper tiap 30 detik menjalankan expiry dan rekonsiliasi periodik. Mode mock tetap tidak mendaftarkan handler pembayaran.
 - **QA PASS:** 13 test payment (generate sukses/ambigu/ditolak/crash `creating`/gagal token; notifikasi sukses sekali; duplikat; request id sama body beda; nominal tidak cocok; pembayaran terlambat setelah expiry; kegagalan tidak menimpa paid; rekonsiliasi memulihkan callback hilang; expiry melepas klaim; refresh terkoaleskan) + 3 test HTTP (tanda tangan salah 401, notifikasi sah 200 lalu duplicate, refresh 403 tanpa CSRF dan 202 dengan CSRF). Seluruh paket lulus `go test ./...` dengan database; frontend PASS.
 - Catatan: `notifications` masih berstatus `queued`; pengiriman email baru fase 10. Dashboard staf untuk menindaklanjuti `payment_review` baru fase 9. Pemetaan status query DOKU sengaja konservatif sampai fixtures sandbox nyata tersedia (fase 13).
+
+### 11.10 Fase 8 — integrasi pelanggan (SELESAI, 3 November 2026)
+
+- **BERUBAH total:** alur reservasi tidak lagi memakai seed JSON di bundle pelanggan. Data harga, menu, ketersediaan, quote, dan tiket berasal dari API Go.
+  - `src/lib/api.ts`: fetch same-origin, cookie sesi, error envelope menjadi `ApiError` dengan `code`/`fields`/`requestId`.
+  - `src/lib/reservation-client.ts`: sesi tamu (retry sekali saat 401), config, menu, availability, quote, reservasi, refresh; pemetaan katalog dari `ChoiceGroup` + `/v1/menu`; `buildQuoteInput`; fase pembayaran untuk UI.
+  - `src/lib/reservation-draft.ts` menggantikan `booking.ts`: draft + validasi + helper tampilan + kalender .ics dari waktu server. Yang disimpan di browser hanya draft, id reservasi, dan idempotency key per quote.
+  - `next.config.ts` mem-proxy `/v1/*` ke `BACKEND_URL` saat variabel itu diisi (dev/e2e). Di produksi proxy tetap ditangani Caddy sehingga build tidak membutuhkan `BACKEND_URL`.
+- **Komponen ditulis ulang:** `StepSchedule` (kalender + slot dari server, slot penuh dinonaktifkan), `StepDetails` (form + platter + minuman tepat 5 + menu tambahan berharga, pratinjau total subordinate terhadap quote), `StepReview` (quote otoritatif, quote baru tepat sebelum bayar, idempotency key, QR dari `qrContent`, hitung mundur dari `serverTime`/`expiresAt`, polling 2 detik, jeda saat tab tersembunyi, refetch saat fokus, backoff, "Periksa status pembayaran", unduh QR), `StepDone` (tiket dari server, QR check-in, kalender, share, PNG), `parts` generik.
+- **BARU `QrImage`** memakai paket `qrcode` (encoder lokal, quiet zone, tanpa logo).
+- **DIHAPUS:** `DummyQris`, route publik `/api/reservasi` (pemicu email tanpa auth), tiket localStorage `tentang-kopi:reservasi-v2` (sekarang dibersihkan saat halaman dibuka dan tidak pernah dipercaya).
+- **BARU mock gateway** (`PAYMENT_MODE=mock` non-produksi): QR palsu, `Query` sukses 3 detik setelah generate. Dipakai worker untuk rekonsiliasi; TIDAK pernah aktif di `APP_ENV=production`.
+- **PERBAIKAN BUG:** `package_snapshot` didekode dengan `decodePricing` sehingga GET reservasi mengembalikan paket nol (0 minuman/0 platter). Ditambahkan `decodePackage` dan test regresi `TestGetReservasiMembawaSnapshotPaket`.
+- **QA PASS:**
+  - `TEST_DATABASE_URL=... go test ./...` hijau (termasuk test regresi paket).
+  - Frontend `typecheck`, `lint`, `format:check`, `build` hijau; route publik tinggal halaman (tanpa `/api/reservasi`).
+  - **E2E browser** (Playwright, production build + PostgreSQL + API/worker mock): jadwal -> pilih slot -> data & 5 minuman -> quote Rp500.000 -> bayar -> QR tampil -> Periksa status -> tiket `TK-1103-4V3`. Database: `confirmed/paid`, 2 notifikasi queued. Skrip permanen: `tests/reservation-flow.mjs` (`npm run test:reservation`, butuh stack berjalan).
+  - Tampilan diperiksa lewat screenshot: jadwal, tinjauan, dan konfirmasi sesuai desain gelap; slot memakai grid; paket tampil 5 minuman · 3 platter.
+- Catatan: pengiriman email masih fase 10; dashboard staf fase 9; `noscript` halaman masih memakai `site` dari `reservation-data` (server component, bukan bundle klien).

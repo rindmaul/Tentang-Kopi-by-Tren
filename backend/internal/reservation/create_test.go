@@ -134,6 +134,31 @@ func TestReservasiIdempoten(t *testing.T) {
 	}
 }
 
+// TestGetReservasiMembawaSnapshotPaket menjaga regresi: package_snapshot
+// adalah objek datar, bukan dokumen quote.
+func TestGetReservasiMembawaSnapshotPaket(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	session := f.session(t)
+	q := f.quote(t, session, 10)
+
+	created, err := f.svc.CreateReservation(ctx, session, q.ID, "key-paket")
+	if err != nil {
+		t.Fatalf("buat: %v", err)
+	}
+	fetched, err := f.svc.GetReservation(ctx, created.ID, session)
+	if err != nil {
+		t.Fatalf("baca: %v", err)
+	}
+	if fetched.Package.Price != 500_000 || fetched.Package.IncludedDrinks != 5 ||
+		fetched.Package.IncludedPlatters != 3 || fetched.Package.MaxGuests != 25 {
+		t.Fatalf("snapshot paket salah: %+v", fetched.Package)
+	}
+	if len(fetched.Items) == 0 {
+		t.Fatal("item reservasi harus terbaca")
+	}
+}
+
 func TestIdempotencyKeyBedaPayloadDitolak(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

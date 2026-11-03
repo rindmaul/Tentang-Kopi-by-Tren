@@ -298,7 +298,7 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id, ses
 		return Reservation{}, fmt.Errorf("baca reservasi: %w", err)
 	}
 
-	if res.Package, _, err = decodePricing(packageRaw); err != nil {
+	if res.Package, err = decodePackage(packageRaw); err != nil {
 		return Reservation{}, err
 	}
 	if payStatus != nil {
