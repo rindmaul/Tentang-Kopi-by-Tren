@@ -10,7 +10,8 @@ import {
   PresentationChartIcon,
   WifiHighIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { site } from "@/content/site";
+import { getSite } from "@/content/site";
+import { ContentNotice } from "@/components/ContentNotice";
 import s from "./meeting-room.module.css";
 
 export const metadata: Metadata = { title: "Meeting Room TREN" };
@@ -56,9 +57,11 @@ const spaces = [
   },
 ];
 
-export default function MeetingRoomPage() {
-  const contactHref = site.whatsapp ?? site.instagram;
-  const contactLabel = site.whatsapp
+export default async function MeetingRoomPage() {
+  const siteResult = await getSite();
+  const site = siteResult.data;
+  const contactHref = site?.whatsapp ?? site?.instagram;
+  const contactLabel = site?.whatsapp
     ? "Tanya ketersediaan via WhatsApp"
     : "Tanya ketersediaan via Instagram";
 
@@ -86,13 +89,20 @@ export default function MeetingRoomPage() {
               Reservasi sekarang
               <ArrowRightIcon size={18} aria-hidden="true" />
             </Link>
-            <a className={s.heroSecondary} href={contactHref}>
-              {contactLabel}
-              <ArrowUpRightIcon size={18} aria-hidden="true" />
-            </a>
+            {contactHref && (
+              <a className={s.heroSecondary} href={contactHref}>
+                {contactLabel}
+                <ArrowUpRightIcon size={18} aria-hidden="true" />
+              </a>
+            )}
           </div>
         </div>
       </section>
+      {!site && (
+        <div className="container">
+          <ContentNotice>{siteResult.error}</ContentNotice>
+        </div>
+      )}
 
       <section
         className={`container ${s.package}`}
@@ -163,10 +173,12 @@ export default function MeetingRoomPage() {
           <span>
             Hubungi admin untuk mengecek ketersediaan dan kebutuhan acara.
           </span>
-          <a href={contactHref}>
-            {contactLabel}
-            <ArrowUpRightIcon size={18} aria-hidden="true" />
-          </a>
+          {contactHref && (
+            <a href={contactHref}>
+              {contactLabel}
+              <ArrowUpRightIcon size={18} aria-hidden="true" />
+            </a>
+          )}
         </div>
       </section>
     </main>

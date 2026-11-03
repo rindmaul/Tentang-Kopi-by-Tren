@@ -1,0 +1,32 @@
+{
+  "menu": {
+    "count": 1,
+    "categories": [
+      {
+        "id": "kopi-dingin",
+        "label": "Ice Coffee",
+        "description": "Dingin, lembut, dan penuh pilihan rasa.",
+        "items": [
+          {
+            "id": "kopi-dingin-americano",
+            "name": "Americano",
+            "price": 17500,
+            "description": "Kopi hitam dingin dengan karakter yang tegas.",
+            "tags": ["Iced", "Coffee"],
+            "photo": { "src": "/images/menu/iced.webp", "tile": 0 },
+            "categoryId": "kopi-dingin"
+          }
+        ]
+      }
+    ]
+  },
+  "site": {
+    "name": "Tentang Kopi by TREN",
+    "address": "Ruko Allerton Lane Blok CCI No.02",
+    "instagram": "https://www.instagram.com/tentangkopibytren/",
+    "whatsapp": null,
+    "maps": null,
+    "hours": [{ "day": "Senin–Kamis", "time": "10.00–21.00" }],
+    "featuredIds": ["kopi-dingin-americano"]
+  }
+}

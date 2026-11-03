@@ -1,0 +1,1955 @@
+openapi: 3.1.0
+info:
+  title: Tentang Kopi API
+  version: 0.1.0
+  description: |
+    Kontrak API reservasi meeting room Tentang Kopi by TREN.
+
+    Aturan umum:
+    - Semua timestamp adalah RFC3339 dengan zona bisnis Asia/Jakarta.
+    - Semua uang adalah integer rupiah (tanpa desimal).
+    - Semua error memakai ErrorEnvelope: { error: { code, message, fields? }, requestId }.
+    - Kontrak ini adalah sumber tunggal tipe frontend. Tipe dihasilkan dengan
+      \`npm run api:types\`; jangan mengedit hasil generate secara manual.
+
+    Status pembayaran tidak pernah ditentukan klien. Hanya bukti pembayaran
+    terverifikasi dari gateway yang boleh menghasilkan status paid.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Development lokal
+tags:
+  - name: operasional
+    description: Kesehatan proses dan kesiapan skema database.
+  - name: publik
+    description: Katalog, identitas, dan konfigurasi reservasi.
+  - name: reservasi
+    description: Alur pelanggan dari sesi sampai tiket.
+  - name: pembayaran
+    description: Callback gateway dan status pembayaran.
+  - name: admin
+    description: Dashboard staf. Butuh sesi admin dan CSRF.
+security:
+  - guestSession: []
+paths:
+  /healthz:
+    get:
+      tags: [operasional]
+      operationId: health
+      summary: Liveness proses
+      security: []
+      responses:
+        "200":
+          description: Proses hidup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /readyz:
+    get:
+      tags: [operasional]
+      operationId: readiness
+      summary: Kesiapan database dan skema
+      security: []
+      responses:
+        "200":
+          description: Siap menerima trafik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+        "503":
+          description: Database atau migrasi belum siap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+  /v1/menu:
+    get:
+      tags: [publik]
+      operationId: getMenu
+      summary: Katalog menu dari PostgreSQL
+      security: []
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Katalog menu
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=60
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuResponse"
+        "503":
+          description: Database tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/site:
+    get:
+      tags: [publik]
+      operationId: getSite
+      summary: Identitas, alamat, dan jam buka
+      security: []
+      responses:
+        "200":
+          description: Data lokasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "503":
+          description: Database tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reservation-config:
+    get:
+      tags: [publik]
+      operationId: getReservationConfig
+      summary: Paket, jam buka, pilihan, dan aturan reservasi
+      security: []
+      responses:
+        "200":
+          description: Konfigurasi reservasi aktif beserta revisinya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationConfig"
+        "503":
+          description: Database tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/availability:
+    get:
+      tags: [reservasi]
+      operationId: getAvailability
+      summary: Jam mulai yang masih tersedia untuk satu tanggal
+      parameters:
+        - $ref: "#/components/parameters/DateQuery"
+      responses:
+        "200":
+          description: Ketersediaan bersifat saran; klaim slot tetap diputuskan database saat reservasi dibuat
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+        "401":
+          description: Sesi tamu tidak ada atau kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Tanggal di luar jendela pemesanan atau format salah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/guest-session:
+    post:
+      tags: [reservasi]
+      operationId: createGuestSession
+      summary: Membuat atau memakai ulang sesi tamu opaque
+      security: []
+      responses:
+        "200":
+          description: Sesi tamu aktif beserta token CSRF
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestSessionResponse"
+        "429":
+          description: Terlalu banyak sesi baru dari alamat ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reservation-quotes:
+    post:
+      tags: [reservasi]
+      operationId: createReservationQuote
+      summary: Validasi pilihan dan hitung harga otoritatif
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+      responses:
+        "200":
+          description: Quote berlaku dua menit dan tidak menahan slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteResponse"
+        "401":
+          description: Sesi tamu tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Token CSRF tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Slot sudah diambil reservasi lain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Pilihan tidak valid atau melanggar aturan bisnis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Batas permintaan terlampaui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reservations:
+    post:
+      tags: [reservasi]
+      operationId: createReservation
+      summary: Memakai quote dan mengklaim slot secara atomik
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReservationRequest"
+      responses:
+        "202":
+          description: Reservasi tertahan, QR sedang disiapkan worker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "400":
+          description: Body tidak valid atau ada field tak dikenal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Sesi tamu tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Token CSRF tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Slot diambil, quote berubah, atau idempotency tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Quote kedaluwarsa atau isinya tidak lagi valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Batas hold per sesi atau per IP terlampaui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database atau pembayaran sedang tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags: [reservasi]
+      operationId: listReservations
+      summary: Reservasi milik sesi tamu saat ini
+      responses:
+        "200":
+          description: Daftar reservasi milik tamu
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationListResponse"
+        "401":
+          description: Sesi tamu tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reservations/{id}:
+    get:
+      tags: [reservasi]
+      operationId: getReservation
+      summary: Status reservasi dan payload QR milik tamu
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+      responses:
+        "200":
+          description: Status terbaru dari database; tidak memanggil DOKU
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "404":
+          description: Tidak ada atau bukan milik sesi ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reservations/{id}/payment-refresh:
+    post:
+      tags: [reservasi]
+      operationId: refreshPayment
+      summary: Meminta rekonsiliasi pembayaran (deduplikasi)
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+      responses:
+        "202":
+          description: Job rekonsiliasi diantrekan atau sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRefreshResponse"
+        "404":
+          description: Reservasi tidak ditemukan untuk sesi ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Permintaan refresh terlalu sering
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/payments/doku/notification:
+    post:
+      tags: [pembayaran]
+      operationId: dokuNotification
+      summary: Callback pembayaran DOKU (non-SNAP)
+      security: []
+      parameters:
+        - name: Client-Id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Request-Id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Request-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: Body asli DOKU, dibatasi 256 KiB.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Bukti tersimpan dan job dibuat dalam satu transaksi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAck"
+        "401":
+          description: Tanda tangan atau identitas merchant tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Body melebihi 256 KiB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database tidak tersedia; jangan pernah acknowledge bukti yang belum tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/orders:
+    post:
+      tags: [pembayaran]
+      operationId: retiredCreateOrder
+      summary: Route order lama sudah dipensiunkan
+      deprecated: true
+      security: []
+      responses:
+        "410":
+          description: Route order VA/wallet lama tidak lagi membuat pesanan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/orders/{id}:
+    get:
+      tags: [pembayaran]
+      operationId: retiredGetOrder
+      summary: Route order lama sudah dipensiunkan
+      deprecated: true
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "410":
+          description: Route order VA/wallet lama sudah tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/login:
+    post:
+      tags: [admin]
+      operationId: adminLogin
+      summary: Login staf (Argon2id, rate-limited)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: Sesi staf dibuat
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSession"
+        "401":
+          description: Email atau kata sandi salah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Percobaan login terlalu banyak
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/logout:
+    post:
+      tags: [admin]
+      operationId: adminLogout
+      summary: Akhiri sesi staf
+      responses:
+        "204":
+          description: Sesi dihapus
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/session:
+    get:
+      tags: [admin]
+      operationId: adminSessionInfo
+      summary: Identitas staf yang sedang login
+      responses:
+        "200":
+          description: Sesi aktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSession"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/reservations:
+    get:
+      tags: [admin]
+      operationId: adminListReservations
+      summary: Daftar reservasi dengan filter tanggal dan status
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReservationStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Halaman reservasi (cursor pagination)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReservationListResponse"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/reservations/{id}:
+    get:
+      tags: [admin]
+      operationId: adminGetReservation
+      summary: Detail reservasi, riwayat pembayaran, dan audit
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+      responses:
+        "200":
+          description: Detail lengkap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReservationDetail"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Reservasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/reservations/{id}/cancel:
+    post:
+      tags: [admin]
+      operationId: adminCancelReservation
+      summary: Batalkan reservasi dengan alasan wajib
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: Reservasi dibatalkan; pembayaran dan audit tetap disimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Versi resource sudah berubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/reservations/{id}/confirm:
+    post:
+      tags: [admin]
+      operationId: adminConfirmReservation
+      summary: Konfirmasi pembayaran telaah setelah klaim slot didapat ulang
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+      responses:
+        "200":
+          description: Reservasi terkonfirmasi setelah slot didapat ulang secara atomik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "409":
+          description: Slot sudah dipakai reservasi lain atau versi basi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Pembayaran belum terverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/reservations/{id}/reconcile:
+    post:
+      tags: [admin]
+      operationId: adminReconcile
+      summary: Minta rekonsiliasi status pembayaran
+      parameters:
+        - $ref: "#/components/parameters/ReservationId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: Job rekonsiliasi diantrekan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRefreshResponse"
+  /v1/admin/blocks:
+    get:
+      tags: [admin]
+      operationId: adminListBlocks
+      summary: Daftar blokir jadwal staf
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Blokir jadwal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockListResponse"
+    post:
+      tags: [admin]
+      operationId: adminCreateBlock
+      summary: Blokir satu rentang waktu
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockRequest"
+      responses:
+        "201":
+          description: Blokir dibuat sebagai klaim resource aktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "409":
+          description: Rentang bertabrakan dengan reservasi atau blokir lain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Rentang tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/blocks/{id}:
+    delete:
+      tags: [admin]
+      operationId: adminDeleteBlock
+      summary: Hapus blokir jadwal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Blokir dihapus dan klaimnya dinonaktifkan
+        "404":
+          description: Blokir tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/payment-reviews:
+    get:
+      tags: [admin]
+      operationId: adminListPaymentReviews
+      summary: Antrean telaah pembayaran
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Kasus telaah pembayaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReviewListResponse"
+  /v1/admin/payments/{paymentId}/refunds:
+    post:
+      tags: [admin]
+      operationId: adminRecordRefund
+      summary: Catat refund manual (bukan bukti bank)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequest"
+      responses:
+        "201":
+          description: Refund tercatat dengan audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refund"
+        "409":
+          description: Melebihi nilai pembayaran terverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/email-failures:
+    get:
+      tags: [admin]
+      operationId: adminListEmailFailures
+      summary: Antrean email gagal
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Email yang perlu ditindaklanjuti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailFailureListResponse"
+  /v1/admin/notifications/{notificationId}/retry:
+    post:
+      tags: [admin]
+      operationId: adminRetryNotification
+      summary: Kirim ulang email gagal (tercatat di audit)
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: Niat pengiriman baru diantrekan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetryNotificationResponse"
+        "404":
+          description: Notifikasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+components:
+  securitySchemes:
+    guestSession:
+      type: apiKey
+      in: cookie
+      name: tk_guest
+      description: Sesi tamu opaque, HttpOnly, SameSite=Lax.
+    adminSession:
+      type: apiKey
+      in: cookie
+      name: tk_admin
+      description: Sesi staf opaque, HttpOnly, SameSite=Lax; butuh header X-CSRF-Token pada mutasi.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  parameters:
+    ReservationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token CSRF yang dikembalikan saat login/admin session.
+      schema:
+        type: string
+    DateQuery:
+      name: date
+      in: query
+      required: true
+      description: Tanggal Jakarta (YYYY-MM-DD) untuk cek ketersediaan.
+      schema:
+        type: string
+        format: date
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID per niat pembuatan reservasi; disimpan sebelum request dikirim.
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+  schemas:
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: Nama field request, mis. "customer.phone".
+        message:
+          type: string
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Kode machine-readable, mis. slot_unavailable.
+        message:
+          type: string
+          description: Pesan untuk manusia (Bahasa Indonesia).
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error, requestId]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
+        requestId:
+          type: string
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, degraded]
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MenuPhoto:
+      type: object
+      additionalProperties: false
+      required: [src]
+      properties:
+        src:
+          type: string
+        tile:
+          type: integer
+          minimum: 0
+    MenuItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, price, tags, categoryId]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+        maxPrice:
+          type: integer
+          format: int64
+          minimum: 0
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        photo:
+          $ref: "#/components/schemas/MenuPhoto"
+        categoryId:
+          type: string
+        active:
+          type: boolean
+    MenuCategory:
+      type: object
+      additionalProperties: false
+      required: [id, label, description, items]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItem"
+    MenuResponse:
+      type: object
+      additionalProperties: false
+      required: [count, categories]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuCategory"
+    OpeningHours:
+      type: object
+      additionalProperties: false
+      required: [day, time]
+      properties:
+        day:
+          type: string
+        time:
+          type: string
+    Site:
+      type: object
+      additionalProperties: false
+      required: [name, address, instagram, whatsapp, maps, hours, featuredIds]
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        instagram:
+          type: string
+        whatsapp:
+          type: [string, "null"]
+        maps:
+          type: [string, "null"]
+        hours:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningHours"
+        featuredIds:
+          type: array
+          items:
+            type: string
+    WeekdayHours:
+      type: object
+      additionalProperties: false
+      required: [weekday, open, close]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday, Senin=1, Minggu=7.
+        open:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+        close:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+    PackageSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          price,
+          currency,
+          durationMinutes,
+          maxGuests,
+          includedDrinks,
+          includedPlatters,
+        ]
+      properties:
+        id:
+          type: string
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum: [IDR]
+        durationMinutes:
+          type: integer
+          minimum: 60
+        maxGuests:
+          type: integer
+          minimum: 1
+        includedDrinks:
+          type: integer
+          minimum: 0
+        includedPlatters:
+          type: integer
+          minimum: 0
+    ChoiceGroup:
+      type: object
+      additionalProperties: false
+      required: [id, label, itemIds]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        itemIds:
+          type: array
+          items:
+            type: string
+    BookingWindow:
+      type: object
+      additionalProperties: false
+      required: [minDaysAhead, maxDaysAhead]
+      properties:
+        minDaysAhead:
+          type: integer
+          minimum: 0
+        maxDaysAhead:
+          type: integer
+          minimum: 1
+    ReservationRules:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          paymentMinutes,
+          graceMinutes,
+          maxExtrasPerItem,
+          maxNotesLength,
+          maxOrganizationLength,
+        ]
+      properties:
+        paymentMinutes:
+          type: integer
+          minimum: 1
+        graceMinutes:
+          type: integer
+          minimum: 0
+        maxExtrasPerItem:
+          type: integer
+          minimum: 1
+        maxNotesLength:
+          type: integer
+          minimum: 0
+        maxOrganizationLength:
+          type: integer
+          minimum: 0
+    ReservationConfig:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          revision,
+          timezone,
+          package,
+          openingHours,
+          roomPreferences,
+          tableLayouts,
+          purposes,
+          drinkGroups,
+          extraGroups,
+          bookingWindow,
+          rules,
+        ]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        timezone:
+          type: string
+          enum: [Asia/Jakarta]
+        package:
+          $ref: "#/components/schemas/PackageSnapshot"
+        openingHours:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayHours"
+        roomPreferences:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceGroup"
+        tableLayouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceGroup"
+        purposes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceGroup"
+        drinkGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceGroup"
+        extraGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceGroup"
+        bookingWindow:
+          $ref: "#/components/schemas/BookingWindow"
+        rules:
+          $ref: "#/components/schemas/ReservationRules"
+    AvailabilitySlot:
+      type: object
+      additionalProperties: false
+      required: [startHour, startAt, endAt, available]
+      properties:
+        startHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        available:
+          type: boolean
+    AvailabilityResponse:
+      type: object
+      additionalProperties: false
+      required: [date, timezone, slots]
+      properties:
+        date:
+          type: string
+          format: date
+        timezone:
+          type: string
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+    GuestSessionResponse:
+      type: object
+      additionalProperties: false
+      required: [csrfToken, expiresAt]
+      properties:
+        csrfToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    CustomerInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, phone]
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          pattern: '^\+62[0-9]{8,13}$'
+        organization:
+          type: string
+          maxLength: 120
+    SelectionInput:
+      type: object
+      additionalProperties: false
+      required: [itemId, quantity]
+      properties:
+        itemId:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+    QuoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          date,
+          startHour,
+          roomPreference,
+          guestCount,
+          tableLayout,
+          purpose,
+          customer,
+          platterQuantity,
+          drinks,
+          extras,
+        ]
+      properties:
+        date:
+          type: string
+          format: date
+        startHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        roomPreference:
+          type: string
+        guestCount:
+          type: integer
+          minimum: 1
+          maximum: 25
+        tableLayout:
+          type: string
+        purpose:
+          type: string
+        customer:
+          $ref: "#/components/schemas/CustomerInput"
+        notes:
+          type: string
+          maxLength: 1000
+        platterQuantity:
+          type: integer
+          minimum: 0
+          maximum: 3
+        drinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelectionInput"
+        extras:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelectionInput"
+    SelectionKind:
+      type: string
+      enum: [drink, platter, extra]
+    QuoteItem:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          itemId,
+          name,
+          selection,
+          quantity,
+          includedQuantity,
+          chargedQuantity,
+          unitPrice,
+          lineTotal,
+        ]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+        selection:
+          $ref: "#/components/schemas/SelectionKind"
+        quantity:
+          type: integer
+          minimum: 0
+        includedQuantity:
+          type: integer
+          minimum: 0
+        chargedQuantity:
+          type: integer
+          minimum: 0
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 0
+        lineTotal:
+          type: integer
+          format: int64
+          minimum: 0
+    QuoteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          quoteId,
+          expiresAt,
+          configurationRevision,
+          resource,
+          startAt,
+          endAt,
+          package,
+          items,
+          total,
+          currency,
+        ]
+      properties:
+        quoteId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        configurationRevision:
+          type: integer
+        resource:
+          type: object
+          additionalProperties: false
+          required: [id, label]
+          properties:
+            id:
+              type: string
+            label:
+              type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        package:
+          $ref: "#/components/schemas/PackageSnapshot"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteItem"
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum: [IDR]
+    ReservationStatus:
+      type: string
+      enum:
+        [
+          awaiting_payment,
+          confirmed,
+          expired,
+          payment_failed,
+          payment_review,
+          cancelled,
+        ]
+      description: |
+        Status reservasi terpisah dari status pembayaran. Hanya transaksi
+        konfirmasi aplikasi yang boleh menghasilkan confirmed.
+    PaymentStatus:
+      type: string
+      enum: [queued, creating, pending, unknown, paid, failed, expired]
+    EmailStatus:
+      type: string
+      enum: [queued, accepted, failed, disabled]
+    ReservationItem:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          itemId,
+          name,
+          selection,
+          quantity,
+          includedQuantity,
+          chargedQuantity,
+          unitPrice,
+          lineTotal,
+        ]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+        selection:
+          $ref: "#/components/schemas/SelectionKind"
+        quantity:
+          type: integer
+          minimum: 0
+        includedQuantity:
+          type: integer
+          minimum: 0
+        chargedQuantity:
+          type: integer
+          minimum: 0
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 0
+        lineTotal:
+          type: integer
+          format: int64
+          minimum: 0
+    PaymentState:
+      type: object
+      additionalProperties: false
+      required: [status, expiresAt]
+      properties:
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        attemptId:
+          type: string
+          format: uuid
+        qrContent:
+          type: string
+          description: Payload QRIS persis dari DOKU. Hanya ada saat pembayaran masih bisa dipakai.
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+        lastCheckedAt:
+          type: string
+          format: date-time
+    NotificationState:
+      type: object
+      additionalProperties: false
+      required: [emailStatus]
+      properties:
+        emailStatus:
+          $ref: "#/components/schemas/EmailStatus"
+    Reservation:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          code,
+          status,
+          startAt,
+          endAt,
+          roomPreference,
+          guestCount,
+          tableLayout,
+          items,
+          package,
+          total,
+          currency,
+          payment,
+          notifications,
+          serverTime,
+          version,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Kode booking yang bisa dibaca manusia.
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        roomPreference:
+          type: string
+        guestCount:
+          type: integer
+          minimum: 1
+        tableLayout:
+          type: string
+        purpose:
+          type: string
+        customer:
+          $ref: "#/components/schemas/CustomerInput"
+        notes:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationItem"
+        package:
+          $ref: "#/components/schemas/PackageSnapshot"
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum: [IDR]
+        payment:
+          $ref: "#/components/schemas/PaymentState"
+        notifications:
+          $ref: "#/components/schemas/NotificationState"
+        serverTime:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+    ReservationSummary:
+      type: object
+      additionalProperties: false
+      required:
+        [id, code, status, startAt, endAt, total, currency, paymentStatus]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum: [IDR]
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+    ReservationListResponse:
+      type: object
+      additionalProperties: false
+      required: [reservations]
+      properties:
+        reservations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationSummary"
+    CreateReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [quoteId]
+      properties:
+        quoteId:
+          type: string
+          format: uuid
+    PaymentRefreshResponse:
+      type: object
+      additionalProperties: false
+      required: [status, retryAfterSeconds]
+      properties:
+        status:
+          type: string
+          enum: [queued]
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+    WebhookAck:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, duplicate, quarantined]
+    AdminLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+    AdminSession:
+      type: object
+      additionalProperties: false
+      required: [adminId, email, expiresAt, csrfToken]
+      properties:
+        adminId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        csrfToken:
+          type: string
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required: [id, actor, action, entity, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor:
+          type: string
+        action:
+          type: string
+        entity:
+          type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+    PaymentEvent:
+      type: object
+      additionalProperties: false
+      required: [id, source, status, amount, observedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum: [webhook, query, staff]
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+        providerReference:
+          type: string
+        observedAt:
+          type: string
+          format: date-time
+    AdminReservationSummary:
+      allOf:
+        - $ref: "#/components/schemas/ReservationSummary"
+        - type: object
+          additionalProperties: false
+          required: [customerName, customerEmail]
+          properties:
+            customerName:
+              type: string
+            customerEmail:
+              type: string
+    AdminReservationListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReservationSummary"
+        nextCursor:
+          type: string
+    AdminReservationDetail:
+      type: object
+      additionalProperties: false
+      required: [reservation, paymentEvents, audit]
+      properties:
+        reservation:
+          $ref: "#/components/schemas/Reservation"
+        paymentEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentEvent"
+        audit:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+    Block:
+      type: object
+      additionalProperties: false
+      required: [id, startAt, endAt, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BlockRequest:
+      type: object
+      additionalProperties: false
+      required: [startAt, endAt, reason]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    BlockListResponse:
+      type: object
+      additionalProperties: false
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Block"
+    PaymentReview:
+      type: object
+      additionalProperties: false
+      required:
+        [id, reservationId, reservationCode, amount, reason, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          format: uuid
+        reservationCode:
+          type: string
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [open, resolved, refunded]
+        createdAt:
+          type: string
+          format: date-time
+    PaymentReviewListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentReview"
+    EmailFailure:
+      type: object
+      additionalProperties: false
+      required:
+        [id, reservationId, recipientKind, templateVersion, attempts, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          format: uuid
+        recipientKind:
+          type: string
+          enum: [customer, staff]
+        templateVersion:
+          type: string
+        attempts:
+          type: integer
+          minimum: 0
+        lastError:
+          type: string
+        status:
+          type: string
+          enum: [failed, dead]
+    EmailFailureListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailFailure"
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, version]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        version:
+          type: integer
+          minimum: 1
+    ConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, version]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        version:
+          type: integer
+          minimum: 1
+    RefundRequest:
+      type: object
+      additionalProperties: false
+      required: [amount, externalReference, reason]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        externalReference:
+          type: string
+          minLength: 3
+          maxLength: 120
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+    Refund:
+      type: object
+      additionalProperties: false
+      required: [id, paymentId, amount, externalReference, reason, recordedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        externalReference:
+          type: string
+        reason:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+    RetryNotificationResponse:
+      type: object
+      additionalProperties: false
+      required: [notificationId, status]
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued]

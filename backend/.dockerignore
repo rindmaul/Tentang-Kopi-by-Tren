@@ -1,0 +1,7 @@
+bin/
+tmp/
+.env
+.env.*
+.email-capture/
+coverage.out
+*.test

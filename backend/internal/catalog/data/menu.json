@@ -1,0 +1,1099 @@
+[
+  {
+    "id": "kopi-dingin",
+    "label": "Ice Coffee",
+    "items": [
+      {
+        "id": "kopi-dingin-americano",
+        "name": "Americano",
+        "price": 19500,
+        "description": "Kopi hitam dingin dengan karakter yang tegas.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "kopi-dingin-cafe-latte",
+        "name": "Cafe Latte",
+        "price": 20500,
+        "description": "Kopi susu lembut untuk jeda di tengah hari.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "kopi-dingin-cappuccino",
+        "name": "Cappuccino",
+        "price": 21500,
+        "description": "Kopi susu dingin dengan sentuhan foam.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "kopi-dingin-dolce-latte",
+        "name": "Dolce Latte",
+        "price": 22500,
+        "description": "Kopi susu dengan karakter manis dan creamy.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "kopi-dingin-affogato",
+        "name": "Affogato",
+        "price": 24500,
+        "description": "Pertemuan espresso hangat dan es krim yang lembut.",
+        "tags": [
+          "Coffee",
+          "Ice Cream"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "kopi-dingin-hazelnut-latte",
+        "name": "Hazelnut Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan aroma hazelnut.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 5
+        }
+      },
+      {
+        "id": "kopi-dingin-caramel-latte",
+        "name": "Caramel Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan sentuhan manis karamel.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 6
+        }
+      },
+      {
+        "id": "kopi-dingin-coconut-latte",
+        "name": "Coconut Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan nuansa kelapa.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 7
+        }
+      },
+      {
+        "id": "kopi-dingin-vanilla-latte",
+        "name": "Vanilla Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan aroma vanila yang lembut.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "kopi-dingin-tiramisu-latte",
+        "name": "Tiramisu Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan cita rasa tiramisu.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "kopi-dingin-pandan-latte",
+        "name": "Pandan Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan aroma pandan.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "kopi-dingin-coconut-sugar-latte",
+        "name": "Coconut Sugar Latte",
+        "price": 24500,
+        "description": "Kopi susu dengan manis khas gula kelapa.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "kopi-dingin-mochaccino",
+        "name": "Mochaccino",
+        "price": 24500,
+        "description": "Perpaduan rasa kopi, cokelat, dan susu.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "kopi-dingin-palm-sugar-coffee-latte",
+        "name": "Palm Sugar Coffee Latte",
+        "price": 21500,
+        "description": "Kopi susu dengan sentuhan manis gula aren.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/signature.webp"
+        }
+      },
+      {
+        "id": "kopi-dingin-ice-avocado-coffee-latte",
+        "name": "Ice Avocado Coffee Latte",
+        "price": 26000,
+        "description": "Kopi susu dingin dengan alpukat yang lembut.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/iced.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "kopi-dingin-ice-coffee-matcha-latte",
+        "name": "Ice Coffee Matcha Latte",
+        "price": 26000,
+        "description": "Perpaduan kopi dan matcha dalam sajian dingin.",
+        "tags": [
+          "Iced",
+          "Coffee"
+        ],
+        "categoryId": "kopi-dingin",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 0
+        }
+      }
+    ],
+    "description": "Dingin, lembut, dan penuh pilihan rasa."
+  },
+  {
+    "id": "minuman-panas",
+    "label": "Hot Drinks",
+    "items": [
+      {
+        "id": "minuman-panas-espresso",
+        "name": "Espresso",
+        "price": 16500,
+        "description": "Kopi pekat dengan karakter yang tegas.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "minuman-panas-double-espresso",
+        "name": "Double Espresso",
+        "price": 19000,
+        "description": "Dua shot espresso untuk rasa kopi lebih intens.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "minuman-panas-americano",
+        "name": "Americano",
+        "price": 18000,
+        "description": "Kopi hitam hangat untuk dinikmati perlahan.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "minuman-panas-cafe-latte",
+        "name": "Cafe Latte",
+        "price": 19000,
+        "description": "Kopi dan susu hangat yang lembut.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "minuman-panas-cappuccino",
+        "name": "Cappuccino",
+        "price": 20000,
+        "description": "Kopi hangat dengan susu dan foam.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "minuman-panas-hot-hazelnut-latte",
+        "name": "Hot Hazelnut Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan aroma hazelnut.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 5
+        }
+      },
+      {
+        "id": "minuman-panas-hot-caramel-latte",
+        "name": "Hot Caramel Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan sentuhan karamel.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 6
+        }
+      },
+      {
+        "id": "minuman-panas-hot-coconut-latte",
+        "name": "Hot Coconut Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan nuansa kelapa.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 7
+        }
+      },
+      {
+        "id": "minuman-panas-hot-vanilla-latte",
+        "name": "Hot Vanilla Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan aroma vanila.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "minuman-panas-hot-tiramisu-latte",
+        "name": "Hot Tiramisu Latte",
+        "price": 25000,
+        "description": "Latte hangat bercita rasa tiramisu.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 7
+        }
+      },
+      {
+        "id": "minuman-panas-hot-pandan-latte",
+        "name": "Hot Pandan Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan aroma pandan.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "minuman-panas-hot-coconut-sugar-latte",
+        "name": "Hot Coconut Sugar Latte",
+        "price": 25000,
+        "description": "Latte hangat dengan manis khas gula kelapa.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "minuman-panas-hot-chocolate",
+        "name": "Hot Chocolate",
+        "price": 20500,
+        "description": "Cokelat hangat untuk menemani waktu santai.",
+        "tags": [
+          "Hot",
+          "Non Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "minuman-panas-hot-red-velvet",
+        "name": "Hot Red Velvet",
+        "price": 21500,
+        "description": "Red velvet hangat dengan rasa yang lembut.",
+        "tags": [
+          "Hot",
+          "Non Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 5
+        }
+      },
+      {
+        "id": "minuman-panas-hot-green-matcha",
+        "name": "Hot Green Matcha",
+        "price": 23500,
+        "description": "Matcha hangat dengan karakter teh hijau.",
+        "tags": [
+          "Hot",
+          "Non Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/flavors.webp",
+          "tile": 6
+        }
+      },
+      {
+        "id": "minuman-panas-hot-sweety-americano",
+        "name": "Hot Sweety Americano",
+        "price": 18500,
+        "description": "Kopi hitam hangat dengan sentuhan manis.",
+        "tags": [
+          "Hot",
+          "Coffee"
+        ],
+        "categoryId": "minuman-panas",
+        "photo": {
+          "src": "/images/menu/hot.webp",
+          "tile": 2
+        }
+      }
+    ],
+    "description": "Secangkir hangat untuk dinikmati perlahan."
+  },
+  {
+    "id": "non-kopi",
+    "label": "Non Coffee",
+    "items": [
+      {
+        "id": "non-kopi-orange-squash",
+        "name": "Orange Squash",
+        "price": 16500,
+        "description": "Minuman soda dengan rasa jeruk yang segar.",
+        "tags": [
+          "Iced",
+          "Sparkling"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "non-kopi-strawberry-squash",
+        "name": "Strawberry Squash",
+        "price": 16500,
+        "description": "Kesegaran soda dengan rasa stroberi.",
+        "tags": [
+          "Iced",
+          "Sparkling"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "non-kopi-melon-squash",
+        "name": "Melon Squash",
+        "price": 16500,
+        "description": "Minuman soda dengan rasa melon.",
+        "tags": [
+          "Iced",
+          "Sparkling"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "non-kopi-lychee-squash",
+        "name": "Lychee Squash",
+        "price": 16500,
+        "description": "Minuman soda dengan rasa leci.",
+        "tags": [
+          "Iced",
+          "Sparkling"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "non-kopi-cocopandan-squash",
+        "name": "Cocopandan Squash",
+        "price": 16500,
+        "description": "Kesegaran soda dengan rasa cocopandan.",
+        "tags": [
+          "Iced",
+          "Sparkling"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "non-kopi-iced-tea",
+        "name": "Iced Tea",
+        "price": 8000,
+        "description": "Teh dingin untuk menyegarkan harimu.",
+        "tags": [
+          "Iced",
+          "Non Coffee"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 5
+        }
+      },
+      {
+        "id": "non-kopi-orange-juice",
+        "name": "Orange Juice",
+        "price": 15000,
+        "description": "Minuman jeruk dengan rasa manis dan segar.",
+        "tags": [
+          "Iced",
+          "Non Coffee"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 6
+        }
+      },
+      {
+        "id": "non-kopi-ice-chocolate",
+        "name": "Ice Chocolate",
+        "price": 16500,
+        "description": "Minuman cokelat dingin yang lembut.",
+        "tags": [
+          "Iced",
+          "Non Coffee"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 7
+        }
+      },
+      {
+        "id": "non-kopi-ice-red-velvet-latte",
+        "name": "Ice Red Velvet Latte",
+        "price": 21500,
+        "description": "Red velvet latte dingin untuk pencinta rasa manis.",
+        "tags": [
+          "Iced",
+          "Non Coffee"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/non-coffee.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "non-kopi-ice-green-matcha-latte",
+        "name": "Ice Green Matcha Latte",
+        "price": 22500,
+        "description": "Matcha dan susu dalam sajian dingin.",
+        "tags": [
+          "Iced",
+          "Non Coffee"
+        ],
+        "categoryId": "non-kopi",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 0
+        }
+      }
+    ],
+    "description": "Segar dan manis, dengan caranya sendiri."
+  },
+  {
+    "id": "makanan",
+    "label": "Makanan",
+    "items": [
+      {
+        "id": "makanan-indomie-varian-telur",
+        "name": "Indomie Varian + Telur",
+        "price": 15000,
+        "description": "Pilihan Indomie dengan tambahan telur.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "makanan-indomie-varian",
+        "name": "Indomie Varian",
+        "price": 10000,
+        "description": "Pilihan Indomie untuk menemani waktu santai.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "makanan-doubel-indomie-varian",
+        "name": "Double Indomie Varian",
+        "price": 17000,
+        "description": "Dua porsi Indomie pilihanmu.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "makanan-doubel-indomie-varian-telur",
+        "name": "Double Indomie Varian + Telur",
+        "price": 20000,
+        "description": "Dua porsi Indomie dengan tambahan telur.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 0
+        }
+      },
+      {
+        "id": "makanan-nasi-goreng-jawa",
+        "name": "Nasi Goreng Jowo",
+        "price": 28000,
+        "description": "Nasi goreng dengan cita rasa khas Jawa.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "makanan-nasi-goreng-kecombrang",
+        "name": "Nasi Goreng Kecombrang",
+        "price": 28000,
+        "description": "Nasi goreng dengan aroma khas kecombrang.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "makanan-nasi-ayam-penut",
+        "name": "Nasi Ayam Penut",
+        "price": 32000,
+        "description": "Sajian nasi dan ayam untuk waktu makanmu.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "makanan-nasi-ayam-lombok-ijo",
+        "name": "Nasi Ayam Lombok Ijo",
+        "price": 35000,
+        "description": "Nasi ayam dengan sentuhan lombok ijo.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "makanan-nasi-ayam-pedas",
+        "name": "Nasi Ayam Pedas",
+        "price": 32000,
+        "description": "Sajian nasi ayam untuk pencinta rasa pedas.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 5
+        }
+      },
+      {
+        "id": "makanan-chiken-katsu",
+        "name": "Chicken Katsu",
+        "price": 28000,
+        "description": "Sajian chicken katsu dengan lapisan renyah.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 6
+        }
+      },
+      {
+        "id": "makanan-bakso-tulang-rangu",
+        "name": "Bakso Tulang Rangu",
+        "price": 25000,
+        "description": "Bakso tulang rangu untuk teman makan siang.",
+        "tags": [
+          "Makanan"
+        ],
+        "categoryId": "makanan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 3
+        }
+      }
+    ],
+    "description": "Dari jeda singkat sampai waktu makan siang."
+  },
+  {
+    "id": "camilan",
+    "label": "Snacks",
+    "items": [
+      {
+        "id": "camilan-french-fries",
+        "name": "French Fries",
+        "price": 15000,
+        "description": "Kentang goreng untuk teman berbincang.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 7
+        }
+      },
+      {
+        "id": "camilan-fried-sausage",
+        "name": "Fried Sausage",
+        "price": 15000,
+        "description": "Sosis goreng untuk camilan santai.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "camilan-paket-fried-sausage",
+        "name": "Paket Fried Sausage",
+        "price": 18000,
+        "description": "Pilihan paket sosis goreng.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/food.webp",
+          "tile": 8
+        }
+      },
+      {
+        "id": "camilan-chiken-wings",
+        "name": "Chicken Wings",
+        "price": 20000,
+        "description": "Sayap ayam untuk menemani minumanmu.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 1
+        }
+      },
+      {
+        "id": "camilan-plater",
+        "name": "Platter",
+        "price": 35000,
+        "description": "Pilihan camilan dalam satu sajian.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 2
+        }
+      },
+      {
+        "id": "camilan-dimsum",
+        "name": "Dimsum",
+        "price": 15000,
+        "description": "Dimsum untuk teman jeda sore.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 3
+        }
+      },
+      {
+        "id": "camilan-varian-pastry",
+        "name": "Varian Pastry",
+        "price": 15000,
+        "description": "Pilihan pastry untuk teman secangkir kopi.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 4
+        }
+      },
+      {
+        "id": "camilan-pisang-goreng-krispi",
+        "name": "Pisang Goreng Krispi",
+        "price": 15000,
+        "description": "Pisang goreng dengan lapisan renyah.",
+        "tags": [
+          "Snack"
+        ],
+        "categoryId": "camilan",
+        "photo": {
+          "src": "/images/menu/snacks.webp",
+          "tile": 5
+        }
+      }
+    ],
+    "description": "Teman kecil untuk percakapan yang panjang."
+  },
+  {
+    "id": "tambahan",
+    "label": "Additional Menu",
+    "items": [
+      {
+        "id": "tambahan-telor-ceplok-atau-dadar",
+        "name": "Telor Ceplok Atau Dadar",
+        "price": 5000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-teh-tawar",
+        "name": "Teh Tawar",
+        "price": 4000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-varian-soda-extra",
+        "name": "Varian Soda Extra",
+        "price": 15000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-es-batu",
+        "name": "Es Batu",
+        "price": 3000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-gula-cair",
+        "name": "Gula Cair",
+        "price": 2500,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-gula-aren",
+        "name": "Gula Aren",
+        "price": 3500,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-sauce",
+        "name": "Sauce",
+        "price": 2000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-varian-soda",
+        "name": "Varian Soda",
+        "price": 8000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-varian-sambal",
+        "name": "Varian Sambal",
+        "price": 5000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-extra-shoot-espresso",
+        "name": "Extra Shot Espresso",
+        "price": 7000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-vanilla-ice-cream",
+        "name": "Vanilla Ice Cream",
+        "price": 10000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-chocolate-ice-cream",
+        "name": "Chocolate Ice Cream",
+        "price": 10000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-strawberry-ice-cream",
+        "name": "Strawberry Ice Cream",
+        "price": 10000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-mineral-water-sedang",
+        "name": "Mineral Water Sedang",
+        "price": 8000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-mineral-water-kecil",
+        "name": "Mineral Water Kecil",
+        "price": 5000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      },
+      {
+        "id": "tambahan-nasi-putih",
+        "name": "Nasi Putih",
+        "price": 6000,
+        "description": "",
+        "tags": [
+          "Tambahan"
+        ],
+        "categoryId": "tambahan"
+      }
+    ],
+    "description": "Lengkapi pilihanmu, sesuai selera."
+  }
+]

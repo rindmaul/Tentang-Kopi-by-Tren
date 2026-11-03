@@ -34,7 +34,9 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         if (!visible) return;
-        const target = targets.find(({ element }) => element === visible.target);
+        const target = targets.find(
+          ({ element }) => element === visible.target,
+        );
         if (target) setObservedScene(target.nextScene);
       },
       { rootMargin: "-35% 0px -35% 0px", threshold: 0 },
@@ -47,7 +49,9 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
     if (forceScene) return;
     const section = document.getElementById("tren");
     if (!section) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const initialFrame = reducedMotion
       ? requestAnimationFrame(() => setIntroReady(true))
       : 0;
@@ -56,7 +60,8 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
       if (reducedMotion) return;
       const rect = section.getBoundingClientRect();
       const scrollableDistance = rect.height - window.innerHeight;
-      const progress = scrollableDistance > 0 ? -rect.top / scrollableDistance : 0;
+      const progress =
+        scrollableDistance > 0 ? -rect.top / scrollableDistance : 0;
       // Match the point where the wordmark starts its shrink animation.
       const nextValue = progress >= 0.15;
       if (nextValue !== lastValue) {
@@ -80,7 +85,9 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
     const context = element.getContext("2d");
     if (!context) return;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const nodes: Node[] = Array.from(
       { length: BASE_NODES + PARTNER_NODES },
       (_, index) => ({
@@ -107,14 +114,16 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
       const width = window.innerWidth;
       const height = window.innerHeight;
       const mode = document.body.dataset.trenScene || "off";
-      const targetOpacity = mode === "produk" ? 0.35 : mode === "off" ? 0 : 0.85;
+      const targetOpacity =
+        mode === "produk" ? 0.35 : mode === "off" ? 0 : 0.85;
       const targetPartners = mode === "kemitraan" ? 1 : 0;
       particleOpacity += (targetOpacity - particleOpacity) * 0.045;
       partnerProgress += (targetPartners - partnerProgress) * 0.04;
       context.clearRect(0, 0, width, height);
       if (particleOpacity < 0.01) return;
 
-      const activeCount = BASE_NODES + Math.round(PARTNER_NODES * partnerProgress);
+      const activeCount =
+        BASE_NODES + Math.round(PARTNER_NODES * partnerProgress);
       const maxDistance = Math.min(155, width * 0.12);
       for (let index = 0; index < activeCount; index += 1) {
         const node = nodes[index];
@@ -131,7 +140,10 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
           const distance = Math.hypot(dx, dy);
           if (distance > maxDistance) continue;
           const goldLink = node.gold && other.gold;
-          const alpha = (1 - distance / maxDistance) * particleOpacity * (goldLink ? 0.32 : 0.18);
+          const alpha =
+            (1 - distance / maxDistance) *
+            particleOpacity *
+            (goldLink ? 0.32 : 0.18);
           context.beginPath();
           context.moveTo(node.x * width, node.y * height);
           context.lineTo(other.x * width, other.y * height);

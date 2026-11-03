@@ -1,0 +1,25 @@
+-- Rollback 000001_init. Urutan dibalik supaya foreign key tidak menghalangi.
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS manual_refunds;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS admin_sessions;
+DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS jobs;
+DROP TABLE IF EXISTS webhook_inbox;
+DROP TABLE IF EXISTS payment_events;
+DROP TABLE IF EXISTS payment_attempts;
+DROP TABLE IF EXISTS resource_claims;
+DROP TABLE IF EXISTS staff_blocks;
+DROP TABLE IF EXISTS reservation_items;
+DROP TABLE IF EXISTS reservations;
+DROP TABLE IF EXISTS reservation_quotes;
+DROP TABLE IF EXISTS guest_sessions;
+DROP TABLE IF EXISTS resources;
+DROP TABLE IF EXISTS reservation_options;
+DROP TABLE IF EXISTS reservation_packages;
+DROP TABLE IF EXISTS site_settings;
+DROP TABLE IF EXISTS menu_items;
+DROP TABLE IF EXISTS menu_categories;
+DROP FUNCTION IF EXISTS set_updated_at();
+DROP EXTENSION IF EXISTS btree_gist;

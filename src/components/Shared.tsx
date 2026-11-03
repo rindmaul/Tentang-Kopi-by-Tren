@@ -4,8 +4,11 @@ import {
   ArrowRightIcon,
   InstagramLogoIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { site } from "@/content/site";
+import { TREN_URL } from "@/content/constants";
+import { getSite } from "@/content/site";
+import type { OpeningHours } from "@/content/types";
 import { CopyAddress } from "./CopyAddress";
+import { ContentNotice } from "./ContentNotice";
 
 export function ArrowLink({
   href,
@@ -21,25 +24,27 @@ export function ArrowLink({
     </Link>
   );
 }
-export function Hours() {
+export function Hours({ hours }: { hours: OpeningHours[] }) {
   return (
     <dl className="hours">
-      {site.hours.map(([day, time]) => (
-        <div key={day}>
-          <dt>{day}</dt>
-          <dd>{time}</dd>
+      {hours.map((entry) => (
+        <div key={entry.day}>
+          <dt>{entry.day}</dt>
+          <dd>{entry.time}</dd>
         </div>
       ))}
     </dl>
   );
 }
-export function Visit({
+export async function Visit({
   full = false,
   dark = false,
 }: {
   full?: boolean;
   dark?: boolean;
 }) {
+  const result = await getSite();
+  const site = result.data;
   return (
     <section
       className={`visit section-pad ${full ? "visit-full" : ""}`}
@@ -60,25 +65,29 @@ export function Visit({
             Alamat dan jam buka
           </h2>
         )}
-        <div className="visit-grid">
-          <div>
-            <h3>Temukan kami</h3>
-            <p className="address">{site.address}</p>
-            <CopyAddress address={site.address} />
-          </div>
-          <div>
-            <div className="hours-heading">
-              <h3>Jam buka</h3>
-              <span>WIB</span>
+        {site ? (
+          <div className="visit-grid">
+            <div>
+              <h3>Temukan kami</h3>
+              <p className="address">{site.address}</p>
+              <CopyAddress address={site.address} />
             </div>
-            <Hours />
-            <a className="text-link instagram" href={site.instagram}>
-              <InstagramLogoIcon size={21} aria-hidden="true" />
-              tentangkopibytren
-              <ArrowUpRightIcon size={18} aria-hidden="true" />
-            </a>
+            <div>
+              <div className="hours-heading">
+                <h3>Jam buka</h3>
+                <span>WIB</span>
+              </div>
+              <Hours hours={site.hours} />
+              <a className="text-link instagram" href={site.instagram}>
+                <InstagramLogoIcon size={21} aria-hidden="true" />
+                tentangkopibytren
+                <ArrowUpRightIcon size={18} aria-hidden="true" />
+              </a>
+            </div>
           </div>
-        </div>
+        ) : (
+          <ContentNotice>{result.error}</ContentNotice>
+        )}
       </div>
     </section>
   );
@@ -90,7 +99,7 @@ export function Footer() {
         <Link href="/" className="footer-brand">
           Tentang Kopi<span>by TREN</span>
         </Link>
-        <a href={site.tren} className="text-link">
+        <a href={TREN_URL} className="text-link">
           Kenali TREN
           <ArrowRightIcon size={18} aria-hidden="true" />
         </a>

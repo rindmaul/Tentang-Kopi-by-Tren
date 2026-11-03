@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { MenuPhoto as Photo } from "@/content/menu-presentation";
+import type { MenuPhoto as Photo } from "@/content/types";
 import s from "@/app/menu/menu.module.css";
 
 export function MenuPhoto({ photo, name }: { photo: Photo; name: string }) {

@@ -1,0 +1,43 @@
+# Satu hostname untuk web dan API. /v1/* tidak diubah path-nya.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	# Metrik hanya untuk jaringan internal, tidak lewat proxy publik.
+	handle /metrics {
+		respond 404
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+	handle /v1/* {
+		reverse_proxy api:8080 {
+			transport http {
+				response_header_timeout 450ms
+			}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

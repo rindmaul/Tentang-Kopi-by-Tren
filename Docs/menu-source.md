@@ -13,7 +13,7 @@ The names and prices come from the user-supplied `MENU LENGKAP UNTUK BUKU MENU G
 
 Total: **72 items**. `Daftar Menu` is authoritative because the separate food sheet omits Doubel Indomie Varian + Telur. Names, including source spelling, are preserved apart from trimming surrounding whitespace. Numeric and text prices are normalized to rupiah integers. The pastry range remains Rp10.000 to Rp25.000. The workbook filename refers to Grab; these prices have not been independently confirmed as dine-in prices.
 
-Re-import with `python scripts/import-menu.py "path/to/MENU LENGKAP UNTUK BUKU MENU GRAB.xlsx"`. The script reads the first worksheet, expected to be Daftar Menu, and writes `src/content/menu.json`. Review any changed workbook structure before importing a later version.
+Re-import with `python scripts/import-menu.py "path/to/MENU LENGKAP UNTUK BUKU MENU GRAB.xlsx"`. The script reads the first worksheet, expected to be Daftar Menu, and writes `backend/internal/catalog/data/menu.json` while preserving the reviewed descriptions, tags, and photo mappings. A new ID without editorial metadata fails explicitly so it can be reviewed before entering the API. Review any changed workbook structure before importing a later version.
 
 The existing cream `#f2ece2`, Georgia display type, local Outfit body font, global navigation and gallery photos establish the brand baseline. The menu is redesigned as a visual editorial page, with four columns on desktop, two on tablet and one on mobile. Design dials: variance 6, motion 3, density 3. User-requested cream, serif, numbered category titles and product cards take precedence over generic skill defaults.
 

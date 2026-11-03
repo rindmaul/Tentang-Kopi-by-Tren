@@ -1,0 +1,65 @@
+groups:
+  - name: kopi-sandbox
+    rules:
+      - alert: WorkerHeartbeatStale
+        expr: kopi_worker_heartbeat_age_seconds > 120
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Worker tidak mengirim heartbeat lebih dari 2 menit"
+          description: "Job pembayaran dan email tidak akan diproses. Periksa container worker."
+
+      - alert: JobsStale
+        expr: kopi_jobs{state="stale"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ada job menumpuk melewati batas"
+          description: "Lihat job queued yang run_at-nya lebih dari 10 menit lalu."
+
+      - alert: JobFailures
+        expr: kopi_jobs{state="failed"} > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Job gagal menumpuk"
+          description: "Periksa log worker dan last_error pada tabel jobs."
+
+      - alert: PaymentReviewPending
+        expr: kopi_payment_reviews > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pembayaran menunggu telaah staf"
+          description: "Buka /admin/reviews; slot mungkin bentrok."
+
+      - alert: EmailFailures
+        expr: kopi_email_failed > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Notifikasi email gagal"
+          description: "Periksa kredensial provider dan last_error notifikasi."
+
+      - alert: PaymentsPastDeadline
+        expr: kopi_payments_past_deadline > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pembayaran pending melewati batas"
+          description: "Worker expire/rekonsiliasi mungkin tertinggal."
+
+      - alert: BackupStale
+        expr: kopi_backup_age_seconds > 7200 or kopi_backup_age_seconds < 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup terakhir lebih dari 2 jam atau belum pernah ada"
+          description: "Periksa service backup dan koneksi rclone remote."

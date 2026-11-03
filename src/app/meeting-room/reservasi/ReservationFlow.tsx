@@ -1,168 +1,233 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import type {
+  AvailabilitySlot,
+  Reservation,
+  ReservationConfig,
+  Site,
+} from "@/lib/api-types";
+import { ApiError } from "@/lib/api";
 import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+  buildCatalog,
+  getReservation,
+  loadAvailability,
+  loadConfig,
+  loadMenu,
+  type Catalog,
+} from "@/lib/reservation-client";
+import { apiFetch } from "@/lib/api";
 import {
-  bookingWindow,
+  clearDraft,
+  clearReservationID,
   emptyDraft,
-  isoDate,
-  readStorage,
-  saveBooking,
-  subscribeStorage,
+  readDraft,
+  readReservationID,
+  saveDraft,
+  saveReservationID,
   validateDetails,
-  type Booking,
   type DetailField,
   type Draft,
+  type Rules,
   type Step,
-} from "./booking";
+} from "@/lib/reservation-draft";
+import { withSession } from "@/lib/reservation-client";
 import { StepDetails } from "./StepDetails";
-import { StepDone, type EmailStatus } from "./StepDone";
+import { StepDone } from "./StepDone";
 import { StepReview } from "./StepReview";
 import { StepSchedule } from "./StepSchedule";
+import s from "./reservasi.module.css";
 
-const noopSubscribe = () => () => {};
-const isReloadWithDone = () => {
-  if (typeof window === "undefined") return false;
-  try {
-    const nav = performance.getEntriesByType("navigation")[0] as
-      PerformanceNavigationTiming | undefined;
-    return (
-      nav?.type === "reload" &&
-      new URLSearchParams(window.location.search).has("done")
-    );
-  } catch {
-    return false;
-  }
-};
 const detailOrder: DetailField[] = [
   "name",
   "phone",
   "email",
+  "room",
+  "layout",
+  "purpose",
   "platters",
   "drinks",
 ];
 
+function messageOf(error: unknown) {
+  if (error instanceof ApiError) return error.message;
+  return "Terjadi kesalahan. Coba lagi.";
+}
+
 export function ReservationFlow() {
+  const [config, setConfig] = useState<ReservationConfig | null>(null);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [site, setSite] = useState<Site | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("schedule");
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [scheduleError, setScheduleError] = useState(false);
-  const [detailErrors, setDetailErrors] = useState(false);
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [restoreDismissed, setRestoreDismissed] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
+  const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [showScheduleError, setShowScheduleError] = useState(false);
+  const [showDetailErrors, setShowDetailErrors] = useState(false);
+  const [reservation, setReservation] = useState<Reservation | null>(null);
 
-  // Tanggal hari ini dibaca di browser; halaman ini di-prerender saat build.
-  const today = useSyncExternalStore(
-    noopSubscribe,
-    () => isoDate(new Date()),
-    () => "",
-  );
-  const storedRaw = useSyncExternalStore(
-    subscribeStorage,
-    readStorage,
-    () => null,
-  );
-  const lastBooking = useMemo(() => {
-    try {
-      const stored = storedRaw ? (JSON.parse(storedRaw) as Booking) : null;
-      return stored?.paidAt && today && stored.date >= today ? stored : null;
-    } catch {
-      return null;
-    }
-  }, [storedRaw, today]);
-
-  // Pulihkan tampilan tiket setelah refresh tanpa setState di dalam effect.
-  // Snapshot dibaca dari browser setelah hydration, jadi markup server tetap aman.
-  const autoRestore = useSyncExternalStore(
-    noopSubscribe,
-    isReloadWithDone,
-    () => false,
-  );
-  const restoredBooking = autoRestore && !restoreDismissed ? lastBooking : null;
-  const activeBooking = booking ?? restoredBooking;
-  const activeStep: Step = !booking && restoredBooking ? "done" : step;
-
-  // Pindah langkah: kembali ke atas dan fokuskan judul langkah untuk pembaca layar.
-  const shownStep = useRef(activeStep);
+  // Muat konfigurasi, katalog, dan situs dari server; pulihkan draft dan
+  // reservasi yang masih berjalan.
   useEffect(() => {
-    if (shownStep.current === activeStep) return;
-    shownStep.current = activeStep;
-    window.scrollTo({ top: 0 });
-    document.getElementById("reservasi-step")?.focus({ preventScroll: true });
-  }, [activeStep]);
+    let cancelled = false;
+    // Tiket lama dari prototipe tidak pernah dianggap bukti pembayaran.
+    try {
+      window.localStorage.removeItem("tentang-kopi:reservasi-v2");
+    } catch {}
+    Promise.all([
+      loadConfig(),
+      loadMenu(),
+      apiFetch<Site>("/v1/site").catch(() => null),
+    ])
+      .then(([cfg, menu, siteData]) => {
+        if (cancelled) return;
+        setConfig(cfg);
+        setCatalog(buildCatalog(menu));
+        setSite(siteData);
+        const stored = readDraft();
+        if (stored) setDraft(stored);
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(messageOf(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step !== "schedule" && step !== "details") return;
+    let cancelled = false;
+    const id = readReservationID();
+    if (!id) return;
+    getReservation(id)
+      .then((found) => {
+        if (cancelled) return;
+        if (found.status === "confirmed") {
+          setReservation(found);
+          setStep("done");
+        } else if (
+          found.status === "awaiting_payment" ||
+          found.status === "payment_review"
+        ) {
+          setReservation(found);
+          setStep("review");
+        } else {
+          clearReservationID();
+        }
+      })
+      .catch(() => {
+        clearReservationID();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step]);
+
+  // Simpan draft (bukan tiket) supaya refresh tidak menghilangkan isian.
+  useEffect(() => {
+    if (typeof window !== "undefined") saveDraft(draft);
+  }, [draft]);
 
   const update = (patch: Partial<Draft>) =>
-    setDraft((d) => ({ ...d, ...patch }));
-  const scheduleReady = (d: Draft) =>
-    !!today &&
-    d.start !== null &&
-    d.date >= bookingWindow(today).min &&
-    d.date <= bookingWindow(today).max;
+    setDraft((current) => ({ ...current, ...patch }));
 
-  if (activeStep === "done" && activeBooking)
+  async function changeDate(date: string) {
+    update({ date, start: null });
+    setSlots(null);
+    setSlotsError(null);
+    setSlotsLoading(true);
+    try {
+      const availability = await withSession(() => loadAvailability(date));
+      setSlots(availability.slots);
+    } catch (error) {
+      setSlotsError(messageOf(error));
+    } finally {
+      setSlotsLoading(false);
+    }
+  }
+
+  function restart() {
+    clearDraft();
+    clearReservationID();
+    try {
+      window.history.replaceState(null, "", window.location.pathname);
+    } catch {}
+    setReservation(null);
+    setDraft(emptyDraft);
+    setStep("schedule");
+    setSlots(null);
+    setShowScheduleError(false);
+    setShowDetailErrors(false);
+  }
+
+  if (loadError) {
     return (
-      <StepDone
-        booking={activeBooking}
-        emailStatus={emailStatus}
-        onRestart={() => {
-          try {
-            window.history.replaceState(null, "", window.location.pathname);
-          } catch {}
-          setRestoreDismissed(true);
-          setDraft(emptyDraft);
-          setScheduleError(false);
-          setDetailErrors(false);
-          setBooking(null);
-          setEmailStatus(null);
-          setStep("schedule");
-        }}
-      />
+      <p className={s.errorText} role="alert">
+        {loadError}
+      </p>
     );
+  }
+  if (!config || !catalog) {
+    return (
+      <p className={s.info} role="status">
+        Memuat konfigurasi reservasi…
+      </p>
+    );
+  }
 
-  if (activeStep === "review" && scheduleReady(draft))
+  const rules: Rules = {
+    drinks: config.package.includedDrinks,
+    platters: config.package.includedPlatters,
+    maxExtrasPerItem: config.rules.maxExtrasPerItem,
+    maxGuests: config.package.maxGuests,
+    maxNotes: config.rules.maxNotesLength,
+  };
+
+  if (step === "done" && reservation) {
+    return (
+      <StepDone reservation={reservation} site={site} onRestart={restart} />
+    );
+  }
+
+  if (step === "review" && (reservation || draft.start !== null)) {
     return (
       <StepReview
         draft={draft}
+        config={config}
+        initialReservation={reservation}
         onEdit={setStep}
-        onPaid={(paid) => {
-          saveBooking(paid);
+        onConfirmed={(confirmed) => {
+          saveReservationID(confirmed.id);
+          setReservation(confirmed);
           try {
             window.history.replaceState(null, "", "?done=1");
           } catch {}
-          setBooking(paid);
           setStep("done");
-          // Kirim bukti ke email pelanggan dan notifikasi ke WhatsApp admin.
-          setEmailStatus("sending");
-          fetch("/api/reservasi", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(paid),
-          })
-            .then((res) => (res.ok ? res.json() : { email: "failed" }))
-            .then((res: { email: EmailStatus }) => setEmailStatus(res.email))
-            .catch(() => setEmailStatus("failed"));
         }}
+        onRestart={restart}
       />
     );
+  }
 
-  if (step === "details" && scheduleReady(draft)) {
-    const errors = detailErrors ? validateDetails(draft) : {};
+  if (step === "details") {
+    const errors = showDetailErrors ? validateDetails(draft, rules) : {};
     return (
       <StepDetails
         draft={draft}
-        update={update}
+        config={config}
+        catalog={catalog}
+        rules={rules}
         errors={errors}
+        onChange={update}
         onBack={() => setStep("schedule")}
         onNext={() => {
-          const found = validateDetails(draft);
+          const found = validateDetails(draft, rules);
           const first = detailOrder.find((key) => found[key]);
           if (first) {
-            setDetailErrors(true);
+            setShowDetailErrors(true);
             document.getElementById(`res-${first}`)?.focus();
             return;
           }
@@ -175,21 +240,16 @@ export function ReservationFlow() {
   return (
     <StepSchedule
       draft={draft}
-      update={update}
-      today={today}
-      showError={scheduleError}
-      lastBooking={lastBooking}
-      onShowLast={() => {
-        try {
-          window.history.replaceState(null, "", "?done=1");
-        } catch {}
-        setBooking(lastBooking);
-        setEmailStatus(null);
-        setStep("done");
-      }}
+      config={config}
+      slots={slots}
+      slotsLoading={slotsLoading}
+      slotsError={slotsError}
+      showError={showScheduleError}
+      onChange={update}
+      onDateChange={changeDate}
       onNext={() => {
-        if (!scheduleReady(draft)) {
-          setScheduleError(true);
+        if (!draft.date || draft.start === null) {
+          setShowScheduleError(true);
           return;
         }
         setStep("details");

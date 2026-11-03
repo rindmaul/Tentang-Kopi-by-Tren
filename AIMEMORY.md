@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **1 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **3 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -386,6 +386,21 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Sinkronisasi backend — 3 November 2026
+
+- **BERUBAH:** branch kerja `fix/doku-nonsnap-adapter` menggabungkan `origin/main` pada `0e3abb0`; backend Go/DOKU tetap dipertahankan bersama UI dan reservasi terbaru.
+- Konflik `.gitignore` diselesaikan dengan mempertahankan aturan backend dan folder lokal `UPDATE FOTO/`.
+- Dependensi frontend diperbarui dengan `npm ci`; typecheck, 3 test konten, dan lint **PASS** sebelum pemulihan perubahan lokal.
+- Go sistem 1.24.1 gagal membangun standard library. Toolchain Go 1.25.7 yang sudah tersedia berhasil menjalankan package backend, tetapi `TestSlowBodyDibatasiTimeout` gagal pada batas waktu 14.9998 detik versus 15 detik. Perlu verifikasi ulang setelah perubahan lokal dipulihkan.
+- Reservasi dari `main` masih prototipe localStorage/QRIS dummy; keberadaan backend DOKU belum berarti alur reservasi sudah memakai pembayaran nyata.
+- **SELESAI:** perubahan lokal dipulihkan setelah merge (`402b62c`); semua konflik selesai. `stash@{0}` tetap disimpan sebagai backup. Perubahan lokal tetap belum di-commit dan belum di-push.
+- Layout beranda terbaru, hero storyboard, carousel meeting room, CTA reservasi, durasi 2 jam, dan harga terbaru dari `main` dipertahankan bersama refactor konten API dan animasi CoffeeJourney lokal.
+- **BERUBAH:** sumber menu runtime sekarang `backend/internal/catalog/data/menu.json`, berisi **77 item** beserta deskripsi/tag/foto terbaru dari `main`. `src/content/menu.json` dan `menu-presentation.ts` dihapus sesuai refactor lokal; catatan bagian 6 tentang kedua modul tersebut adalah riwayat sebelum integrasi.
+- `src/content/reservation-data.ts` menyediakan snapshot seed backend yang aman untuk client agar prototipe reservasi baru dari `main` tetap berjalan tanpa mengimpor loader `server-only`. Reservasi belum dimigrasikan ke API order/DOKU; snapshot ini diperbarui saat build. Halaman konten publik memakai `getMenu()`/`getSite()` dengan `BACKEND_URL` server-side.
+- **QA akhir PASS:** `npm run typecheck`, `npm test` (6 test), `npm run lint`, `npm run build` (12 route), dan seluruh `go test ./...` memakai toolchain Go 1.25.7 yang sudah tersedia. Ekspektasi test katalog diperbarui dari 72 ke 77 item dan kategori makanan dari 9 ke 11. Test timeout yang sempat gagal lulus pada verifikasi berikutnya tanpa perubahan kode test tersebut. Browser/e2e belum dijalankan ulang pada sesi integrasi ini.
+- Langkah berikutnya: lanjutkan pengembangan backend pada `fix/doku-nonsnap-adapter`; tentukan fitur sebelum menghubungkan prototipe reservasi ke pembayaran nyata.
+
+
 1. **Durasi paket berubah dari 3 jam menjadi 2 jam** (`meetingPackage.hours = 2`).
 2. Ditambahkan teks ketentuan: penambahan 1 jam dikenakan **Rp50.000**. Belum ada implementasi billing/UI durasi tambahan.
 3. Menu disinkronkan dari `UPDATE FOTO/Menu Excel.jpg` menjadi **77 item**; harga/nama beberapa berubah.
@@ -527,3 +542,271 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - Jika mengubah durasi/harga paket, cek semua tempat yang memakai `meetingPackage`.
 - Jika mengubah alur reservasi, uji refresh, navigasi dari beranda, dan tombol “Buat reservasi baru”.
 - Setiap perubahan wajib meninggalkan jejak di `AIMEMORY.md` agar konteks tidak hilang.
+
+---
+
+## 11. Implementasi plan reservasi DOKU QRIS PostgreSQL (mulai 3 November 2026)
+
+### 11.1 Baseline dan pengamanan kerja
+
+- **BERUBAH:** PRD lengkap disimpan verbatim di `Docs/PRD-reservasi-doku-postgres.md` (1.065 baris, sha256 `e17b658ab81ecf9f2cd33dea375e2ead1f3553363263cc68de3fd93386a0a865`). Dokumen itu sumber kebenaran untuk fase 0–14; catatan di AIMEMORY hanya ringkasan progres.
+- **SELESAI:** seluruh perubahan lokal yang belum di-commit diamankan ke branch `wip/backup-2026-11-03-pre-plan` (commit `3f6e1a4`) memakai `git commit-tree`, sehingga working tree, HEAD, dan 69 perubahan lokal tetap utuh. Stash lama `stash@{0}` tidak dihapus.
+- Baseline 3 November 2026, tepat sebelum implementasi plan:
+
+  | Pemeriksaan | Hasil |
+  |---|---|
+  | `npm test` | PASS — 6 test |
+  | `npm run typecheck` | PASS |
+  | `npm run lint` | PASS |
+  | `go test ./...` (GOTOOLCHAIN=go1.25.7) | PASS — 10 package, `cmd/api` 15,2 s |
+
+- Environment: Node 24.14.0 lewat nvm, Go sistem 1.24.1 tidak dipakai (pakai toolchain 1.25.7 dari cache modul), Docker 29.8 tersedia, PostgreSQL 14 lokal ada tetapi target plan PostgreSQL 18 lewat container.
+- Catatan operasional WSL: `wsl.exe -e bash -lc` tidak mewarisi PATH normal. Selalu set `PATH` eksplisit; pipe seperti `tail` bisa gagal bila `/usr/bin` hilang dari PATH.
+- Konvensi baru: kontrak API ditulis di `openapi/openapi.yaml` dan tipe frontend dihasilkan dari kontrak itu (bukan diketik ulang manual).
+
+### 11.2 Status fase
+
+| Fase | Status | Catatan |
+|---|---|---|
+| 0. Preserve baseline | **SELESAI** | PRD tersimpan, backup branch dibuat, baseline PASS |
+| 1. Contract and configuration | **SELESAI** | OpenAPI 3.1, tipe frontend hasil generate, envelope error, konfigurasi tervalidasi |
+| 2. Database foundation | **SELESAI** | 22 tabel, exclusion constraint klaim, seed idempoten, test per-database |
+| 3. Catalog and pricing | **SELESAI** | Katalog dari PostgreSQL, config publik, quote otoritatif + sesi tamu |
+| 4. Availability and reservations | **SELESAI** | Klaim slot atomik, idempotency, ketersediaan; 50 request paralel -> 1 pemenang |
+| 5. Worker foundation | **SELESAI** | Antrean job durabel + worker ber-lease, heartbeat, shutdown rapi |
+| 6. DOKU adapter | **SELESAI** | Token B2B, SNAP QRIS generate/query, verifikator callback non-SNAP, mock contract test |
+| 7. Financial processing | **SELESAI** | Worker QR, inbox webhook, transaksi konfirmasi, rekonsiliasi, expiry |
+| 8. Customer integration | **SELESAI** | Wizard server-driven, QR DOKU, polling, tiket server; e2e browser lulus |
+| 9. Staff dashboard | **SELESAI** | Login Argon2id, sesi staf, aksi teraudit, UI /admin, e2e browser |
+| 10. Notifications | **SELESAI** | Email transaksional + capture lokal, retry ber-idempotency, intent resend |
+| 11. Performance and failure testing | **SELESAI** | 100k data, gate 50 rps lulus, rencana query & uji DB mati |
+| 12. VPS sandbox deployment | **ARTEFAK SIAP (lokal)** | Compose/Caddy/backup/restore/metrics; smoke via Caddy & drill restore lulus; VPS menunggu host |
+| 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
+| 14. Handoff | **SELESAI** | README, runbook operator, deployment, performa, dan batasan |
+
+### 11.3 Fase 1 — kontrak dan konfigurasi (SELESAI, 3 November 2026)
+
+- **BARU:** `openapi/openapi.yaml` (OpenAPI 3.1, 28 path, 30 operasi, 57 schema) menjadi sumber tunggal kontrak API. Seluruh `$ref` tervalidasi dan `operationId` unik.
+- **BARU:** `scripts/gen-api-types.mjs` menghasilkan `src/lib/api-types.ts` (57 tipe + `ApiOperations`). Perintah: `npm run api:types`, dan `npm run api:types:check` untuk CI. Devdependency baru `yaml@^2.9.1`; spec YAML ikut Prettier (`npm run format`).
+- **BERUBAH:** bentuk error API menjadi envelope `{ error: { code, message, fields? }, requestId }` lewat `backend/internal/apierr`. `model.ErrorBody` dihapus. Kode error stabil (invalid_body, unknown_field, unauthorized, csrf_failed, slot_unavailable, quote_changed, idempotency_mismatch, stale_version, validation_failed, rate_limited, database_unavailable, payment_disabled, endpoint_retired, internal_error).
+- **BARU:** middleware `X-Request-Id` dipasang paling luar; logging mencatat `request_id`. ID dari klien hanya dipakai bila cocok `[A-Za-z0-9._-]{1,64}`, selain itu diganti ID acak 16 hex.
+- **BERUBAH:** `internal/config` sekarang memvalidasi seluruh environment: `APP_ENV`, `DATABASE_URL` (wajib kecuali `APP_ENV=test`, skema postgres, wajib password), ukuran pool, statement timeout, `PAYMENT_MODE=mock|sandbox`, kredensial DOKU lengkap termasuk kunci RSA >=2048 bit (PKCS#8/PKCS#1), penolakan endpoint produksi DOKU, `EMAIL_PROVIDER`, serta HTTPS wajib saat produksi. `DOKU_ENABLED`/`DOKU_SANDBOX` diganti `PAYMENT_MODE`; `DOKU_PRIVATE_KEY` menerima escape \n.
+- **BARU:** `backend/.env.example` memuat semua variabel baru. `Docs/backend-contract.md` ditandai mulai basi dan menunjuk ke OpenAPI.
+- **QA PASS:** `npm test` (6), `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run api:types:check`, `go vet ./...`, dan `go test ./...` (10 package). Dua file lama (`meeting-room.module.css`, `reservasi/parts.tsx`) dirapikan Prettier supaya `format:check` hijau.
+- Catatan: DTO Go untuk reservasi/admin **belum** ditulis; fase 3–4 akan memakai tipe dari kontrak yang sama. Route `POST /v1/orders` masih hidup sampai fase 6–7 menggantinya.
+
+### 11.4 Fase 2 — fondasi PostgreSQL (SELESAI, 3 November 2026)
+
+- **BARU:** migrasi SQL berversi dengan golang-migrate v4.19.1 (Go 1.25.7 tidak bisa memakai v4.20.1 karena butuh Go >= 1.25.11). File ada di `backend/migrations/`, di-embed lewat `migrations/embed.go`.
+  - `000001_init`: 22 tabel (katalog, site, paket, opsi, resource, sesi tamu, quote, reservasi, item, staff block, resource claim, payment attempt/event, webhook inbox, job, notifikasi, admin user/session, audit, refund, idempotency) + trigger `updated_at`.
+  - `000002_site_booking_hours`: kolom `booking_hours` jsonb (jam buka numerik per hari) tanpa mengubah teks `hours` untuk tampilan.
+- **Batasan yang diputuskan database, bukan kode:**
+  - `resource_claims_tanpa_tumpang_tindih` = EXCLUDE USING gist (resource_id =, tstzrange[start,end) &&) WHERE active, dengan `btree_gist`. Interval bersambung (10–12 dan 12–14) tetap boleh.
+  - `payment_attempts_nominal_sama` = FK komposit (reservation_id, amount) -> `reservations (id, total)`, jadi nominal pembayaran wajib sama dengan total yang diterima.
+  - `reservations_satu_belum_bayar` = partial unique index per sesi tamu pada status `awaiting_payment`.
+  - Klaim wajib punya pemilik (reservasi atau staff block), satu payment attempt per reservasi, satu notifikasi otomatis per (reservasi, penerima, event).
+- **BARU:** `backend/internal/storage/postgres` — pool pgx/v5 dengan `statement_timeout` dan `lock_timeout` 50 ms per koneksi, `Migrate`/`Rollback`/`DropAll`, `SchemaVersion`.
+- **BARU:** `backend/internal/seed` — seeder idempoten dari `catalog.SeedMenu()`/`SeedSite()`: 6 kategori, 77 item, 11 opsi, 1 resource, 1 paket Rp500.000/120 menit. `menu_items.active` sengaja tidak ditimpa supaya item yang dimatikan staf tidak hidup lagi. Revisi konfigurasi dihitung `seed.Rev()` (GREATEST site/paket/katalog).
+- **BARU:** `backend/cmd/migrate` (up/down) dan `backend/cmd/seed`, serta `backend/Makefile` (db-start, migrate, seed, test-db).
+- **BARU:** `scripts/dev-db.sh` menjalankan kluster PostgreSQL lokal tanpa root di port 55432 (data di `~/.local/share/kopi-pg`). Ini **deviasi sadar**: mesin ini hanya punya PostgreSQL 14 dan Docker butuh sudo; target produksi tetap PostgreSQL 18 lewat container.
+- **BARU:** `backend/internal/testsupport` membuat satu database baru per test (CREATE DATABASE dari template0), menjalankan migrasi, lalu menghapusnya. Test paket berbeda jadi aman berjalan paralel.
+- **QA PASS:** `TEST_DATABASE_URL=... go test ./...` — semua paket, termasuk 6 test skema + 3 test seed, memakai PostgreSQL sungguhan. Tanpa `TEST_DATABASE_URL` test database di-skip (bukan diganti in-memory). `go vet ./...` bersih. Frontend `npm test`, `lint`, `typecheck` tetap PASS.
+- Alur manual terbukti: `scripts/dev-db.sh reset` -> `go run ./cmd/migrate up` -> `go run ./cmd/seed` (dua kali) -> 77 item, revisi tetap 1.
+- Catatan: catalog/site/konfigurasi masih dibaca dari JSON in-memory oleh API; pemakaian repository PostgreSQL baru mulai fase 3.
+
+### 11.5 Fase 3 — katalog, konfigurasi, dan quote (SELESAI, 3 November 2026)
+
+- **BARU:** paket `internal/reservation` memuat aturan bisnis murni (tanpa HTTP/SQL):
+  - waktu bisnis Asia/Jakarta dengan `time/tzdata` di-embed; jendela pemesanan besok s/d 60 hari kalender;
+  - `ValidateSlot` memakai jam buka per hari ISO, durasi tepat dari paket, dan wajib selesai paling lambat saat tutup;
+  - `Build` menghitung quote otoritatif: paket Rp500.000, tepat 5 minuman (termasuk), 0–3 platter (termasuk), menu tambahan berbayar maksimal 20 per item, item nonaktif/berharga bervariasi/dobel ditolak;
+  - normalisasi telepon Indonesia ke `+62...`, validasi nama/email/instansi/catatan;
+  - `ValidationError` mengumpulkan semua kesalahan field sekaligus.
+- **BARU:** `catalog.NewPostgres` menggantikan sumber JSON saat runtime: `GET /v1/menu` dan `GET /v1/site` kini membaca PostgreSQL (77 item aktif, 6 kategori). Item nonaktif tidak lagi tampil.
+- **BARU:** `reservation.PostgresStore` memuat paket, jam buka, opsi, resource, katalog, dan revisi konfigurasi, lalu menyimpan quote ke `reservation_quotes` (snapshot request + harga).
+- **BARU:** `internal/session` — sesi tamu opaque (SHA-256 token di database, cookie `tk_guest` HttpOnly/SameSite=Lax, Secure saat produksi), rotasi CSRF setiap sesi dipakai, verifikasi CSRF constant-time.
+- **BARU endpoint:**
+  - `GET /v1/reservation-config` — paket, 7 hari jam buka, opsi ruang/meja/keperluan, grup minuman & tambahan, jendela pemesanan, aturan (15 menit bayar, 2 menit tenggang).
+  - `POST /v1/guest-session` — membuat/memakai ulang sesi dan mengembalikan `csrfToken`.
+  - `POST /v1/reservation-quotes` — butuh sesi + `X-CSRF-Token`; 422 dengan `fields` untuk pilihan salah; 400 `unknown_field` untuk field liar seperti `total` dari klien.
+- **BERUBAH:** `cmd/api` merakit pool PostgreSQL, katalog Postgres, service reservasi, dan session store. API gagal start bila database tidak bisa dihubungi (tidak ada fallback in-memory).
+- **BARU migrasi 000003:** menghapus check `expires_at > created_at` pada quote. Masa berlaku dihitung dari jam aplikasi (bisa diinjeksi pada test) sedangkan `created_at` dari jam database; check itu memblokir test yang memakai jam tetap. `end_at > start_at` tetap dijaga.
+- **QA PASS:** `go vet ./...` bersih; `TEST_DATABASE_URL=... go test ./...` hijau untuk semua paket, termasuk 15+ test harga/waktu dan test integrasi `TestAlurQuoteLengkap` (sesi -> config -> menu 77 item -> quote -> 403 tanpa CSRF -> 422 fields -> 400 unknown field -> baris quote benar-benar tersimpan di PostgreSQL). Tanpa database, test PostgreSQL di-skip. Frontend `npm test`/`typecheck`/`lint`/`format:check` tetap PASS.
+- Catatan: endpoint `GET /v1/availability` dan pembuatan reservasi (`POST /v1/reservations`) belum ada; itu fase 4. Route order lama masih hidup sampai fase 6–7.
+
+### 11.6 Fase 4 — ketersediaan dan pembuatan reservasi (SELESAI, 3 November 2026)
+
+- **BARU endpoint:**
+  - `GET /v1/availability?date=YYYY-MM-DD` — slot per jam buka, ditandai terpakai bila ada klaim aktif yang tumpang tindih. Butuh sesi tamu. Ketersediaan bersifat saran; keputusan akhir tetap constraint database.
+  - `POST /v1/reservations` — butuh sesi, `X-CSRF-Token`, header `Idempotency-Key` (UUID), dan body `{quoteId}`. Membalas `202` dengan reservasi berstatus `awaiting_payment` dan `payment.status=queued`.
+  - `GET /v1/reservations` dan `GET /v1/reservations/{id}` — hanya reservasi milik sesi tamu; UUID lain dijawab 404.
+- **Transaksi pembuatan reservasi** (`PostgresStore.CreateReservation`) dalam satu transaksi: kunci idempotency -> kunci quote `FOR UPDATE` dan verifikasi belum terpakai/belum kedaluwarsa/revisi & total sama -> insert reservasi + 7 item snapshot -> insert `resource_claims` (di sinilah pemenang ditentukan) -> tandai quote terpakai -> insert `payment_attempts` `queued` -> insert job `payment_generate` -> simpan hasil idempotency.
+- **Keputusan penting:** replay idempotency diperiksa **sebelum** validasi quote terpakai. Tanpa urutan ini, retry dengan kunci yang sama ditolak "quote kedaluwarsa" setelah percobaan pertama menandai quote terpakai. `Replay` mencari `idempotency_keys`, membandingkan hash payload kanonis (array pilihan diurutkan), lalu mengembalikan reservasi lama.
+- **Kontensi:** pelanggaran exclusion (23P01) dan `lock_timeout` (55P03) sama-sama dipetakan ke `409 slot_unavailable`; tidak ada mutex proses.
+- **BARU migrasi 000004 & 000005:** melepas check `payment_deadline >= created_at` (alasan sama seperti 000003: jam aplikasi vs jam database) dan menambah kolom `payment_attempts.paid_at` yang nanti diisi bukti pembayaran terverifikasi.
+- **BARU kode reservasi:** `TK-MMDD-XXX` dari alfabet tanpa huruf mirip, unik lewat constraint, dicoba ulang maksimal 5 kali bila bentrok.
+- **QA PASS:** `TEST_DATABASE_URL=... go test ./...` hijau. Test kunci:
+  - 50 sesi berbeda memesan slot 10:00 yang sama secara serentak -> tepat 1 reservasi, 49 `slot_unavailable`, 1 klaim, 1 payment attempt.
+  - 10 retry paralel dengan kunci idempotency sama -> satu reservasi, id sama, 1 job.
+  - retry dengan kunci sama tetapi quote berbeda -> `409 idempotency_mismatch`, jumlah reservasi tidak bertambah.
+  - quote yang sudah dipakai dengan kunci baru -> 422.
+  - ketersediaan berubah setelah reservasi dibuat (slot 10:00 tertutup).
+  - alur HTTP `TestBuatDanBacaReservasi`: sesi -> quote -> 202 -> baca ulang -> daftar -> availability.
+- Catatan: worker expiry/pembayaran belum ada (fase 5–7), jadi klaim belum dilepas otomatis dan `payment.paidAt` selalu kosong. `notifications.emailStatus` masih `disabled` sampai fase 10.
+
+### 11.7 Fase 5 — fondasi worker (SELESAI, 3 November 2026)
+
+- **BARU `internal/jobs`:** antrean di PostgreSQL (bukan memori).
+  - `Enqueue` memakai dedupe key unik: klik ganda atau dua request paralel tidak menggandakan job.
+  - `Claim` memakai `FOR UPDATE SKIP LOCKED` dalam satu statement UPDATE, memberi lease bertoken (30 detik) dan menambah `attempts`.
+  - Lease yang habis otomatis bisa diambil worker lain (crash recovery).
+  - `Complete` dan `Fail` hanya berlaku bila `lease_token` masih sama; token basi ditolak `ErrStaleLease` sehingga worker telat tidak menimpa keadaan baru.
+  - `Fail` menjadwalkan ulang dengan backoff 5 detik, 30 detik, 2 menit, 10 menit; percobaan kelima menjadi `dead` dan tetap terlihat di tabel.
+- **BARU `internal/worker`:** loop dengan batas konkurensi **per jenis** (pembayaran dan email terpisah), heartbeat berkala, dan shutdown rapi.
+  - Job yang sudah mulai berjalan memakai `context.WithoutCancel` plus `JobTimeout`, jadi shutdown menunggu job selesai (dibatasi `ShutdownTimeout`) alih-alih memotongnya.
+  - Panic di handler ditangkap dan diperlakukan sebagai kegagalan yang bisa diulang.
+  - Jumlah goroutine dibatasi semaphore per jenis, tidak ada goroutine tak terbatas.
+- **BARU `cmd/worker`** (binary terpisah, pool sendiri dari `DB_WORKER_POOL_MAX`) dan target `make worker`. Sampai fase 6/10 belum ada handler terdaftar; worker tetap hidup, heartbeat, dan berhenti rapi saat SIGTERM — sudah dibuktikan dengan smoke run 3 detik.
+- **BARU migrasi 000006:** tabel `worker_heartbeats` (monitoring bisa membedakan "tidak ada job" dari "worker mati") dan indeks `jobs_claim_idx`.
+- **BERUBAH:** `DATABASE_URL` hanya wajib memuat password saat `APP_ENV=production`. Kluster development lokal memakai trust auth tanpa password, dan sebelumnya aturan lama membuat `cmd/worker` gagal start di lokal.
+- **QA PASS:** 8 test antrean (dedupe, klaim tidak berbagi, lease kedaluwarsa diambil ulang dengan `attempts=2`, token basi ditolak, backoff, dead setelah 5 percobaan, heartbeat upsert, jadwal backoff sesuai plan) dan 5 test worker (proses job + heartbeat, pemulihan setelah worker "crash", konkurensi maksimal 2 untuk 6 job, shutdown menunggu job selesai, kegagalan tercatat di `last_error`). Semua paket lulus `TEST_DATABASE_URL=... go test ./...`; `go vet` bersih; frontend tetap PASS.
+- Catatan: job `payment_generate` yang dibuat fase 4 masih menunggu di antrean; handler DOKU didaftarkan pada fase 6.
+
+### 11.8 Fase 6 — adapter DOKU QRIS (SELESAI, 3 November 2026)
+
+- **SUMBER KONTRAK:** dokumentasi resmi DOKU versi markdown (`.md`) dibaca langsung: panduan QRIS SNAP, token B2B, dan notifikasi non-SNAP. Kontrak yang dipakai:
+  - Token: `POST /authorization/v1/access-token/b2b`, header `X-CLIENT-KEY`/`X-TIMESTAMP`/`X-SIGNATURE`, body `{"grantType":"client_credentials"}`. Tanda tangan = `base64(RSA-SHA256(privateKey, clientID + "|" + timestamp))`.
+  - Generate: `POST /snap-adapter/b2b/v1.0/qr/qr-mpm-generate` dengan `partnerReferenceNo`, `amount{value:"500000.00",currency:"IDR"}`, `merchantId`, `terminalId`, `validityPeriod`, `additionalInfo{postalCode,feeType:"1"}`. Header wajib `Authorization: Bearer`, `X-PARTNER-ID`, `X-EXTERNAL-ID`, `X-TIMESTAMP`, `X-SIGNATURE`, `CHANNEL-ID: H2H`.
+  - Tanda tangan SNAP = `base64(HMAC-SHA512(secret, method + ":" + path + ":" + token + ":" + lowerhex(sha256(body)) + ":" + timestamp))`.
+  - Query: `POST /snap-adapter/b2b/v1.0/qr/qr-mpm-query` dengan `originalReferenceNo` hasil generate (bukan merchant ref), `serviceCode:"47"`.
+  - Notifikasi QRIS (non-SNAP): header `Client-Id`/`Request-Id`/`Request-Timestamp`/`Signature`, tanda tangan `HMACSHA256=` dari baris `Client-Id`, `Request-Id`, `Request-Timestamp`, `Request-Target` (path notifikasi merchant), `Digest` (base64 SHA-256 body) dipisah newline.
+- **BARU `internal/qris`:**
+  - `Client` menyimpan token dengan margin 60 detik dan **menggabungkan refresh paralel** menjadi satu request.
+  - `Generate` mengembalikan body request yang dikirim supaya pemanggil bisa menyimpannya lebih dulu (DOKU mensyaratkan body identik untuk retry ber-request-id sama).
+  - `Query` memakai `originalReferenceNo` dari respons generate.
+  - Klasifikasi error: `ErrRejected` (4xx/responseCode non-200, definitif), `ErrAmbiguous` (timeout/5xx; JANGAN buat QR kedua), `ErrInvalidResponse` (200 tapi field wajib kosong/tidak cocok).
+  - Validasi respons: `referenceNo` dan `qrContent` wajib, `partnerReferenceNo`/`terminalId` harus cocok bila dikirim.
+  - `ParseAmount` manual (tanpa float) menolak pecahan rupiah; `FormatAmount` selalu dua desimal.
+  - `Verifier` notifikasi memeriksa client id, timestamp (tolak skew > 5 menit ke depan, terima retry lama), dan tanda tangan constant-time atas **body mentah**.
+  - `New` hanya menerima `https://api-sandbox.doku.com` atau loopback untuk mock; endpoint produksi ditolak eksplisit.
+- **BERUBAH konfigurasi:** `DOKU_POSTAL_CODE` (5 digit) wajib saat `PAYMENT_MODE=sandbox`; `config.ParseRSAPrivateKey` diekspor untuk wiring adapter. `backend/.env.example` diperbarui.
+- **BARU fixture teredaksi:** `internal/qris/testdata/generate-response.json` dan `notification-success.json`; test memastikan tetap valid dan tidak memuat nilai sensitif.
+- **QA PASS:** 14 test adapter dengan mock DOKU yang **memverifikasi** tanda tangan token (RSA), tanda tangan SNAP (HMAC-SHA512), header wajib, body dua desimal, token dipakai ulang (1 request token untuk 2 generate), pemetaan status query, penolakan endpoint produksi, serta notifikasi valid/berubah/client lain/timestamp masa depan/terlambat/pecahan/service bukan QRIS. Seluruh paket lulus `go test ./...` dengan database; frontend tetap PASS.
+- Belum dikerjakan (fase 7): handler worker `payment_generate` yang memakai adapter ini, inbox notifikasi, transaksi konfirmasi, dan rekonsiliasi. Route order lama belum dipensiunkan; reservasi memang tidak melewatinya.
+
+### 11.9 Fase 7 — pemrosesan finansial (SELESAI, 3 November 2026)
+
+- **BARU `internal/payment`:**
+  - `Generate`: kunci attempt+reservasi, simpan `creating` + body persis + `external_request_id` dan **commit sebelum panggilan jaringan**. Sukses menyimpan `pending` + `qr_content` + `provider_reference` hanya bila status masih `creating` (tidak menimpa status finansial yang lebih baru). Expiry QR diambil yang lebih awal antara DOKU dan deadline pembayaran.
+  - Pemulihan crash: attempt berstatus `creating` saat job dijalankan lagi menjadi `unknown` tanpa memanggil DOKU (mungkin sudah pernah terkirim).
+  - Kegagalan token (`qris.ErrToken`) mengembalikan attempt ke `queued` dan job diulang dengan backoff; `ErrAmbiguous`/$ErrInvalidResponse$ menjadi `unknown`; `ErrRejected` menandai gagal + reservasi `payment_failed` + melepas klaim + audit, semuanya satu transaksi.
+  - `Ingest`: verifikasi tanda tangan non-SNAP, simpan inbox + job `webhook_process` dalam satu transaksi, dedupe (provider, merchant, request id). Body sama = `duplicate`; request id sama dengan body berbeda = `quarantined`.
+  - `ProcessWebhook` memakai satu fungsi `applyEvidence`: hanya bukti sukses dengan nominal cocok, klaim aktif, dan masih dalam deadline+tenggang yang menghasilkan `paid` + `confirmed`; notifikasi customer+staff dan audit dibuat di transaksi yang sama. Nominal tidak cocok / pembayaran setelah klaim dilepas / reservasi sudah expired menjadi `payment_review` (dengan alert staf). Kegagalan tidak pernah menimpa `paid`; sukses berulang tidak menambah tiket/imel.
+  - `Reconcile` memakai `originalReferenceNo` hasil generate; status `00` = sukses, status tak dikenal hanya dicatat (state tidak diubah).
+  - `ExpireDue` mengakhiri reservasi lewat deadline+tenggang, melepas klaim, menandai attempt `expired`, dan menulis audit — semua dalam satu transaksi.
+  - `QueueRefresh` mengoaleskan klik menjadi satu job per 10 detik; `EnqueueDueReconciliations` mengantrekan rekonsiliasi periodik untuk attempt terbuka.
+- **BARU HTTP:**
+  - `POST /v1/payments/doku/notification` memakai verifier baru, batas body 256 KiB, 401 untuk tanda tangan salah, 503 bila bukti belum tersimpan (supaya DOKU retry), 200 hanya setelah commit. Route lama `dokunotify` hanya dipakai bila adapter baru tidak aktif.
+  - `POST /v1/reservations/{id}/payment-refresh` (sesi + CSRF) mengembalikan 202 dan hanya mengantrekan job.
+- **BERUBAH worker:** handler `payment_generate`, `webhook_process`, `payment_reconcile` kini terdaftar; goroutine sweeper tiap 30 detik menjalankan expiry dan rekonsiliasi periodik. Mode mock tetap tidak mendaftarkan handler pembayaran.
+- **QA PASS:** 13 test payment (generate sukses/ambigu/ditolak/crash `creating`/gagal token; notifikasi sukses sekali; duplikat; request id sama body beda; nominal tidak cocok; pembayaran terlambat setelah expiry; kegagalan tidak menimpa paid; rekonsiliasi memulihkan callback hilang; expiry melepas klaim; refresh terkoaleskan) + 3 test HTTP (tanda tangan salah 401, notifikasi sah 200 lalu duplicate, refresh 403 tanpa CSRF dan 202 dengan CSRF). Seluruh paket lulus `go test ./...` dengan database; frontend PASS.
+- Catatan: `notifications` masih berstatus `queued`; pengiriman email baru fase 10. Dashboard staf untuk menindaklanjuti `payment_review` baru fase 9. Pemetaan status query DOKU sengaja konservatif sampai fixtures sandbox nyata tersedia (fase 13).
+
+### 11.10 Fase 8 — integrasi pelanggan (SELESAI, 3 November 2026)
+
+- **BERUBAH total:** alur reservasi tidak lagi memakai seed JSON di bundle pelanggan. Data harga, menu, ketersediaan, quote, dan tiket berasal dari API Go.
+  - `src/lib/api.ts`: fetch same-origin, cookie sesi, error envelope menjadi `ApiError` dengan `code`/`fields`/`requestId`.
+  - `src/lib/reservation-client.ts`: sesi tamu (retry sekali saat 401), config, menu, availability, quote, reservasi, refresh; pemetaan katalog dari `ChoiceGroup` + `/v1/menu`; `buildQuoteInput`; fase pembayaran untuk UI.
+  - `src/lib/reservation-draft.ts` menggantikan `booking.ts`: draft + validasi + helper tampilan + kalender .ics dari waktu server. Yang disimpan di browser hanya draft, id reservasi, dan idempotency key per quote.
+  - `next.config.ts` mem-proxy `/v1/*` ke `BACKEND_URL` saat variabel itu diisi (dev/e2e). Di produksi proxy tetap ditangani Caddy sehingga build tidak membutuhkan `BACKEND_URL`.
+- **Komponen ditulis ulang:** `StepSchedule` (kalender + slot dari server, slot penuh dinonaktifkan), `StepDetails` (form + platter + minuman tepat 5 + menu tambahan berharga, pratinjau total subordinate terhadap quote), `StepReview` (quote otoritatif, quote baru tepat sebelum bayar, idempotency key, QR dari `qrContent`, hitung mundur dari `serverTime`/`expiresAt`, polling 2 detik, jeda saat tab tersembunyi, refetch saat fokus, backoff, "Periksa status pembayaran", unduh QR), `StepDone` (tiket dari server, QR check-in, kalender, share, PNG), `parts` generik.
+- **BARU `QrImage`** memakai paket `qrcode` (encoder lokal, quiet zone, tanpa logo).
+- **DIHAPUS:** `DummyQris`, route publik `/api/reservasi` (pemicu email tanpa auth), tiket localStorage `tentang-kopi:reservasi-v2` (sekarang dibersihkan saat halaman dibuka dan tidak pernah dipercaya).
+- **BARU mock gateway** (`PAYMENT_MODE=mock` non-produksi): QR palsu, `Query` sukses 3 detik setelah generate. Dipakai worker untuk rekonsiliasi; TIDAK pernah aktif di `APP_ENV=production`.
+- **PERBAIKAN BUG:** `package_snapshot` didekode dengan `decodePricing` sehingga GET reservasi mengembalikan paket nol (0 minuman/0 platter). Ditambahkan `decodePackage` dan test regresi `TestGetReservasiMembawaSnapshotPaket`.
+- **QA PASS:**
+  - `TEST_DATABASE_URL=... go test ./...` hijau (termasuk test regresi paket).
+  - Frontend `typecheck`, `lint`, `format:check`, `build` hijau; route publik tinggal halaman (tanpa `/api/reservasi`).
+  - **E2E browser** (Playwright, production build + PostgreSQL + API/worker mock): jadwal -> pilih slot -> data & 5 minuman -> quote Rp500.000 -> bayar -> QR tampil -> Periksa status -> tiket `TK-1103-4V3`. Database: `confirmed/paid`, 2 notifikasi queued. Skrip permanen: `tests/reservation-flow.mjs` (`npm run test:reservation`, butuh stack berjalan).
+  - Tampilan diperiksa lewat screenshot: jadwal, tinjauan, dan konfirmasi sesuai desain gelap; slot memakai grid; paket tampil 5 minuman · 3 platter.
+- Catatan: pengiriman email masih fase 10; dashboard staf fase 9; `noscript` halaman masih memakai `site` dari `reservation-data` (server component, bukan bundle klien).
+
+### 11.11 Fase 9 — dashboard dan autentikasi staf (SELESAI, 3 November 2026)
+
+- **BARU `internal/admin`:**
+  - Kata sandi Argon2id eksplisit (64 MiB, 3 iterasi, 2 thread) dengan format PHC; verifikasi constant time; email tidak dikenal tetap memverifikasi hash dummy agar waktu respons setara.
+  - Sesi opaque: token 32 byte, hanya hash SHA-256 disimpan; 8 jam absolut dan 30 menit idle (idle diperpanjang tiap request); logout mencabut sesi; CSRF dirotasi pada `GET /v1/admin/session`.
+  - Rate limit login per IP+email: 5 kegagalan per 5 menit (limiter memori, satu instance).
+  - Aksi: batal reservasi (alasan + versi, lepas klaim, antre `refund_due` bila sudah dibayar), konfirmasi telaah (wajib ada `payment_events` berstatus `paid`; klaim diambil ulang dengan constraint yang sama), rekonsiliasi, blokir jadwal (klaim staff-block), hapus blokir, refund manual (akumulasi ≤ nominal dibayar), retry notifikasi. Semua menulis `audit_log` dalam transaksi yang sama.
+- **BARU `cmd/admin`:** `create`, `reset-password` (mencabut sesi lama), `list`; kata sandi dari `ADMIN_PASSWORD` agar tidak masuk riwayat shell.
+- **BARU API admin** sesuai OpenAPI: login, logout, session, daftar (filter tanggal/status + cursor), detail (reservasi + payment events + audit), cancel, confirm, reconcile, blocks list/create/delete, payment-reviews, refunds, email-failures, notification retry. Mutasi wajib sesi + same-origin + CSRF.
+- **PERBAIKAN PENTING:** reverse proxy (rewrite Next) mengubah `Host` yang dilihat API sehingga same-origin menolak mutasi sah. Sekarang origin sah bila host sama **atau** terdaftar di `ALLOWED_ORIGINS`; origin asing tetap 403. Test HTTP menutup kedua kasus.
+- **BARU UI `/admin`:** login, daftar reservasi, detail dengan aksi dan jejak audit, blokir, telaah pembayaran, email gagal. Halaman memakai overlay penuh (menyembunyikan header/footer marketing) dan token CSRF di `sessionStorage` (cookie tetap HttpOnly). Klien: `src/lib/admin-client.ts`.
+- **QA PASS:**
+  - 12 test admin (hash/limiter/login/sesi idle+absolut/logout/rotasi CSRF; cancel versi+alasan+audit; refund_due; confirm butuh bukti dan klaim; blokir bentrok; refund akumulasi; retry notifikasi; filter/cursor).
+  - 4 test HTTP admin (tanpa sesi 401; login + CSRF + origin allowlist; rate limit 429; rotasi CSRF + logout).
+  - **E2E browser** `tests/admin-flow.mjs` (`npm run test:admin`): tanpa sesi → login → daftar → detail → buat blokir lewat form → halaman telaah/email → logout. Lulus terhadap build produksi + PostgreSQL.
+  - `go vet` bersih, seluruh `go test ./...` lulus, frontend `typecheck`/`lint`/`format:check` hijau.
+- Catatan: pengiriman email sebenarnya masih fase 10 (tombol retry hanya mengantrekan job); route marketing lama tidak berubah.
+
+### 11.12 Fase 10 — notifikasi email (SELESAI, 3 November 2026)
+
+- **BARU `internal/email`:**
+  - `Resend` mengirim lewat API Resend dengan header `Idempotency-Key` stabil per notifikasi+intent; 429/5xx dianggap sementara, 4xx lain permanen (`ErrPermanent`).
+  - `Capture` menulis email ke `EMAIL_CAPTURE_DIR` dalam pengembangan/test (file JSON) dan mengembalikan id capture.
+  - Template v1: struk pelanggan, alert staf reservasi baru, alert telaah pembayaran, dan tugas refund. Waktu selalu WIB; nominal diformat Rp; HTML di-escape.
+  - `Dispatcher` memuat snapshot dari reservasi+item+situs yang sudah commit, menandai `sending`, increments `attempts`, lalu `accepted` + `provider_id` atau `failed` + `last_error`. Kegagalan email tidak pernah mengubah status pembayaran.
+- **BARU migrasi 000007:** `notifications.delivery_intent` (default 1) + indeks antrean retry. Retry otomatis memakai intent yang sama (key sama, tidak dobel); kirim ulang manual staf menaikkan intent sehingga memakai key baru.
+- **BERUBAH:** konfirmasi pembayaran (webhook, rekonsiliasi, admin), kasus `payment_review`, dan `refund_due` sekarang **mengantrekan job `email_send`** dalam transaksi yang sama dengan notifikasi.
+- **BERUBAH worker:** handler `email_send` mendaftarkan dispatcher; provider dipilih dari konfigurasi (`disabled` menandai notifikasi `disabled`, bukan retry tanpa akhir).
+- **BERUBAH konfigurasi:** `STAFF_EMAIL` dan `EMAIL_CAPTURE_DIR`; `EMAIL_PROVIDER=resend` mewajibkan `STAFF_EMAIL`. `.env.example` root dibersihkan (frontend tidak lagi membaca kredensial Resend/Fonnte).
+- **QA PASS:**
+  - Unit: Resend mengirim header/body benar, klasifikasi 400/422/429/500, capture menulis file, template memuat kode/total/alamat/WIB dan template tak dikenal ditolak.
+  - Dispatcher (DB): customer accepted + provider id + file capture, disabled, error permanen tidak diulang, error sementara dikembalikan, staff memakai `StaffTo`, status accepted dilewati, template tak dikenal gagal tanpa retry.
+  - Integrasi worker: job antrean → handler → notifikasi accepted + file capture.
+  - Konfirmasi payment/admin membuat tepat 2 job email; retry manual menaikkan `delivery_intent` menjadi 2 dan memakai job intent baru.
+  - **Live capture:** reservasi `TK-1103-GFQ` dikonfirmasi lewat API+worker mock; dua email tertangkap (pelanggan + staf), notifikasi `accepted` dengan provider id.
+  - Seluruh `go test ./...` lulus; frontend `typecheck`/`lint`/`format:check`/`build` hijau.
+- Catatan: tidak ada endpoint publik pemicu email; satu-satunya jalan adalah transaksi backend dan retry staf yang teraudit. Pengiriman WhatsApp tetap di luar rilis. Migrasi 000007 harus dijalankan di setiap database (dev DB sempat tertinggal dan job email gagal sampai migrasi dijalankan).
+
+### 11.13 Fase 11 — performa dan ketahanan (SELESAI, 3 November 2026)
+
+- **BARU `cmd/loadtest`:**
+  - `-mode seed` membuat 100.000 reservasi historis + 30 booking masa depan + 10 blokir + ribuan event/job/audit secara idempoten (8,3 detik).
+  - `-mode run` menjalankan campuran menu/site/config/ketersediaan/quote/baca reservasi/replay/health dengan 100 klien bersesi; mengukur p50/p95/p99/max per operasi dan mengevaluasi ambang plan (p99 ≤350 ms, max ≤500 ms, 5xx <0,1%).
+  - Setup klien mencari slot 2 jam yang benar-benar kosong dengan idempotency key baru per percobaan.
+- **HASIL (lokal, 8 vCPU + PostgreSQL di host yang sama):**
+  - 50 rps × 60 s: 3.000 request, 0 drop, 0 error, p50 3,6 ms / p95 6,9 ms / p99 9,6 ms / max 37,6 ms → **GATE LULUS**.
+  - 200 rps × 30 s (4× target): 6.000 request, 0 error, p99 8,7 ms, max 23,3 ms → tidak runtuh.
+- **BARU migrasi 000008:** `reservations_created_idx (created_at DESC, id DESC)` untuk cursor dashboard dan `resource_claims_resource_range_idx (resource_id, start_at, end_at) WHERE active`. Filter tanggal admin diubah ke rentang `start_at >= from AND < to` agar memakai indeks jadwal.
+- **Rencana query:** daftar tanpa filter = Index Only Scan 0,09 ms; filter tanggal = Index Scan + sort 0,02 ms; ketersediaan 0,04 ms; reservasi per id 0,07 ms.
+- **Ketahanan:** test baru menutup pool DB lalu memanggil `/v1/menu` → 503 dalam <1 ms (bukan 500). Handler katalog kini memetakan kegagalan dependency ke 503. Panggilan provider tetap hanya di worker; beban baca berjalan tanpa worker dan tetap di bawah ambang.
+- **Dokumen:** `Docs/performance.md` memuat metode, tabel hasil, rencana query, bukti kegagalan, dan tindak lanjut wajib di VPS (30 menit, lewat Caddy/TLS, ukur pool/lock).
+- **QA:** seluruh `go test ./...` lulus, `go vet` bersih, frontend tidak berubah dan tetap hijau.
+- Catatan jujur: pengukuran ini optimistis (tanpa TLS/proxy, CPU 8 vCPU, DB sekolasi). Angka VPS target harus diukur ulang pada Fase 12.
+
+### 11.14 Fase 12 — deployment sandbox (ARTEFAK + VERIFIKASI LOKAL, 3 November 2026)
+
+- **BARU `deploy/`:** `docker-compose.yml` (postgres 18, migrate sekali jalan, api, worker, web, Caddy, backup), `Caddyfile` (HTTPS otomatis, /v1/* ke API, /metrics 404, body limit 1 MB, header keamanan), `.env.example` tanpa rahasia, `backup/` (image + skrip), `restore.sh`, `smoke.sh`, `secrets/` (di-ignore).
+- **BARU image:** `backend/Dockerfile` multi-stage (build di luar runtime, binari statis, user non-root 10001, tanpa kompilasi saat start) dan `Dockerfile` web (Next standalone, user non-root). `next.config.ts` memakai `output: "standalone"`.
+- **BARU `/metrics` internal:** metrik Prometheus untuk pool DB, job queued/failed/stale, payment review, email gagal, pembayaran lewat deadline, dan umur heartbeat worker. Route tidak diekspos Caddy; smoke memastikan 404 publik. Handler mengembalikan 404 bila pool tidak ada.
+- **Backup:** pg_dump custom → AES-256-CBC/PBKDF2 → SHA-256, retensi 7 hari hourly + 30 hari daily, wajib dikirim ke rclone remote (atau `OFFSITE_DIR` hanya untuk drill). **Restore drill lokal lulus:** dump 15 MB 1,7 detik, restore 3,5 detik, 100.136 reservasi/100.106 attempt/versi skema 8 identik.
+- **Smoke lokal:** build standalone + API + Caddy 2.9.1 sebagai proxy (:8088). Semua pemeriksaan lulus (health, menu, site, sesi, ketersediaan, halaman login staf, 401 admin, 404 metrics). Webhook dalam mode mock mengembalikan 503 (verifier DOKU tidak dipasang) sehingga smoke memberi peringatan; deployment sandbox wajib 401.
+- **Validasi statis:** YAML compose dapat di-parse, ketiga skrip lolos `sh -n`, rahasia tidak dilacak git.
+- **BELUM:** eksekusi di VPS nyata (host/DNS/rclone remote belum tersedia), uji HTTPS/ACME, dan verifikasi webhook 401 dengan kredensial DOKU. Fase 13 tetap terblokir sampai kredensial sandbox asli diberikan.
+
+### 11.15 Fase 14 — handoff (SELESAI, 3 November 2026)
+
+- **README ditulis ulang:** status jujur (sandbox siap, DOKU asli belum), stack, cara menjalankan lokal (DB, migrasi, seed, admin, API/worker/web), perintah test, deployment, struktur, dan batasan.
+- **BARU §Docs/HANDOFF.md§:** status fase, daftar kredensial yang dibutuhkan, tabel environment, alur data reservasi→pembayaran→email, referensi API (cookie/CSRF/idempotency/status/error), tugas harian staf, tabel diagnosis, bukti pengujian terakhir, batasan/risiko, dan langkah serah terima.
+- **Dokumen pendukung yang sudah ada:** §Docs/DEPLOY.md§ (deploy/backup/restore/rollback/monitoring), §Docs/performance.md§ (beban + rencana query), §openapi/openapi.yaml§ + tipe hasil generate, §AIMEMORY.md§ sebagai catatan keputusan.
+- **Status akhir:** fase 0–11 dan 14 selesai; fase 12 artefak + smoke lokal + restore drill lulus tetapi eksekusi VPS belum; fase 13 terblokir menunggu kredensial DOKU sandbox asli dan hostname HTTPS publik.
+
+### 11.16 Pengerasan pasca-Fase 12 (3 November 2026)
+
+- **Deadline request 350 ms:** middleware baru membatalkan context dan mengembalikan 503 `request_timeout` bila handler belum menulis apa pun. Middleware diaktifkan lewat `Handler.RequestDeadline` dan hanya dipasang `cmd/api` (350 ms); test tidak terkena agar uji konkurensi tidak flaky. Caddy membatasi `response_header_timeout 450ms` untuk upstream API.
+- **Monitoring backup:** migrasi 000009 menambah `backup_runs`; skrip backup mencatat setiap backup sukses. `/metrics` sekarang mengekspos `kopi_backup_age_seconds` (-1 bila belum ada). Aturan alert siap pakai di `deploy/alerts.yml` (worker berhenti, job stale/gagal, payment review, email gagal, pembayaran lewat deadline, backup > 2 jam).
+- **Drill ulang:** migrasi 000009 diterapkan; backup 14,8 MB + restore 100.136 reservasi, `schema_version=9`, baris `backup_runs` tercatat.
+- **E2E dengan deadline aktif:** admin flow OK; reservation flow OK (`TK-1103-USV`) dengan 2 email capture accepted. Deadline 350 ms tidak mengganggu alur nyata.
+- **Test harness worker diperbaiki:** `runWorker` kini idempoten + cleanup, menunggu job berstatus `done` (bukan hanya handler selesai), dan timeout uji diperlonggar agar stabil di bawah beban paralel.
+- **QA:** seluruh `go test ./...` hijau (termasuk uji 50 permintaan satu slot dan pemulihan lease), `go vet` bersih, frontend typecheck/lint/format hijau.

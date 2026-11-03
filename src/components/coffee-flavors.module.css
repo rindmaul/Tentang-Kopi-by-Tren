@@ -49,12 +49,21 @@
 .visual {
   position: relative;
   height: clamp(220px, 22vw, 320px);
+  overflow: hidden;
 }
 .visual img {
   object-fit: contain;
   padding: 8px 12px 0;
   filter: drop-shadow(0 14px 12px #6239192b);
   transition: transform 0.35s ease;
+}
+.visual .atlasImage {
+  position: absolute;
+  width: 300%;
+  height: 300%;
+  max-width: none;
+  padding: 0;
+  object-fit: cover;
 }
 .caption {
   display: flex;

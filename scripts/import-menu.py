@@ -52,6 +52,25 @@ def read_menu(path):
 
 if __name__ == "__main__":
     data = read_menu(sys.argv[1])
-    destination = Path(__file__).resolve().parents[1] / "src/content/menu.json"
+    destination = (
+        Path(__file__).resolve().parents[1]
+        / "backend/internal/catalog/data/menu.json"
+    )
+    current = json.loads(destination.read_text(encoding="utf-8"))
+    current_categories = {category["id"]: category for category in current}
+    current_items = {
+        item["id"]: item for category in current for item in category["items"]
+    }
+    for category in data:
+        existing_category = current_categories[category["id"]]
+        category["description"] = existing_category["description"]
+        for item in category["items"]:
+            existing_item = current_items.get(item["id"])
+            if existing_item is None:
+                raise ValueError(f"metadata editorial belum ada: {item['id']}")
+            item["categoryId"] = category["id"]
+            for key in ("description", "tags", "photo"):
+                if key in existing_item:
+                    item[key] = existing_item[key]
     destination.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Imported {sum(len(category['items']) for category in data)} items in {len(data)} categories.")

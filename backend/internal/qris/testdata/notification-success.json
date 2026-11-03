@@ -1,0 +1,10 @@
+{
+  "service": { "id": "QRIS", "name": "QRIS" },
+  "acquirer": { "id": "DOKU", "name": "DOKU" },
+  "channel": { "id": "QRIS_DOKU", "name": "QRIS-DOKU" },
+  "customer": { "doku_id": "REDACTED", "name": "Pelanggan Uji", "email": "uji@example.com", "phone": "628000000000" },
+  "order": { "invoice_number": "PAY-TK-1103-ABC", "amount": 500000.00 },
+  "emoney_payment": { "account_id": "REDACTED", "approval_code": "REDACTED-APPROVAL" },
+  "transaction": { "status": "SUCCESS", "date": "2026-11-03T10:05:00Z" },
+  "additional_info": { "postalCode": "15413", "feeType": "1" }
+}

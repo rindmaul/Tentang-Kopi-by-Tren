@@ -58,9 +58,12 @@ Section `id="tren"` merangkai empat sub-komponen: `TrenBackground`, `TrenStory`,
 Animasi scroll panjang untuk transisi antar blok teks editorial. Lihat bagian 5.
 
 ### 2.4 CoffeeFlavors (`id="rasa"`)
-Tiga kartu produk: Cafe Latte, Americano, Caramel Latte. Data diambil dari `menu.json` berdasarkan id; gambar diambil dari `/images/product-{flavor}.png`. Tiap kartu adalah link ke `/menu#id` sehingga langsung menuju item yang benar di halaman menu.
+Tiga kartu produk: Cafe Latte, Americano, Caramel Latte. Data dan atlas gambar
+berasal dari `GET /v1/menu` berdasarkan id. Tiap kartu adalah link ke
+`/menu#id` sehingga langsung menuju item yang benar di halaman menu.
 
-Kalau id tidak ditemukan, komponen melempar error (fail fast), bukan menampilkan kartu kosong.
+Kalau respons atau id tidak tersedia, komponen menampilkan status fallback yang
+terlihat, bukan melempar hingga menghasilkan halaman putih.
 
 ### 2.5 Proses (`id="proses"`)
 Empat tahap "Dari Biji ke Cangkir": Biji → Giling → Seduh → Nikmati.
@@ -224,17 +227,25 @@ Menggunakan Clipboard API dengan tiga status (idle, sukses, gagal). Pesan status
 
 ## 10. Data dan konten
 
-### `src/content/menu.json`
-72 item dalam 6 kategori: Ice Coffee 14, Hot Drinks 16, Non Coffee 10, Makanan 9, Snacks 8, Additional Menu 15. Harga berupa bilangan bulat rupiah, dengan `maxPrice` untuk item varian.
+### `GET /v1/menu`
+72 item dalam 6 kategori: Ice Coffee 14, Hot Drinks 16, Non Coffee 10, Makanan
+9, Snacks 8, Additional Menu 15. Sumber seed berada di
+`backend/internal/catalog/data/menu.json`. Harga berupa bilangan bulat rupiah,
+dengan `maxPrice` untuk item varian.
 
 ### `src/content/site.ts`
-Alamat lengkap, empat baris jam buka, link Instagram, dan tautan TREN. `whatsapp` dan `maps` sengaja masih `null` karena belum dikonfirmasi — alasan ini dijelaskan di komentar kode. Module ini juga mengekspor tiga item unggulan (dengan validasi yang melempar error bila id hilang) dan formatter rupiah.
+Adapter server-only untuk `GET /v1/site`. Payload memuat alamat lengkap, empat
+baris jam buka, link Instagram, dan tiga ID unggulan. `whatsapp` dan `maps`
+sengaja masih `null` karena belum dikonfirmasi.
 
-### `src/content/menu-presentation.ts`
-Lapisan presentasi di atas data mentah: deskripsi editorial, pemetaan ke file atlas dan tile, catatan deskripsi per kategori, logika tag, dan format harga. Kategori `tambahan` boleh tanpa deskripsi; kategori lain wajib punya.
+### `src/content/format.ts`
+Formatter rupiah dan format harga ringkas `K`. Deskripsi editorial, pemetaan
+atlas, catatan kategori, dan tag kini menjadi tanggung jawab backend.
 
 ### `scripts/import-menu.py`
-Importer dari XLSX ke JSON memakai **hanya standard library Python** (zipfile dan ElementTree, tanpa openpyxl). Membaca shared strings dan sheet pertama langsung dari struktur XLSX, membagi berdasarkan grup, dan tidak mengubah berkas sumber.
+Importer dari XLSX ke seed backend memakai **hanya standard library Python**
+(zipfile dan ElementTree, tanpa openpyxl). Metadata editorial yang sudah
+direview dipertahankan; ID baru tanpa metadata ditolak untuk ditinjau manual.
 
 ---
 
@@ -283,7 +294,9 @@ Title dengan template per halaman, description per halaman, `lang="id"` di level
 | `npm run test:e2e` | Playwright plus axe-core |
 | `node tests/performance.mjs` | Lighthouse, gagal bila skor performa di bawah 0.9 |
 
-`tests/menu-browser.mjs` memverifikasi silang semua nama item dan format harga terhadap `menu.json`. Berkas ini tidak dipanggil script npm mana pun, jadi harus dijalankan manual.
+`tests/menu-browser.mjs` memverifikasi silang semua nama item dan format harga
+terhadap seed backend. Berkas ini tidak dipanggil script npm mana pun, jadi harus
+dijalankan manual.
 
 ---
 

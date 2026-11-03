@@ -1195,3 +1195,119 @@
     max-width: none;
   }
 }
+
+/* --- Fase 8: form data, slot, dan status pembayaran --- */
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--body);
+  font-size: 14px;
+}
+.form input,
+.form select,
+.form textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+.form input:focus-visible,
+.form select:focus-visible,
+.form textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.form .optional,
+.optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+.errorText {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.facts {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 0;
+  color: var(--body);
+  font-size: 14px;
+  list-style: none;
+}
+.facts li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.platterRow {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.platterRow span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.platterRow small {
+  color: var(--muted);
+}
+.preview {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.preview div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.preview dt {
+  color: var(--muted);
+}
+.qrSkeleton {
+  width: 100%;
+  max-width: 320px;
+  height: 280px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+@media (max-width: 860px) {
+  .form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Label slot: jam di atas, status di bawah, supaya tidak menempel. */
+.slotGrid button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  line-height: 1.25;
+}
+.slotGrid button small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.slotGrid button[aria-pressed="true"] small {
+  color: var(--gold-light);
+}

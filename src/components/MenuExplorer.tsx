@@ -7,16 +7,16 @@ import {
   XIcon,
   ArrowRightIcon,
 } from "@phosphor-icons/react";
-import { visualMenu, menuPrice } from "@/content/menu-presentation";
-import { rupiah } from "@/content/site";
+import { menuPrice, rupiah } from "@/content/format";
+import type { MenuCategory } from "@/content/types";
 import { MenuPhoto } from "./MenuPhoto";
 import s from "@/app/menu/menu.module.css";
 
-export function MenuExplorer() {
+export function MenuExplorer({ categories }: { categories: MenuCategory[] }) {
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("semua");
   const normalizedQuery = query.trim().toLocaleLowerCase("id");
-  const filtered = visualMenu
+  const filtered = categories
     .filter((category) => categoryId === "semua" || category.id === categoryId)
     .map((category) => ({
       ...category,
@@ -77,7 +77,7 @@ export function MenuExplorer() {
           role="group"
           aria-label="Filter kategori menu"
         >
-          {[{ id: "semua", label: "Semua" }, ...visualMenu].map((category) => (
+          {[{ id: "semua", label: "Semua" }, ...categories].map((category) => (
             <button
               key={category.id}
               type="button"
@@ -104,7 +104,7 @@ export function MenuExplorer() {
                 <h2 id={`heading-${category.id}`}>
                   <span>
                     {String(
-                      visualMenu.findIndex(
+                      categories.findIndex(
                         (entry) => entry.id === category.id,
                       ) + 1,
                     ).padStart(2, "0")}{" "}
@@ -153,7 +153,7 @@ export function MenuExplorer() {
                 <div className={s.machinePhoto}>
                   <Image
                     src="/images/tentang-kopi-gallery/bar-kopi.jpeg"
-                      unoptimized
+                    unoptimized
                     alt="Mesin espresso dan penggiling kopi di bar Tentang Kopi"
                     fill
                     sizes="(max-width: 767px) 100vw, 60vw"

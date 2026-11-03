@@ -7,6 +7,17 @@ test-results/
 *.tsbuildinfo
 next-env.d.ts
 
+# Backend Go
+backend/.env
+backend/api
+backend/bin/
+
 # Area kerja lokal untuk foto yang mau diganti ke website.
 # File di sini TIDAK ikut git; salin ke public/images/ dulu sebelum dipakai.
 UPDATE FOTO/
+
+# Deploy: jangan pernah commit rahasia. Template tetap dilacak.
+deploy/.env
+deploy/secrets/*
+!deploy/.env.example
+.email-capture/
