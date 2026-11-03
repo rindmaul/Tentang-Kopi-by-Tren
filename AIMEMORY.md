@@ -579,7 +579,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 8. Customer integration | **SELESAI** | Wizard server-driven, QR DOKU, polling, tiket server; e2e browser lulus |
 | 9. Staff dashboard | **SELESAI** | Login Argon2id, sesi staf, aksi teraudit, UI /admin, e2e browser |
 | 10. Notifications | **SELESAI** | Email transaksional + capture lokal, retry ber-idempotency, intent resend |
-| 11. Performance and failure testing | belum mulai | |
+| 11. Performance and failure testing | **SELESAI** | 100k data, gate 50 rps lulus, rencana query & uji DB mati |
 | 12. VPS sandbox deployment | belum mulai | |
 | 13. Real DOKU verification | **TERBLOKIR** | butuh akun/kredensial DOKU sandbox dari pemilik |
 | 14. Handoff | belum mulai | |
@@ -768,3 +768,19 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - **Live capture:** reservasi `TK-1103-GFQ` dikonfirmasi lewat API+worker mock; dua email tertangkap (pelanggan + staf), notifikasi `accepted` dengan provider id.
   - Seluruh `go test ./...` lulus; frontend `typecheck`/`lint`/`format:check`/`build` hijau.
 - Catatan: tidak ada endpoint publik pemicu email; satu-satunya jalan adalah transaksi backend dan retry staf yang teraudit. Pengiriman WhatsApp tetap di luar rilis. Migrasi 000007 harus dijalankan di setiap database (dev DB sempat tertinggal dan job email gagal sampai migrasi dijalankan).
+
+### 11.13 Fase 11 — performa dan ketahanan (SELESAI, 3 November 2026)
+
+- **BARU `cmd/loadtest`:**
+  - `-mode seed` membuat 100.000 reservasi historis + 30 booking masa depan + 10 blokir + ribuan event/job/audit secara idempoten (8,3 detik).
+  - `-mode run` menjalankan campuran menu/site/config/ketersediaan/quote/baca reservasi/replay/health dengan 100 klien bersesi; mengukur p50/p95/p99/max per operasi dan mengevaluasi ambang plan (p99 ≤350 ms, max ≤500 ms, 5xx <0,1%).
+  - Setup klien mencari slot 2 jam yang benar-benar kosong dengan idempotency key baru per percobaan.
+- **HASIL (lokal, 8 vCPU + PostgreSQL di host yang sama):**
+  - 50 rps × 60 s: 3.000 request, 0 drop, 0 error, p50 3,6 ms / p95 6,9 ms / p99 9,6 ms / max 37,6 ms → **GATE LULUS**.
+  - 200 rps × 30 s (4× target): 6.000 request, 0 error, p99 8,7 ms, max 23,3 ms → tidak runtuh.
+- **BARU migrasi 000008:** `reservations_created_idx (created_at DESC, id DESC)` untuk cursor dashboard dan `resource_claims_resource_range_idx (resource_id, start_at, end_at) WHERE active`. Filter tanggal admin diubah ke rentang `start_at >= from AND < to` agar memakai indeks jadwal.
+- **Rencana query:** daftar tanpa filter = Index Only Scan 0,09 ms; filter tanggal = Index Scan + sort 0,02 ms; ketersediaan 0,04 ms; reservasi per id 0,07 ms.
+- **Ketahanan:** test baru menutup pool DB lalu memanggil `/v1/menu` → 503 dalam <1 ms (bukan 500). Handler katalog kini memetakan kegagalan dependency ke 503. Panggilan provider tetap hanya di worker; beban baca berjalan tanpa worker dan tetap di bawah ambang.
+- **Dokumen:** `Docs/performance.md` memuat metode, tabel hasil, rencana query, bukti kegagalan, dan tindak lanjut wajib di VPS (30 menit, lewat Caddy/TLS, ukur pool/lock).
+- **QA:** seluruh `go test ./...` lulus, `go vet` bersih, frontend tidak berubah dan tetap hijau.
+- Catatan jujur: pengukuran ini optimistis (tanpa TLS/proxy, CPU 8 vCPU, DB sekolasi). Angka VPS target harus diukur ulang pada Fase 12.

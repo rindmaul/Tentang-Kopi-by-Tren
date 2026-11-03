@@ -56,7 +56,20 @@ func (s *Service) ListReservations(ctx context.Context, f ListFilter) ([]Summary
 	var (
 		cursorTime *time.Time
 		cursorID   *string
+		from, to   *time.Time
 	)
+	if f.Date != "" {
+		loc, err := time.LoadLocation("Asia/Jakarta")
+		if err != nil {
+			return nil, "", ErrBadInput
+		}
+		day, err := time.ParseInLocation("2006-01-02", f.Date, loc)
+		if err != nil {
+			return nil, "", ErrBadInput
+		}
+		next := day.AddDate(0, 0, 1)
+		from, to = &day, &next
+	}
 	if f.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(f.Cursor)
 		if err != nil {
@@ -78,11 +91,11 @@ func (s *Service) ListReservations(ctx context.Context, f ListFilter) ([]Summary
 		       COALESCE(p.status, ''), r.customer_name, r.customer_email, r.created_at
 		FROM reservations r
 		LEFT JOIN payment_attempts p ON p.reservation_id = r.id
-		WHERE ($1::text IS NULL OR (r.start_at AT TIME ZONE 'Asia/Jakarta')::date = $1::date)
-		  AND ($2::text IS NULL OR r.status = $2)
-		  AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3, $4::uuid))
+		WHERE ($1::timestamptz IS NULL OR (r.start_at >= $1 AND r.start_at < $2))
+		  AND ($3::text IS NULL OR r.status = $3)
+		  AND ($4::timestamptz IS NULL OR (r.created_at, r.id) < ($4, $5::uuid))
 		ORDER BY r.created_at DESC, r.id DESC
-		LIMIT $5`, nullIfEmpty(f.Date), nullIfEmpty(f.Status), cursorTime, cursorID, f.Limit+1)
+		LIMIT $6`, from, to, nullIfEmpty(f.Status), cursorTime, cursorID, f.Limit+1)
 	if err != nil {
 		return nil, "", fmt.Errorf("daftar reservasi: %w", err)
 	}

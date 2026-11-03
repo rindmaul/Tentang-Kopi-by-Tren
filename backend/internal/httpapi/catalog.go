@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"github.com/tentang-kopi/backend/internal/apierr"
 	"github.com/tentang-kopi/backend/internal/catalog"
 )
 
@@ -19,7 +20,7 @@ func (h *Handler) Menu(w http.ResponseWriter, r *http.Request) {
 	menu, err := h.Catalog.Menu(r.Context())
 	if err != nil {
 		h.log().Error("baca menu", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "menu_unavailable", "menu tidak dapat dibaca")
+		writeError(w, r, http.StatusServiceUnavailable, apierr.CodeUnavailable, "menu sedang tidak tersedia")
 		return
 	}
 	result := catalog.Search(menu, q.Get("category"), q.Get("q"))
