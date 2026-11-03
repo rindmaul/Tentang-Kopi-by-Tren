@@ -1,12 +1,13 @@
 // Package main menjalankan API backend.
 //
-// Standar saja: net/http, tanpa framework dan tanpa dependensi eksternal.
-// Kalau nanti butuh router lain atau ORM, catat alasannya di handoff.
+// Standar saja: net/http, tanpa framework. PostgreSQL adalah satu-satunya
+// penyimpanan data katalog dan reservasi; tidak ada fallback in-memory.
 package main
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -17,6 +18,9 @@ import (
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/config"
 	"github.com/tentang-kopi/backend/internal/httpapi"
+	"github.com/tentang-kopi/backend/internal/reservation"
+	"github.com/tentang-kopi/backend/internal/session"
+	"github.com/tentang-kopi/backend/internal/storage/postgres"
 )
 
 func main() {
@@ -32,10 +36,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	repo, err := catalog.NewMemory()
+
+	startCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := postgres.NewPool(startCtx, cfg.Database)
 	if err != nil {
-		return err
+		return fmt.Errorf("database: %w", err)
 	}
+	defer pool.Close()
+
+	repo := catalog.NewPostgres(pool)
 	gateway := buildGateway(cfg)
 	store := orderStore()
 	svc := &orderService{
@@ -44,7 +54,22 @@ func run() error {
 		Store:    store,
 		Expiry:   time.Duration(cfg.OrderExpiryHour) * time.Hour,
 	}
-	handler := &httpapi.Handler{Catalog: repo, Orders: svc, Log: slog.Default()}
+
+	resSvc, err := reservation.New(reservation.NewPostgresStore(pool), time.Now)
+	if err != nil {
+		return err
+	}
+	resSvc.PaymentMinutes = cfg.Reservations.PaymentMinutes
+	resSvc.GraceMinutes = cfg.Reservations.GraceMinutes
+
+	handler := &httpapi.Handler{
+		Catalog:       repo,
+		Orders:        svc,
+		Reservations:  resSvc,
+		Sessions:      session.NewStore(pool),
+		SecureCookies: cfg.IsProduction(),
+		Log:           slog.Default(),
+	}
 	return serve(cfg, handler, buildNotifier(cfg, store))
 }
 

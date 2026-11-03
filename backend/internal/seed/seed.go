@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tentang-kopi/backend/internal/catalog"
+	"github.com/tentang-kopi/backend/internal/reservation"
 )
 
 // Hasil seed, dicetak CLI supaya operator tahu apa yang berubah.
@@ -27,8 +28,8 @@ type Result struct {
 	ResourceID string
 }
 
-// PackageID adalah satu-satunya paket reservasi pada rilis ini.
-const PackageID = "meeting-room-2-jam"
+// PackageID diteruskan dari paket reservation supaya hanya ada satu definisi.
+const PackageID = reservation.PackageID
 
 // Kategori yang boleh dipilih sebagai minuman yang termasuk paket.
 var kategoriMinuman = []string{"kopi-dingin", "minuman-panas", "non-kopi"}

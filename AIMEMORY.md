@@ -571,7 +571,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 | 0. Preserve baseline | **SELESAI** | PRD tersimpan, backup branch dibuat, baseline PASS |
 | 1. Contract and configuration | **SELESAI** | OpenAPI 3.1, tipe frontend hasil generate, envelope error, konfigurasi tervalidasi |
 | 2. Database foundation | **SELESAI** | 22 tabel, exclusion constraint klaim, seed idempoten, test per-database |
-| 3. Catalog and pricing | belum mulai | |
+| 3. Catalog and pricing | **SELESAI** | Katalog dari PostgreSQL, config publik, quote otoritatif + sesi tamu |
 | 4. Availability and reservations | belum mulai | |
 | 5. Worker foundation | belum mulai | |
 | 6. DOKU adapter | belum mulai | |
@@ -613,3 +613,23 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **QA PASS:** `TEST_DATABASE_URL=... go test ./...` — semua paket, termasuk 6 test skema + 3 test seed, memakai PostgreSQL sungguhan. Tanpa `TEST_DATABASE_URL` test database di-skip (bukan diganti in-memory). `go vet ./...` bersih. Frontend `npm test`, `lint`, `typecheck` tetap PASS.
 - Alur manual terbukti: `scripts/dev-db.sh reset` -> `go run ./cmd/migrate up` -> `go run ./cmd/seed` (dua kali) -> 77 item, revisi tetap 1.
 - Catatan: catalog/site/konfigurasi masih dibaca dari JSON in-memory oleh API; pemakaian repository PostgreSQL baru mulai fase 3.
+
+### 11.5 Fase 3 — katalog, konfigurasi, dan quote (SELESAI, 3 November 2026)
+
+- **BARU:** paket `internal/reservation` memuat aturan bisnis murni (tanpa HTTP/SQL):
+  - waktu bisnis Asia/Jakarta dengan `time/tzdata` di-embed; jendela pemesanan besok s/d 60 hari kalender;
+  - `ValidateSlot` memakai jam buka per hari ISO, durasi tepat dari paket, dan wajib selesai paling lambat saat tutup;
+  - `Build` menghitung quote otoritatif: paket Rp500.000, tepat 5 minuman (termasuk), 0–3 platter (termasuk), menu tambahan berbayar maksimal 20 per item, item nonaktif/berharga bervariasi/dobel ditolak;
+  - normalisasi telepon Indonesia ke `+62...`, validasi nama/email/instansi/catatan;
+  - `ValidationError` mengumpulkan semua kesalahan field sekaligus.
+- **BARU:** `catalog.NewPostgres` menggantikan sumber JSON saat runtime: `GET /v1/menu` dan `GET /v1/site` kini membaca PostgreSQL (77 item aktif, 6 kategori). Item nonaktif tidak lagi tampil.
+- **BARU:** `reservation.PostgresStore` memuat paket, jam buka, opsi, resource, katalog, dan revisi konfigurasi, lalu menyimpan quote ke `reservation_quotes` (snapshot request + harga).
+- **BARU:** `internal/session` — sesi tamu opaque (SHA-256 token di database, cookie `tk_guest` HttpOnly/SameSite=Lax, Secure saat produksi), rotasi CSRF setiap sesi dipakai, verifikasi CSRF constant-time.
+- **BARU endpoint:**
+  - `GET /v1/reservation-config` — paket, 7 hari jam buka, opsi ruang/meja/keperluan, grup minuman & tambahan, jendela pemesanan, aturan (15 menit bayar, 2 menit tenggang).
+  - `POST /v1/guest-session` — membuat/memakai ulang sesi dan mengembalikan `csrfToken`.
+  - `POST /v1/reservation-quotes` — butuh sesi + `X-CSRF-Token`; 422 dengan `fields` untuk pilihan salah; 400 `unknown_field` untuk field liar seperti `total` dari klien.
+- **BERUBAH:** `cmd/api` merakit pool PostgreSQL, katalog Postgres, service reservasi, dan session store. API gagal start bila database tidak bisa dihubungi (tidak ada fallback in-memory).
+- **BARU migrasi 000003:** menghapus check `expires_at > created_at` pada quote. Masa berlaku dihitung dari jam aplikasi (bisa diinjeksi pada test) sedangkan `created_at` dari jam database; check itu memblokir test yang memakai jam tetap. `end_at > start_at` tetap dijaga.
+- **QA PASS:** `go vet ./...` bersih; `TEST_DATABASE_URL=... go test ./...` hijau untuk semua paket, termasuk 15+ test harga/waktu dan test integrasi `TestAlurQuoteLengkap` (sesi -> config -> menu 77 item -> quote -> 403 tanpa CSRF -> 422 fields -> 400 unknown field -> baris quote benar-benar tersimpan di PostgreSQL). Tanpa database, test PostgreSQL di-skip. Frontend `npm test`/`typecheck`/`lint`/`format:check` tetap PASS.
+- Catatan: endpoint `GET /v1/availability` dan pembuatan reservasi (`POST /v1/reservations`) belum ada; itu fase 4. Route order lama masih hidup sampai fase 6–7.
