@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **27 Oktober 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **1 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -31,10 +31,10 @@
 | Pemeriksaan | Status |
 |---|---|
 | `npm test` | **PASS** (3 test integritas data menu) |
-| `npm run typecheck` | **PASS** |
+| `npm run typecheck` | **MASIH BERMASALAH (environment lokal Windows, 1 Nov 2026)** — `html-to-image` ada di `package.json` tetapi belum terpasang di `node_modules`, sehingga `StepDone.tsx` gagal di-resolve. Sudah ada juga di `main`, bukan dari redesain. Jalankan `npm ci`. |
 | `npm run build` | **PASS** — 12 route, termasuk `/api/reservasi`. Sempat gagal karena native module `lightningcss` belum terbaca, lalu berhasil setelah modul tersedia. |
 | `npm run lint` | **PASS** — termasuk aturan `react-hooks/set-state-in-effect`; restore tiket tidak lagi memakai setState di effect. |
-| `npm run test:e2e` | **PASS** — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. |
+| `npm run test:e2e` | **PASS** (diulang 1 Nov 2026 di Windows setelah redesain beranda bawah) — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. |
 | `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. |
 | `npm run format:check` | **SEBAGIAN** — file yang diubah sudah Prettier; 8 file lama masih belum diformat (lihat output). |
 
@@ -179,9 +179,15 @@ Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan Wha
 - `CoffeeJourney`: animasi scroll panjang dari dunia TREN ke suasana kopi.
 - `CoffeeFlavors`: tiga kartu produk (Cafe Latte, Americano, Caramel Latte) yang link ke item menu.
 - Proses “Dari Biji ke Cangkir”.
-- Menu unggulan dari `featured` di `site.ts`.
-- Space & Community + Instagram.
-- Lokasi, jam buka, salin alamat.
+- **BERUBAH (1 Nov 2026, branch `desain/redesain-meja-kopi`)** — redesain dari “Di Meja Kopi” ke bawah:
+  - **Di Meja Kopi (`#menu`)**: header 2 kolom (judul kiri, intro + CTA “Lihat Menu Lengkap” + jumlah menu di kanan), 3 kartu foto dari `featured` (foto/deskripsi dari `menuPresentation()` lewat komponen `MenuPhoto`, tag kategori, kartu pertama diberi “Signature”), lalu indeks kategori ke `/menu#<category.id>` (tanpa `tambahan`). Di mobile, kartu menjadi carousel geser horizontal (scroll-snap).
+  - **Space & Community (`#space`)**: header 2 kolom + CTA Instagram dan link `/galeri-kopi`, galeri bento 3 foto `tentang-kopi-gallery` dengan caption “meet. / work. / connect.”, dan baris ajakan ke `/meeting-room` (angka dari `meetingPackage`).
+  - **Tampak depan**: foto `outlet-malam.png` + petunjuk “kanopi hijau” sebelum `Visit`.
+  - **Visit (beranda)**: layout 2 kolom (judul kiri, alamat + jam kanan) lewat override `:global(.visit…)` di `landing.module.css`; komponen `Shared.tsx` tidak diubah, jadi `/kontak` tetap sama.
+  - Foto lama `interior.png` dan `counter.png` (Google Maps) tidak dipakai lagi di beranda; file belum dihapus.
+  - **BERUBAH (1 Nov 2026, revisi warna)**: atas permintaan user, semua section dari “Dari Biji ke Cangkir” sampai Visit memakai palet cream yang sama dengan `CoffeeFlavors` (latar `#f2ece2`, teks `#302116`, teks sekunder `#684c36`, aksen `#79583a`, tombol `#543725`/hover `#342217`, garis `#674a3026`). Token-nya ada di `.page` dalam `landing.module.css`. Gradasi gelap `.process::after` dan div `processFadeSurface` dihapus. `#proses`, `#menu`, `#space`, dan foto storefront sekarang memakai `data-nav-surface="light"`; `<Visit />` tidak lagi memakai prop `dark`, sehingga header tampil terang di sepanjang bagian bawah. Footer tetap gelap. E2E + axe PASS setelah perubahan ini.
+  - **BERUBAH (1 Nov 2026, revisi konten)**: atas permintaan user, beberapa elemen dihapus: indeks kategori menu (`menuIndex`), teks “77 pilihan” (`menuCount`), paragraf + tombol Instagram/galeri di Space & Community (`spaceIntro`), dan baris ajakan meeting room (`roomNote`). CSS terkait juga dihapus. Space & Community sekarang hanya berisi label, judul, dan galeri tiga foto. Jangan tambahkan kembali tanpa permintaan user. E2E + axe PASS.
+  - Bug yang ikut diperbaiki: tombol “Lihat Menu” dan “Ikuti cerita kedai” sebelumnya memakai `s.button` (class module), sehingga style global `.button` tidak terpakai dan tombol tampil seperti teks ber-highlight. Sekarang memakai `className={`button ${s.cta}`}`.
 
 ### 5.2 Halaman menu
 
@@ -395,6 +401,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 10. Link “Menu” di mobile nav diubah dari `/#menu` menjadi `/menu` agar konsisten dengan desktop dan e2e.
 11. Warna teks ilustrasi di `tren-chapter.module.css` dinaikkan kontrasnya (`#6b6252` → `#8a806e`) agar lolos axe color-contrast.
 12. Build produksi sekarang **PASS**; sebelumnya gagal karena native module `lightningcss` belum terbaca di environment ini.
+13. **Redesain beranda bawah (1 Nov 2026)** — lihat 5.1. Label CTA menjadi “Lihat Menu Lengkap” agar test e2e `/^Lihat Menu/` tetap cocok. Semua section baru berlatar gelap; header hanya membaca `data-nav-surface="light"`, jadi tidak perlu atribut tambahan.
 
 ---
 
@@ -466,6 +473,10 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
     - File yang diubah pada PR ini sudah diformat.
     - File lama: `coffee-scene.module.css`, `meeting-room.module.css`, `tren-background.module.css`, `CoffeeJourney.tsx`, `GalleryShowcase.module.css`, `GalleryShowcase.tsx`, `MenuExplorer.tsx`, `TrenBackground.tsx`.
     - Saran: jalankan `npm run format` terpisah agar diff tidak bercampur dengan perubahan fitur.
+
+13. **Screenshot otomatis beranda perlu scroll sampai benar-benar mentok**
+    - Pin GSAP di section atas menambah tinggi halaman saat di-scroll, jadi `scrollHeight` awal tidak bisa dipakai. Gambar `loading="lazy"` di bawah tidak akan ter-request jika loop scroll berhenti terlalu cepat; ini bukan bug halaman.
+    - Gambar di carousel menu mobile yang belum terlihat memang belum dimuat (lazy), dan itu normal.
 
 ---
 
