@@ -14,7 +14,9 @@ import { TrenProduct } from "@/components/TrenProduct";
 import { TrenStory } from "@/components/TrenStory";
 import { TrenPartnership } from "@/components/TrenPartnership";
 import { TrenBackground } from "@/components/TrenBackground";
-import { HeroStoryboard } from "@/components/HeroStoryboard";
+import { HeroStage } from "@/components/HeroStage";
+import { Panels } from "@/components/Panels";
+import { SmoothScroll } from "@/components/SmoothScroll";
 
 const moments = [
   {
@@ -56,7 +58,19 @@ export default async function Home() {
   }));
   return (
     <main id="main" className={s.page}>
-      <HeroStoryboard />
+      <SmoothScroll />
+      <HeroStage
+        sources={[{ src: "/videos/hero-timelapse.mp4", type: "video/mp4" }]}
+        poster="/images/hero-poster.jpg"
+        posterAlt="Mesin kopi dan penggiling di kafe, dengan pintu kaca di belakangnya"
+        fallbackStills={[
+          "/images/hero-siang.jpg",
+          "/images/hero-senja.jpg",
+          "/images/hero-malam.jpg",
+        ]}
+      >
+        <Panels />
+      </HeroStage>
       <section className={s.trenWorld} aria-label="Dunia TREN">
         <TrenBackground />
         <TrenStory />

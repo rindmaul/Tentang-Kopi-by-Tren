@@ -4,6 +4,7 @@ import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import s from "../app/tren-chapter.module.css";
+import { TrenLogo } from "./TrenLogo";
 
 export function TrenStory() {
   const root = useRef<HTMLElement>(null);
@@ -26,17 +27,19 @@ export function TrenStory() {
             invalidateOnRefresh: true,
           },
         });
-        tl.fromTo(
-          q("[data-tren-word]"),
-          { y: 0, scale: 1 },
-          { y: "-31svh", scale: 0.32, duration: 0.45, ease: "power2.inOut" },
-          0.15,
-        ).fromTo(
-          q("[data-tren-profile]"),
-          { autoAlpha: 0, y: 28 },
-          { autoAlpha: 1, y: 0, duration: 0.32 },
-          0.4,
-        );
+        tl.to(q("[data-tren-tagline]"), { autoAlpha: 0, duration: 0.12 }, 0.12)
+          .fromTo(
+            q("[data-tren-word]"),
+            { y: 0, scale: 1 },
+            { y: "-31svh", scale: 0.32, duration: 0.45, ease: "power2.inOut" },
+            0.15,
+          )
+          .fromTo(
+            q("[data-tren-profile]"),
+            { autoAlpha: 0, y: 28 },
+            { autoAlpha: 1, y: 0, duration: 0.32 },
+            0.4,
+          );
         return () => {
           delete node.dataset.motion;
         };
@@ -54,15 +57,9 @@ export function TrenStory() {
         aria-labelledby="tren-title"
       >
         <div className={s.storyStage}>
-          <h2 id="tren-title" className={s.word} data-tren-word>
-            <Image
-              src="/images/TREN-logo-HD-transparent.png"
-              width={4686}
-              height={1308}
-              alt="TREN"
-              priority
-            />
-          </h2>
+          <div className={s.word} data-tren-word>
+            <TrenLogo titleId="tren-title" />
+          </div>
           <div className={s.profile} data-tren-profile>
             <p className={s.label}>
               YOUR INTERNET SOLUTION AND FINANCIAL SOLUTION
