@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **9 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **15 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -171,7 +171,8 @@ Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan Wha
 
 ### 5.1 Beranda
 
-- Hero full-bleed dengan logo Tentang Kopi by TREN, anchor `#beranda`, indikator scroll.
+- **BERUBAH (13 Nov 2026, branch `desain/hero-timelapse`)** — hero diganti menjadi video timelapse + transisi scroll ke dua panel; lihat bagian 7 “Hero timelapse + navbar pill”. Anchor tetap `#beranda`, id judul tetap `hero-title`.
+- (Riwayat) Hero full-bleed dengan logo Tentang Kopi by TREN, anchor `#beranda`, indikator scroll.
 - Dunia TREN:
   - `TrenBackground`: kanvas 2D partikel/node.
   - `TrenStory`: animasi GSAP dan copy perusahaan TREN.
@@ -387,6 +388,61 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Hero timelapse + navbar pill — 13 November 2026 (branch `desain/hero-timelapse`, belum di-commit)
+
+Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (hero meredup, grid naik) dan navbar ala for-living.it.
+
+- **BARU `src/components/HeroStage.tsx` + `hero-stage.module.css`** (client, tanpa GSAP). Stage `#beranda` setinggi 340vh dengan satu layer `position: sticky` 100svh. Satu scroll listener + `requestAnimationFrame` menulis progres `--p` (0–1) dan `data-phase` (`hero` bila p < 0,2, selain itu `panels`) langsung ke DOM; **tidak ada state React**, semua gerak dihitung CSS dari `--p`:
+  - teks hero: opacity `1 - p*5`, blur `p*36px`, scale `1 - p*0.06`;
+  - layer dim: opacity `min(1, p*3.4)`;
+  - panel: `translateY((1 - clamp(0,(p-d)*2.6,1)) * 118vh)`, `d` 0,2 (Kopi) dan 0,3 (TREN).
+  - Tombol “Jelajahi” menggulir ke p = 0,85.
+- **Video:** `public/videos/hero-timelapse.mp4` (1248×704, 30 detik, ±18 MB), `muted loop playsInline preload="metadata"`. Atribut `autoPlay` sengaja tidak dipakai; `play()` dipanggil dari effect supaya reduced-motion/Save-Data tidak ikut memutar. Video dijeda saat p > 0,98, stage keluar viewport (IntersectionObserver), atau tab tersembunyi.
+  - **Loop:** video sumber berakhir di malam dan mulai di siang (tidak kembali ke siang). Supaya tidak melompat, 1,2 detik terakhir video dipudarkan ke poster (frame pertama) lewat `data-wrap`, lalu muncul lagi dari frame pertama.
+  - **Mode latar** (`data-mode` pada `.media`): `video` (default), `stills` (video gagal dimuat, autoplay ditolak, atau Save-Data; tiga gambar `hero-siang/senja/malam.jpg` crossfade CSS 24 detik `alternate`), `poster` (prefers-reduced-motion: hanya `hero-poster.jpg`).
+  - Poster dan tiga still diambil dari frame video (detik 0, 15, 30) memakai Chrome headless; mesin ini **tidak punya ffmpeg** dan Docker sedang mati, jadi **belum ada versi `.webm` dan video belum dikompres**.
+- **BARU `src/components/Panels.tsx`** (server component, dioper sebagai `children` HeroStage): panel “Tentang Kopi” (`kopi-1.jpg`, `kopi-2.jpg`, tautan “Lihat kafe” → `#kopi`) dan “TREN” (`tren-1.jpg`, `tren-2.jpg`, tautan “Kenali TREN” → `#tren`). Foto dari `BAHAN GRID.zip` milik user (`TENTANG KOPI 2.HEIC` dikonversi lewat codec Windows). Mobile ≤720px: satu kolom, dua baris.
+- **KEPUTUSAN:** tidak dibuat section logo TREN baru. Section `#tren` (`TrenStory`) sudah berupa logo TREN layar penuh, jadi logo di situ diganti komponen **BARU `src/components/TrenLogo.tsx` + `tren-logo.module.css`**: logo PNG asli (bukan wordmark teks), fade-in + scale 0,96 saat masuk viewport (IntersectionObserver threshold 0,5), kilau menyapu sekali 2,6 detik (mask `public/images/tren-logo-mask.webp`), lalu tagline “Your Internet & Financial Solutions”. `TrenStory` memudarkan tagline (`[data-tren-tagline]`) lewat GSAP sebelum logo mengecil. `id="tren-title"` sekarang ada di `<h2>` dalam `TrenLogo`; `data-tren-word` pindah ke `<div>` pembungkus.
+- **BERUBAH `Header.tsx` + blok header di `world.css`** (nama komponen tetap `Header`, class lama tetap): bar transparan max 1400px di paling atas → setelah scroll > 40px menjadi pill gelap max 800px (blur 16px, border putih 16%) → sembunyi (`translateY(-140%)`) saat scroll turun lewat 160px, muncul lagi saat scroll naik, dan selalu muncul saat `:focus-within` atau menu mobile terbuka. Atribut baru: `data-pill`, `data-hidden`, `data-surface`. Di mode pill teks selalu terang; di atas section terang pill dibuat lebih pekat.
+  - Dropdown dan menu mobile **dipertahankan** (spek prototipe hanya menyebut tiga tautan) supaya halaman Menu/Galeri/Reservasi tetap terjangkau. Mobile: logo + tombol “Kunjungi kami” + ikon menu; teks brand disembunyikan ≤384px.
+  - Sub-teks brand menjadi “Kopi & Koneksi” (tanpa ALL CAPS). Aturan `header-intro-fallback` (header disembunyikan 3 detik menunggu GSAP) dihapus. State awal `lightSurface` menjadi `false` (hero sekarang gelap; sebelumnya navbar tanpa-JS tampil dengan teks gelap).
+- **Token baru di `globals.css`:** `--tk-black #090907`, `--tk-cream #d3bfa4`, `--tk-gold #e6b54c`, `--tk-forest #064f06` (belum dipakai), `--tk-text #fbf7ef`, `--font-sans` (Outfit → system-ui). Outfit 800 tidak ditambahkan karena wordmark teks tidak dipakai.
+- **DIHAPUS:** `src/components/HeroStoryboard.tsx` dan `src/app/hero.module.css`. Aset lama `public/images/hero/hero-siang.webp`, `hero-malam.webp`, `daylight-shadow.webp` tidak dipakai lagi tetapi **belum dihapus**.
+- **Tanpa JavaScript:** stage menjadi halaman biasa (hero 100svh, lalu panel) lewat selector `html:not(.js)`.
+- **QA (dev server, Chrome headless via Playwright, 13 Nov 2026):**
+  - `npm run typecheck`, `npm run lint`, `npm test` **PASS**.
+  - Diperiksa di 1440×900, 390×844, 320×600: nilai `--p`, opacity/blur teks, urutan naik panel, jeda video di p > 0,98, pill 800px, sembunyi/muncul navbar, fokus keyboard memunculkan navbar, tombol “Jelajahi” (p = 0,85), tautan “Kenali TREN”, reduced motion (mode `poster`), video diblokir (mode `stills`), tanpa JS.
+  - axe (wcag2a/2aa/21aa) 0 pelanggaran di `/` (hero dan saat panel tampil), `/tentang`, `/kontak`; tidak ada overflow horizontal di 320–1440px; navigasi mobile (Escape, tautan Menu) lolos.
+  - `npm run test:e2e` **berhenti di asersi 77 item menu** karena backend (Docker) tidak berjalan di sesi ini; asersi tata letak header sebelum titik itu lolos. Perlu diulang penuh saat backend hidup. `npm run build` belum dijalankan.
+- **BERUBAH (revisi user, 13 Nov 2026, sesi yang sama)** — butir di atas yang bertentangan dengan daftar ini sudah tidak berlaku:
+  - Brand navbar menjadi **“Tentang Kopi by TREN”**; sub-teks “Kopi & Koneksi” dihapus.
+  - Setelah digulir (mode pill) **logo dan teks brand hilang**; pill hanya berisi menu + tombol “Kunjungi kami” (max 500px desktop, 208px mobile berisi tombol + ikon menu).
+  - **Menu mobile menjadi drawer dari kanan** (`.mobile-nav`, lebar `min(78vw, 320px)`), sisa layar diburamkan `.nav-backdrop` (klik untuk menutup). Atribut baru `data-open`; `hidden` diganti `inert` + `visibility` supaya bisa dianimasikan; scroll halaman dikunci saat terbuka. Saat terbuka header kembali ke mode bar dan hanya tombol tutup yang terlihat.
+  - `tests/browser.mjs`: asersi “menu mobile tertutup” sekarang menunggu `state: "hidden"` karena drawer menutup dengan animasi 0,45 detik.
+  - **Panel foto:** judul dan deskripsi (“Tentang Kopi”, “TREN”, dst.) **dihapus atas permintaan user** (nama panel pindah ke `aria-label`); jangan ditambahkan lagi tanpa diminta. Empat foto disusun naik-turun mengikuti sketsa user (tinggi, pendek di atas, tinggi di bawah, pendek) lewat `--top`/`--h` per kolom di `Panels.tsx`. Tautan “Lihat kafe” dan “Kenali TREN” dipertahankan di bawah foto pertama tiap panel.
+  - QA ulang: typecheck, lint PASS; axe 0 pelanggaran (`/`, panel, `/tentang`, `/kontak`); tanpa overflow 320–1440px; drawer (buka, Escape, tautan Menu) lolos di Chrome headless.
+- **BERUBAH (revisi user, 14 Nov 2026): panel naik lebih halus**, mengacu ke for-living.it.
+  - `HeroStage.tsx`: `--p` tidak lagi sama persis dengan posisi scroll. Satu loop rAF membaca scroll (`p`) lalu nilai tampil (`shown`) mengejarnya dengan peluruhan eksponensial `SMOOTH_TAU = 0.16` detik (tidak bergantung frame rate); loop berhenti saat selisih < 0,0004. `data-phase` dan jeda video mengikuti nilai tampil. prefers-reduced-motion: tanpa inersia (`shown = p`).
+  - `hero-stage.module.css`: transform pindah dari `.panel` ke tiap `.column`, jadi keempat foto naik sendiri-sendiri. Mulai naik: Kopi 0,18 / 0,24, TREN 0,28 / 0,34 (`--d0` per panel + 0,06 untuk kolom kedua). Kurva ease-out kubik (`1 - (1-t)^3`, kecepatan ×2,2, jarak 110vh), sehingga foto mendarat pelan, tidak berhenti mendadak. Di p = 0,85 semua foto sudah di posisi akhir.
+  - QA: typecheck, lint PASS; di Chrome headless lompatan scroll p 0,3 → 0,5 dikejar bertahap (0,39 setelah 100 ms, 0,47 setelah 300 ms, 0,499 setelah 900 ms); p = 0,85 semua translate 0; reduced motion langsung 0,5.
+- **BERUBAH (revisi user, 14 Nov 2026): scroll seluruh beranda halus + navbar lebih lambat hilang.**
+  - Penyebab section TREN patah-patah: inersia hanya ada di `--p` hero; setelah keluar dari hero halaman kembali ke scroll bawaan yang melompat per putaran roda.
+  - **BARU `src/components/SmoothScroll.tsx`** (dipasang hanya di `src/app/page.tsx`, bukan di layout): menangkap event `wheel` (`passive: false`), menyimpan target scroll, lalu `window.scrollTo({ behavior: "instant" })` tiap frame dengan peluruhan eksponensial `TAU = 0.13` detik. Scroll tetap native, jadi `position: sticky`, IntersectionObserver, dan GSAP ScrollTrigger (`TrenStory`, scrub 0,6) tetap bekerja. Dilewati untuk: reduced motion, pointer kasar (sentuh), Ctrl (zoom), Shift/scroll horizontal, halaman terkunci (drawer terbuka), dan elemen yang bisa digulir sendiri. Keyboard, scrollbar, anchor, dan sentuhan tetap native; klik/tombol/sentuhan memutus luncuran.
+  - `HeroStage.tsx`: `SMOOTH_TAU` diturunkan 0,16 → 0,08 agar tidak terasa terlambat dua kali.
+  - `Header.tsx`: navbar baru sembunyi setelah melewati satu layar penuh **dan** terus turun ≥360px sejak terakhir berganti arah; muncul lagi setelah naik ≥24px. Transisi sembunyi 0,7 detik (sebelumnya 0,5).
+  - QA (Chrome headless): satu putaran roda 100px meluncur ±0,6 detik; melewati `#tren` dengan 16 putaran roda: 151 frame, langkah maks 18px/frame; navbar sembunyi di scrollY ±930 (viewport 900); PageDown tetap jalan; axe 0, tanpa overflow, drawer lolos; typecheck dan lint PASS.
+- **Langkah berikutnya:** kompres video dan buat `.webm` (lihat Known bugs), lalu tambahkan sebagai `source` pertama di `src/app/page.tsx`; pertimbangkan video sumber yang kembali ke siang supaya loop mulus tanpa crossfade.
+
+### Stack backend dev via Docker di Windows — 4 November 2026
+
+- **Gejala awal:** di laptop Windows pengguna, `/meeting-room/reservasi` gagal dua kali: (1) build error `Can't resolve 'qrcode'` karena `node_modules` belum di-install ulang setelah pull (**SELESAI** dengan `npm install`); (2) halaman menampilkan "Terjadi kesalahan. Coba lagi." karena `.env.local` tidak ada, sehingga `BACKEND_URL` kosong, rewrite `/v1/*` tidak terpasang, dan Next mengembalikan 404 HTML.
+- **Temuan environment:** mesin ini tidak punya Go maupun PostgreSQL (Windows dan WSL Ubuntu). Port **8080 dipakai Oracle XE** (`TNSLSNR`, Oracle XML DB), jadi backend tidak bisa memakai port default.
+- **BARU:** `deploy/docker-compose.dev.yml` berisi PostgreSQL 18 (host `127.0.0.1:55432`), `setup` (migrate + seed idempoten), `api` (host `127.0.0.1:8081`), dan `worker`. Semua memakai image `golang:1.25.7-alpine` dengan source `backend/` di-mount, `PAYMENT_MODE=mock`, `RESERVATIONS_ENABLED=true`, dan `EMAIL_PROVIDER=capture` ke `backend/.email-capture/`. Compose produksi `deploy/docker-compose.yml` tidak diubah.
+- `.env.local` lokal (tidak di-commit) berisi `BACKEND_URL=http://127.0.0.1:8081`. Next harus di-restart agar rewrite terbaca.
+- **Verifikasi:** migrasi dan seed OK (6 kategori, 77 item, 11 opsi). `/healthz`, `/v1/reservation-config`, `/v1/menu`, `/v1/site`, `/v1/guest-session`, dan `/v1/availability` mengembalikan 200 langsung dari `:8081`. Alur browser via Next belum diuji ulang di mesin ini.
+- Akun staf lokal dibuat di DB dev Docker: `staf@toko.id` / `rahasia-staf-123` (contoh dari README; hanya untuk lokal). Login `POST /v1/admin/login` terverifikasi 200. Akun ini hilang jika volume `pgdata` dihapus (`down -v`). Buat ulang dengan `docker compose -f deploy/docker-compose.dev.yml run --rm -e ADMIN_PASSWORD=... api go run ./cmd/admin create --email ...`.
+- Log `pembayaran nonaktif (mode mock), order akan ditolak` hanya berlaku untuk route order lama. Reservasi memakai `payment.MockGateway` yang mengonfirmasi otomatis setelah 3 detik.
+
 ### Sinkronisasi backend — 3 November 2026
 
 - **BERUBAH:** branch kerja `fix/doku-nonsnap-adapter` menggabungkan `origin/main` pada `0e3abb0`; backend Go/DOKU tetap dipertahankan bersama UI dan reservasi terbaru.
@@ -444,6 +500,25 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
    - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
 ### Sedang
+
+- **Video hero ±18 MB, hanya MP4, loop tidak mulus di sumbernya** (ditemukan 13 November 2026)
+  - File: `public/videos/hero-timelapse.mp4`, dipakai `src/components/HeroStage.tsx` lewat `src/app/page.tsx`.
+  - Gejala: bitrate ±4,8 Mbps untuk latar 30 detik; tidak ada `.webm`; video berakhir di malam dan mulai di siang (ditutupi crossfade ke poster di `HeroStage`). Ada strip buram di tepi bawah frame (bekas penghapusan watermark).
+  - Dampak: boros kuota di koneksi lambat (poster tetap tampil lebih dulu; Save-Data dan reduced-motion tidak memutar video) dan menambah ±18 MB ke repo git.
+  - Saran: dengan ffmpeg, encode ulang ke H.264 ±1,5–2 Mbps dan WebM (VP9/AV1), idealnya dari sumber yang kembali ke siang di akhir; pertimbangkan Git LFS atau hosting video terpisah.
+
+- **Nama variabel DOKU di `deploy/.env.example` tidak cocok dengan yang dibaca backend** (ditemukan 7 November 2026)
+  - File: `deploy/.env.example` vs `backend/internal/config/config.go` (baris ~135–143) dan `backend/.env.example`.
+  - Gejala: deploy memakai `DOKU_CLIENT_SECRET` dan `DOKU_PUBLIC_KEY`, sedangkan backend membaca `DOKU_SECRET_KEY` dan tidak membaca `DOKU_PUBLIC_KEY`; `DOKU_BASE_URL`/`DOKU_SIGNATURE_SEPARATOR`/`DOKU_TIMEOUT_SECONDS` juga tidak tercantum di deploy.
+  - Dampak: jika `deploy/.env` diisi persis sesuai contoh dengan `PAYMENT_MODE=sandbox`, validasi config gagal (secret dianggap kosong) dan API tidak mau start.
+  - Saran: samakan `deploy/.env.example` dengan `backend/.env.example` (ganti ke `DOKU_SECRET_KEY`, hapus/beri catatan `DOKU_PUBLIC_KEY`).
+  - Status saat ditemukan: belum ada kredensial DOKU sandbox; dev compose memakai `PAYMENT_MODE: mock`.
+
+- **Pesan error reservasi tidak informatif saat backend tidak terjangkau** (ditemukan 4 November 2026)
+  - File: `src/lib/api.ts` (`apiFetch`) dan `src/app/meeting-room/reservasi/ReservationFlow.tsx` (`messageOf`).
+  - Gejala: jika `BACKEND_URL` kosong atau API mati, `/v1/*` mengembalikan 404/500 non-JSON dan UI hanya menampilkan "Terjadi kesalahan. Coba lagi." tanpa tombol coba lagi.
+  - Dampak: developer baru sulit tahu bahwa backend belum jalan; pelanggan tidak bisa retry tanpa refresh.
+  - Saran: bedakan respons non-JSON/404 (mis. kode `backend_unreachable`), tampilkan pesan khusus + tombol "Coba lagi", dan log peringatan di dev bila `BACKEND_URL` tidak diset.
 
 4. **Refresh/restore tiket belum punya test permanen**
    - Implementasi sekarang memakai `useSyncExternalStore` + `?done=1` + `performance.navigation.type === "reload"`.

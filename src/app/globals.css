@@ -11,6 +11,13 @@
   --line: #ffffff24;
   --header-layer: 20;
   --page-edge: clamp(20px, 5.4vw, 80px);
+  /* Token hero & navbar (November 2026). */
+  --tk-black: #090907;
+  --tk-cream: #d3bfa4;
+  --tk-gold: #e6b54c;
+  --tk-forest: #064f06;
+  --tk-text: #fbf7ef;
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -187,7 +194,7 @@ img {
   border-top: 1px solid var(--line);
   text-align: center;
 }
-.mobile-nav:not([hidden]) {
+.mobile-nav {
   display: grid;
   gap: 3px;
 }

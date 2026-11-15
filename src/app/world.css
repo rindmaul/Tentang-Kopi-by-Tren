@@ -157,40 +157,91 @@ body,
   text-shadow: none;
   background: #170d07;
 }
-/* Header (Oktober 2026, desain Figma): logo kiri, navigasi + CTA kanan. */
+/* Header (November 2026): bar transparan di paling atas, menjadi pill gelap
+   melayang setelah digulir, sembunyi saat scroll turun. State dari Header.tsx. */
+.site-header {
+  padding-inline: max(12px, env(safe-area-inset-left))
+    max(12px, env(safe-area-inset-right));
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.site-header > * {
+  pointer-events: auto;
+}
+.site-header[data-hidden="true"] {
+  transform: translateY(-140%);
+}
+.site-header:focus-within {
+  transform: none;
+}
+.site-header[data-ink="light"] :focus-visible {
+  outline: 2px solid var(--tk-gold);
+}
 .site-header .header-grid {
+  position: relative;
+  z-index: 2;
   grid-template-columns: auto 1fr auto;
   gap: 24px;
-  height: 96px;
-  margin: clamp(0px, 1.3vw, 18px) var(--page-edge) 0;
+  height: 72px;
+  max-width: 1400px;
+  margin: max(12px, env(safe-area-inset-top)) auto 0;
+  padding-inline: clamp(8px, 2vw, 28px);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition:
+    max-width 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.35s ease,
+    padding 0.35s ease,
+    background-color 0.35s ease,
+    border-color 0.35s ease;
+}
+.site-header[data-pill="true"] .header-grid {
+  gap: 0;
+  max-width: 500px;
+  height: 64px;
+  padding-inline: 10px;
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(9 9 7 / 0.58);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+/* Di atas section terang pill dibuat lebih pekat supaya teks tetap terbaca. */
+.site-header[data-pill="true"][data-surface="light"] .header-grid {
+  background: rgb(9 9 7 / 0.82);
 }
 .brand-lockup {
   grid-column: 1;
   grid-row: 1;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  transition: opacity 0.25s ease;
+}
+/* Setelah digulir pill hanya berisi menu dan tombol; logo ikut hilang. */
+.site-header[data-pill="true"] .brand-lockup {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.site-header[data-pill="true"] .nav-panel {
+  justify-self: center;
 }
 .brand-lockup img {
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
 }
 .brand-text {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   line-height: 1;
+  white-space: nowrap;
 }
 .brand-text strong {
   font-size: 18px;
   font-weight: 400;
   letter-spacing: -0.02em;
-}
-.brand-text small {
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.32em;
-  opacity: 0.8;
 }
 .site-header[data-ink="light"] .brand-text {
   text-shadow: 0 1px 8px #0006;
@@ -201,10 +252,10 @@ body,
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 24px;
 }
 .site-header .nav-panel .desktop-nav {
-  gap: 32px;
+  gap: 26px;
 }
 .site-header .nav-panel .desktop-nav a {
   font-size: 15px;
@@ -219,13 +270,14 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 0 22px;
+  min-height: 44px;
+  padding: 0 20px;
   border-radius: 999px;
-  background: #edb44b;
+  background: var(--tk-gold);
   color: #1d1408;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   text-shadow: none;
   transition:
     background-color 0.2s ease,
@@ -243,43 +295,125 @@ body,
 .header-cta:hover span {
   transform: translate(2px, -2px);
 }
-/* Logo & navigasi ikut intro hero di beranda (dianimasikan GSAP). */
-@media (prefers-reduced-motion: no-preference) {
-  html.js body:has(#beranda) .site-header :is(.brand-lockup, .nav-panel) {
-    opacity: 0;
-    animation: header-intro-fallback 0s 3s forwards;
-  }
+/* Menu mobile: drawer yang masuk dari kanan. Sisa layar di kirinya tetap
+   terlihat, hanya diburamkan oleh .nav-backdrop. */
+.site-header .mobile-nav {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(78vw, 320px);
+  max-height: none;
+  margin: 0;
+  padding: 96px max(22px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom)) 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+  background: #0c0c0a;
+  text-align: left;
+  visibility: hidden;
+  transform: translateX(100%);
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.45s;
 }
-@keyframes header-intro-fallback {
-  to {
-    opacity: 1;
+.site-header[data-open="true"] .mobile-nav {
+  visibility: visible;
+  transform: none;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s;
+}
+.site-header .mobile-nav a {
+  padding: 13px 0;
+  font-size: 17px;
+  font-weight: 400;
+}
+.site-header > .nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgb(9 9 7 / 0.38);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.site-header[data-open="true"] > .nav-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Saat drawer terbuka hanya tombol tutup yang tersisa di header. */
+.site-header[data-open="true"] :is(.brand-lockup, .header-cta) {
+  opacity: 0;
+  visibility: hidden;
+}
+@media (min-width: 901px) {
+  .header-balance,
+  .site-header > .nav-backdrop {
+    display: none;
   }
 }
 @media (max-width: 900px) {
   .site-header .header-grid {
-    grid-template-columns: 1fr auto;
-    height: 76px;
-    margin-top: 0;
-  }
-  .nav-panel {
-    display: none;
-  }
-  .header-balance {
-    grid-column: 2;
-  }
-}
-@media (max-width: 420px) {
-  .brand-lockup {
     gap: 10px;
+    height: 60px;
+    padding-inline: 8px;
+  }
+  .site-header[data-pill="true"] .header-grid {
+    gap: 6px;
+    max-width: 208px;
+    height: 56px;
+    padding-inline: 8px;
+  }
+  .brand-lockup {
+    gap: 9px;
   }
   .brand-lockup img {
     width: 40px;
     height: 40px;
   }
   .brand-text strong {
-    font-size: 15px;
+    font-size: 16px;
   }
-  .brand-text small {
+  .site-header .mobile-toggle {
+    justify-content: center;
+    min-width: 44px;
+  }
+  .site-header .mobile-toggle span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .header-cta {
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  .brand-lockup {
+    gap: 8px;
+  }
+  .brand-lockup img {
+    width: 36px;
+    height: 36px;
+  }
+  .site-header .mobile-toggle {
+    min-width: 40px;
+  }
+  .header-cta span {
+    display: none;
+  }
+  .brand-text strong {
+    font-size: 14px;
+  }
+}
+@media (max-width: 384px) {
+  .brand-text {
     display: none;
   }
 }
