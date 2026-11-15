@@ -96,7 +96,8 @@ await page
   .getByRole("link", { name: "Menu", exact: true })
   .click();
 await page.waitForURL("**/menu");
-assert.equal(await page.locator("#mobile-navigation").isVisible(), false);
+// Drawer menutup dengan animasi geser, jadi tunggu sampai tersembunyi.
+await page.locator("#mobile-navigation").waitFor({ state: "hidden" });
 await page.emulateMedia({ reducedMotion: "reduce" });
 await page.goto(baseURL);
 assert.equal(
