@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **3 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **9 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -37,6 +37,7 @@
 | `npm run test:e2e` | **PASS** (diulang 1 Nov 2026 di Windows setelah redesain beranda bawah) — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. |
 | `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. |
 | `npm run format:check` | **SEBAGIAN** — file yang diubah sudah Prettier; 8 file lama masih belum diformat (lihat output). |
+| Stack API lokal (9 Nov 2026) | **PASS** — PostgreSQL 18.6 di 127.0.0.1:55432 + API `:8080` + worker berjalan di WSL; `POST /v1/guest-session`, `GET /v1/menu|/v1/site|/v1/reservation-config` = 200, proxy `:3000/v1/menu` dan halaman `/menu` = 200. Rincian setup di §11.18. |
 
 ---
 
@@ -810,3 +811,48 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - **E2E dengan deadline aktif:** admin flow OK; reservation flow OK (`TK-1103-USV`) dengan 2 email capture accepted. Deadline 350 ms tidak mengganggu alur nyata.
 - **Test harness worker diperbaiki:** `runWorker` kini idempoten + cleanup, menunggu job berstatus `done` (bukan hanya handler selesai), dan timeout uji diperlonggar agar stabil di bawah beban paralel.
 - **QA:** seluruh `go test ./...` hijau (termasuk uji 50 permintaan satu slot dan pemulihan lease), `go vet` bersih, frontend typecheck/lint/format hijau.
+
+### 11.17 Menjalankan backend lokal di Windows (SELESAI, 4 November 2026)
+
+- **BARU lingkungan lokal (tidak dilacak Git):** Go 1.25.7 dipasang per pengguna di `%LOCALAPPDATA%\\TentangKopiTools\\go`; PostgreSQL 14.24 dipasang per pengguna di `%LOCALAPPDATA%\\TentangKopiTools\\pgsql`. Kluster data lokal ada di `%LOCALAPPDATA%\\TentangKopiData\\postgres`, mendengar hanya pada `127.0.0.1:55432`; database aplikasi `kopi`, database test `kopi_test`.
+- **Konfigurasi lokal:** `backend/.env` mendokumentasikan `DATABASE_URL=postgres://kopi@127.0.0.1:55432/kopi?sslmode=disable`, mode pembayaran mock, dan email disabled. Backend saat ini membaca environment proses secara langsung, sehingga proses API harus diberi variabel tersebut saat dijalankan. `.env.local` root berisi `BACKEND_URL=http://127.0.0.1:8080`.
+- **Data:** seluruh 9 migrasi berhasil diterapkan; seed idempoten berhasil dengan 6 kategori, 77 item menu, 11 opsi, paket `meeting-room-2-jam`, resource, serta revision konfigurasi 1.
+- **Runtime / QA:** API berjalan di `127.0.0.1:8080`; `/v1/menu` mengembalikan `count: 77` dan `/v1/site` mengembalikan alamat/jam buka. Beranda, `/menu`, dan `/kontak` di Next dev server menghasilkan HTTP 200, memiliki konten menu/alamat, dan tidak memuat teks `sedang tidak tersedia`. `npm test` **PASS** (6/6).
+- **Tidak disentuh:** masalah dependensi `qrcode` pada halaman reservasi sengaja tidak diperbaiki pada pekerjaan ini.
+- **BERUBAH (4 November 2026, verifikasi QR):** paket `qrcode@1.5.4` memang sudah menjadi dependency proyek dan diperlukan oleh `QrImage.tsx` untuk QR pembayaran serta QR check-in. Instalasi lokal kini dapat memuatnya dan menghasilkan PNG; `package.json` tidak diubah. Diff sementara `package-lock.json` dari percobaan instalasi dibersihkan, sehingga file lock kembali sama dengan Git dan tidak perlu di-commit.
+
+#### Known bugs / unfinished work
+
+- **MASIH BERMASALAH (test backend, 4 November 2026):** `go test ./...` dengan `TEST_DATABASE_URL` dapat gagal ketika paket berjalan paralel di PostgreSQL lokal karena timeout koneksi atau lock pada test konkurensi. Jalankan ulang secara serial (`go test -p 1 ./...`) untuk diagnosis yang tidak dipengaruhi kontensi antarpaket.
+- **BUG TEST (file `backend/internal/admin/admin_test.go`, `TestSesiKedaluwarsaIdleDanAbsolut`):** test mengatur `svc.Clock` ke 3 November 2026, sedangkan `admin_sessions.created_at` diisi `now()` oleh PostgreSQL pada tanggal sebenarnya. `absolute_expires_at` hasil clock test dapat lebih awal daripada `created_at`, sehingga constraint `admin_sessions_check` menolak INSERT. Dampak: satu test admin gagal pada tanggal setelah timestamp hard-coded; API katalog tidak terdampak. Saran perbaikan: buat `created_at`/`last_seen_at` pada query login mengikuti `svc.Clock`, atau gunakan waktu relatif pada test.
+- **SELESAI (runtime reservasi lokal, 4 November 2026):** API dan worker sekarang dijalankan sebagai binary lokal `backend/bin/api.exe` dan `backend/bin/worker.exe` (folder di-ignore Git), dengan PostgreSQL pada `127.0.0.1:55432`. Worker memproses job `payment_generate`; UI tidak lagi boleh berhenti di â€œMenyiapkan QRISâ€ untuk reservasi baru. Reservasi lama `TK-1104-DNU` dibuat saat worker belum ada dan QR-nya telah melewati deadline 15 menit, jadi buat reservasi baru untuk pengujian. Dependency frontend `qrcode` tetap pekerjaan terpisah: modul itu baru diperlukan untuk merender `qrContent` setelah worker menghasilkan payload QR. Mode `PAYMENT_MODE=mock` aman untuk lokal dan membuat QR palsu yang otomatis sukses saat direkonsiliasi.
+
+### 11.18 Lingkungan API lokal di WSL (BERUBAH, 9 November 2026)
+
+Konteks pemakai: `npm run dev` berjalan di **Windows** (Next.js `:3000`), sementara `localhost` dibagikan dengan WSL (networking mirror), jadi API Go yang dinyalakan di WSL juga terlihat oleh browser dan web di Windows.
+
+- **Diagnosis awal:** web `:3000` hidup (HTTP 200), tetapi `POST /api/reservasi` 404 (normal — route sudah dihapus sejak fase 8, `next.config.ts` mem-proxy `/v1/*` ke backend) dan `GET /v1/menu` lewat proxy = **500** karena tidak ada yang listen di `127.0.0.1:8080`. Port 8080 dan 55432 sama-sama mati dalam pengujian WSL.
+- **Catatan §11.17 hanya berlaku untuk sisi Windows** (Go + PostgreSQL 14.24 di `%LOCALAPPDATA%\TentangKopiTools`). Di WSL (Ubuntu 26.04.1) keduanya tidak ada, tanpa sudo passwordless dan tanpa Docker. Pekerjaan ini memasang keduanya tanpa root (tidak dilacak Git):
+  - Go 1.25.7 tarball resmi → `$HOME/apps/go` (`PATH` perlu ditambah `$HOME/apps/go/bin`).
+  - PostgreSQL **18.6** via `apt-get download postgresql-18 postgresql-client-18 libpq5 libnuma1 liburing2` + `dpkg-deb -x` ke `$HOME/.local/pg18` (pola tanpa root yang sudah dipakai repo ini). Runtime butuh `LD_LIBRARY_PATH="$HOME/.local/pg18/usr/lib/x86_64-linux-gnu"`; dependensi yang hilang saat pertama dijalankan: `libnuma.so.1` dan `liburing.so.2` (diunduh terpisah).
+- **`scripts/dev-db.sh` tersimpan CRLF** (file Windows) sehingga gagal dieksekusi langsung (`env: 'bash\r'`). Jalankan lewat salinan LF: `tr -d '\r' < scripts/dev-db.sh > /tmp/opencode/dev-db.sh` lalu `bash /tmp/opencode/dev-db.sh start` dengan env `KOPI_PGDATA="$HOME/.local/share/kopi-pg" KOPI_PGSOCKET=/tmp/kopi-pg KOPI_PGPORT=55432 PGBIN="$HOME/.local/pg18/usr/lib/postgresql/18/bin" LD_LIBRARY_PATH="$HOME/.local/pg18/usr/lib/x86_64-linux-gnu"`. Kluster baru berhasil diinisialisasi dan `start` lulus.
+- **Migrate + seed diterapkan pada kluster WSL baru** (`go run ./cmd/migrate up`, `./cmd/seed` dengan `GOTOOLCHAIN=go1.25.7`): 6 kategori, 77 item, 11 opsi, paket `meeting-room-2-jam`, revision 1. Database ini terpisah dari kluster PostgreSQL 14 di sisi Windows.
+- **API + worker dinyalakan dari WSL**: `cd backend && set -a && . <(tr -d '\r' < .env) && set +a` lalu `PATH="$HOME/apps/go/bin:$PATH" go run ./cmd/api` dan `go run ./cmd/worker` di background. Log API: `server jalan port=8080 paymentMode=mock`; worker menangani `[payment_generate webhook_process payment_reconcile email_send]` (lease 30s).
+- **Verifikasi PASS:** `POST /v1/guest-session` 200; `GET /v1/menu`, `/v1/site`, `/v1/reservation-config` 200; proxy `:3000/v1/menu` 200; halaman `/menu` 200. WARN `pembayaran nonaktif (mode mock)` dan `EMAIL_PROVIDER=disabled` adalah wajar sesuai `backend/.env`.
+- **Risiko konflik port:** karena localhost dibagi Windows/WSL, jangan jalankan bersamaan kluster PostgreSQL/`bin/api.exe` versi Windows (§11.17) dengan stack WSL ini — keduanya memperebutkan `55432` dan `8080`. Pilih salah satu.
+- **TEMUAN:** flag `RESERVATIONS_ENABLED` dibaca oleh `internal/config` tetapi tidak pernah dipakai kode mana pun (dormant); nilai `false` di `backend/.env` tidak mematikan apa pun.
+
+### 11.19 Helper script dev stack di Desktop (BARU, 9 November 2026)
+
+- **BARU (di luar repo, tidak dilacak Git):** `C:\Users\Fian\Desktop\FOR RUN DEV\` berisi `dev-stack.ps1` (+ `start-dev.bat`, `stop-dev.bat`, `status-dev.bat` untuk dobel-klik). Script menyalakan PostgreSQL 14 di `%LOCALAPPDATA%\TentangKopiData\postgres` (port 55432, jalur bin `TentangKopiTools\pgsql\pgsql\bin`), memuat env dari `backend/.env` (aman CRLF), lalu menjalankan `backend\bin\api.exe` dan `backend\bin\worker.exe` sebagai proses background dengan log di `%LOCALAPPDATA%\TentangKopiData\logs`. `stop` hanya mematikan proses yang `Path` mengandung `Tentang-Kopi-by-Tren` supaya tidak salah sasaran.
+- Sintaks PS1 tervalidasi via `Parser::ParseFile` dan smoke `status` lulus; `backend/bin/api.exe` & `worker.exe` terbukti segar (tidak ada `.go` lebih baru dari binari, terakhir build 4 Nov 22:32).
+- Script tidak menjalankan `npm run dev`; web tetap manual.
+- **BARU (9 November 2026):** file catatan `PERINTAH-BACKEND.txt` ikut ditambahkan di folder yang sama (CRLF), berisi perintah start/stop/status satu baris lewat `dev-stack.ps1`, langkah manual per komponen (pg_ctl/api.exe/worker.exe + muat env), dan pemecahan galat umum (port dipakai stack WSL, build ulang binari). File ini dibuka lewat Notepad dan tidak berjalan sendiri. `start` menolak jalan bila port 55432 terisi stack WSL dan menampilkan petunjuk mematikannya (`pkill -f 'go run ./cmd'` + `bash /tmp/opencode/dev-db.sh stop`). Pemakaian: `dev-stack.ps1 start|stop|status` (default `status`); `status` hanya memeriksa proses Windows — stack WSL tidak terlihat darinya.
+
+### 11.20 Akun staf pertama dibuat untuk login `/admin/login` (BARU, 9 November 2026)
+
+- **Kondisi awal:** `admin_users` kosong sehingga `/admin/login` tidak mungkin lolos; `cmd/admin list` mencetak 0 baris. Ini memang desain repo — tidak ada akun default, `cmd/seed` tidak membuat staf.
+- **Toolchain:** `go` tidak ada di PATH sesi ini, jadi diunduh tarball resmi Go 1.25.7 ke `/tmp/opencode/go` (sementara, tidak dilacak Git; `~/apps/go` dari §11.18 mungkin masih ada tapi tidak terdaftar di PATH).
+- **Perubahan data:** `DATABASE_URL=postgres://kopi@127.0.0.1:55432/kopi?sslmode=disable` + `ADMIN_PASSWORD='rahasia-staf-123' go run ./cmd/admin create --email staf@toko.id` → 1 akun `staf@toko.id` aktif (id `89a577c2-9f1d-499c-a60c-f8be3b6dc141`, dibuat 2026-11-09 11:59 WIB). Kredensial sengaja sama dengan default `tests/admin-flow.mjs` agar E2E langsung cocok. Ini kredensial dev lokal, bukan rahasia produksi.
+- **Verifikasi PASS:** `POST /v1/admin/login` ke API yang berjalan di `127.0.0.1:8080` → HTTP 200, sesi + CSRF token terbit (`expiresAt` +1 jam sesi aktif). Artinya akun berada di database yang benar-benar dipakai API berjalan saat ini.
+- **Cara ganti sandi:** `ADMIN_PASSWORD='sandi-baru' go run ./cmd/admin reset-password --email staf@toko.id` (mencabut semua sesi lama); sandi disimpan sebagai hash Argon2id, tidak bisa dibaca ulang.
