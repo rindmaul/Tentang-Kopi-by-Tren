@@ -216,17 +216,17 @@ body,
   align-items: center;
   gap: 12px;
   overflow: hidden;
-  max-width: 320px;
+  max-width: 280px;
   transition:
     max-width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
-    opacity 0.3s ease,
+    opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
     visibility 0s;
 }
 .brand-pin {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* Setelah digulir pill hanya berisi menu dan tombol. Kotak logo menyusut
    mengikuti bar, tetapi isinya (brand-pin) dikunci ke viewport supaya logo
@@ -241,6 +241,34 @@ body,
     opacity 0.3s ease,
     visibility 0s linear 0.3s;
 }
+.site-header[data-pill="true"] .brand-lockup {
+  max-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    max-width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.35s;
+}
+/* Logo terkunci viewport tetap mengikuti garis tengah bar yang naik
+   (72px → 64px) lewat keyframes yang selaras dengan morf tinggi bar. */
+@keyframes brand-pill-drop {
+  from {
+    top: calc(max(12px, env(safe-area-inset-top)) + 36px);
+  }
+  to {
+    top: calc(max(12px, env(safe-area-inset-top)) + 32px);
+  }
+}
+@keyframes brand-pill-drop-sm {
+  from {
+    top: calc(max(12px, env(safe-area-inset-top)) + 30px);
+  }
+  to {
+    top: calc(max(12px, env(safe-area-inset-top)) + 28px);
+  }
+}
 .site-header[data-pill="true"] .brand-pin {
   position: fixed;
   z-index: 2;
@@ -248,9 +276,10 @@ body,
     max((100% - 1424px) / 2, 0px) + max(12px, env(safe-area-inset-left)) +
       clamp(8px, 2vw, 28px)
   );
-  top: calc(max(12px, env(safe-area-inset-top)) + 36px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 32px);
   transform: translateY(-50%);
   opacity: 0;
+  animation: brand-pill-drop 0.35s ease;
 }
 .site-header[data-pill="true"] .nav-panel {
   justify-self: center;
@@ -405,7 +434,8 @@ body,
     padding-inline: 8px;
   }
   .site-header[data-pill="true"] .brand-pin {
-    top: calc(max(12px, env(safe-area-inset-top)) + 30px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 28px);
+    animation-name: brand-pill-drop-sm;
   }
   .brand-lockup {
     gap: 9px;
