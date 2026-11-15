@@ -185,14 +185,16 @@ export function Header() {
           aria-label="Tentang Kopi by TREN, ke beranda"
           onClick={() => setOpen(false)}
         >
-          <Image
-            src="/images/hero/logo-badge.webp"
-            alt=""
-            width={96}
-            height={96}
-          />
-          <span className="brand-text" aria-hidden="true">
-            <strong>Tentang Kopi by TREN</strong>
+          <span className="brand-pin">
+            <Image
+              src="/images/hero/logo-badge.webp"
+              alt=""
+              width={96}
+              height={96}
+            />
+            <span className="brand-text" aria-hidden="true">
+              <strong>Tentang Kopi by TREN</strong>
+            </span>
           </span>
         </Link>
         <div className="nav-panel">

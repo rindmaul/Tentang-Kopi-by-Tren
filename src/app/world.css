@@ -215,14 +215,42 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  transition: opacity 0.25s ease;
+  overflow: hidden;
+  max-width: 320px;
+  transition:
+    max-width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.3s ease,
+    visibility 0s;
 }
-/* Setelah digulir pill hanya berisi menu dan tombol; logo ikut hilang. */
+.brand-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 0.3s ease;
+}
+/* Setelah digulir pill hanya berisi menu dan tombol. Kotak logo menyusut
+   mengikuti bar, tetapi isinya (brand-pin) dikunci ke viewport supaya logo
+   melarut di tempatnya, bukan ikut bergeser mengikuti pill yang menyempit. */
 .site-header[data-pill="true"] .brand-lockup {
-  position: absolute;
+  max-width: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transition:
+    max-width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.3s ease,
+    visibility 0s linear 0.3s;
+}
+.site-header[data-pill="true"] .brand-pin {
+  position: fixed;
+  z-index: 2;
+  left: calc(
+    max((100% - 1424px) / 2, 0px) + max(12px, env(safe-area-inset-left)) +
+      clamp(8px, 2vw, 28px)
+  );
+  top: calc(max(12px, env(safe-area-inset-top)) + 36px);
+  transform: translateY(-50%);
+  opacity: 0;
 }
 .site-header[data-pill="true"] .nav-panel {
   justify-self: center;
@@ -358,6 +386,11 @@ body,
   .site-header > .nav-backdrop {
     display: none;
   }
+  /* Menu dan CTA di tengah ruang kosong bar (bukan menempel kanan), sehingga
+     pergantian kolom logo saat pill tidak menggeser mereka secara tiba-tiba. */
+  .site-header .nav-panel {
+    justify-self: center;
+  }
 }
 @media (max-width: 900px) {
   .site-header .header-grid {
@@ -370,6 +403,9 @@ body,
     max-width: 208px;
     height: 56px;
     padding-inline: 8px;
+  }
+  .site-header[data-pill="true"] .brand-pin {
+    top: calc(max(12px, env(safe-area-inset-top)) + 30px);
   }
   .brand-lockup {
     gap: 9px;
