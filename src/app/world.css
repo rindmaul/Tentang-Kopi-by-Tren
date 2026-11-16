@@ -215,14 +215,49 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  transition: opacity 0.25s ease;
+  overflow: hidden;
+  max-width: 280px;
+  transition:
+    max-width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s;
 }
-/* Setelah digulir pill hanya berisi menu dan tombol; logo ikut hilang. */
+.brand-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  will-change: transform, opacity;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1) 60ms;
+}
+/* Setelah digulir pill hanya berisi menu dan tombol. Kotak logo menyusut
+   mengikuti bar supaya menu di sebelahnya bergeser mulus; isinya (brand-pin)
+   tetap di alur dokumen sehingga selalu sejajar vertikal dengan menu, lalu
+   keluar ke kanan sambil memudar dengan durasi/kurva yang sama seperti
+   animasi masuknya (simetris). */
 .site-header[data-pill="true"] .brand-lockup {
-  position: absolute;
-  opacity: 0;
+  max-width: 0;
   visibility: hidden;
   pointer-events: none;
+  transition:
+    max-width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.51s;
+}
+.site-header[data-pill="true"] .brand-pin {
+  opacity: 0;
+  transform: translateX(32px);
+  pointer-events: none;
+}
+/* Reduced motion: logo muncul/hilang begitu saja tanpa gerak. */
+@media (prefers-reduced-motion: reduce) {
+  .brand-lockup,
+  .brand-pin,
+  .site-header[data-pill="true"] .brand-lockup,
+  .site-header[data-pill="true"] .brand-pin {
+    transition: none;
+  }
 }
 .site-header[data-pill="true"] .nav-panel {
   justify-self: center;
@@ -357,6 +392,11 @@ body,
   .header-balance,
   .site-header > .nav-backdrop {
     display: none;
+  }
+  /* Menu dan CTA di tengah ruang kosong bar (bukan menempel kanan), sehingga
+     pergantian kolom logo saat pill tidak menggeser mereka secara tiba-tiba. */
+  .site-header .nav-panel {
+    justify-self: center;
   }
 }
 @media (max-width: 900px) {
