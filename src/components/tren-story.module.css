@@ -1,0 +1,352 @@
+/*
+ * Section TREN ("medan sinyal").
+ * Keadaan dasar di bawah ini adalah tata letak statis: tanpa JavaScript atau
+ * dengan prefers-reduced-motion, semua teks tampil berurutan seperti halaman
+ * biasa. Saat TrenStory memasang data-motion="active", panggung menjadi
+ * sticky setinggi layar dan teksnya digerakkan scroll.
+ */
+.chapter {
+  --gold: var(--tk-gold, #e6b54c);
+  --dim: #b9bdc4;
+  --faint: #8a8f98;
+  --rule: #ffffff21;
+  --gutter: 8vw;
+  color: #fff;
+}
+.label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* ---------- panggung ---------- */
+.stage {
+  position: relative;
+}
+.pin {
+  position: relative;
+  display: grid;
+  gap: clamp(64px, 9vw, 120px);
+  padding: 0 var(--gutter) clamp(64px, 9vw, 120px);
+}
+.field {
+  position: absolute;
+  /* statis: kanvas mulai di bawah blok logo */
+  inset: calc(180px + min(72vw, 900px) * 0.279) 0 auto;
+  height: min(100svh, 820px);
+  pointer-events: none;
+}
+.field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.shade,
+.tag {
+  display: none;
+}
+.block {
+  position: relative;
+  z-index: 1;
+}
+.block h3 {
+  font-weight: 300;
+  text-wrap: balance;
+}
+/* Logo TREN besar dengan kilau; di panggung aktif ia mengecil ke atas judul. */
+.logo {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding-top: 110px;
+}
+.top {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: clamp(14px, 2.2svh, 26px);
+  box-sizing: border-box;
+  text-align: center;
+}
+/* Ruang untuk kanvas 3D di belakang teks pembuka; hanya saat JS aktif. */
+:global(html.js) .top {
+  min-height: min(100svh, 820px);
+}
+.stage[data-field="off"] .top {
+  min-height: 0;
+}
+.top h3 {
+  max-width: 16ch;
+  font-size: clamp(34px, min(5.2vw, 9.2svh), 80px);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+}
+.lead {
+  max-width: 40ch;
+  color: var(--dim);
+  font-size: clamp(16px, 1.45vw, 20px);
+  line-height: 1.6;
+}
+.side {
+  display: grid;
+  gap: clamp(14px, 1.8vw, 22px);
+  max-width: 500px;
+}
+.side h3 {
+  font-size: clamp(28px, 3.5vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.side p:not(.label):not(.number) {
+  max-width: 36ch;
+  color: var(--dim);
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.65;
+}
+.number {
+  display: grid;
+  gap: 10px;
+  color: var(--gold);
+  font-size: clamp(20px, 2.1vw, 30px);
+  line-height: 1.2;
+}
+.number strong {
+  color: #fff;
+  font-size: clamp(96px, 17vw, 260px);
+  font-weight: 300;
+  line-height: 0.86;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.closing {
+  max-width: 620px;
+}
+.closing h3 {
+  font-size: clamp(32px, 4.2vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.038em;
+}
+.company {
+  line-height: 1.7;
+}
+.company span {
+  padding-inline: 4px;
+  color: var(--gold);
+}
+
+/* ---------- panggung aktif: sticky + digerakkan scroll ---------- */
+.stage[data-motion="active"] {
+  height: 620svh;
+}
+.stage[data-motion="active"] .pin {
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 100svh;
+  min-height: 560px;
+  padding: 0;
+  overflow: clip;
+}
+.stage[data-motion="active"] .field {
+  inset: 0;
+  height: auto;
+}
+/* Tirai gelap di belakang teks samping supaya tetap terbaca di atas adegan. */
+.stage[data-motion="active"] .shade {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #060606 0%,
+    #060606e6 24%,
+    #06060685 42%,
+    transparent 62%
+  );
+}
+.stage[data-motion="active"] .block {
+  position: absolute;
+  will-change: opacity, transform;
+}
+.stage[data-motion="active"] .logo {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  will-change: opacity, transform;
+}
+.stage[data-motion="active"] .top {
+  inset: 0 var(--gutter) auto;
+  min-height: 0;
+  /* di bawah logo yang sudah mengecil (pusatnya di 14svh) */
+  padding-top: calc(14svh + 56px);
+}
+.stage[data-motion="active"] .side {
+  top: 0;
+  bottom: 0;
+  left: var(--gutter);
+  width: min(40vw, 500px);
+  align-content: center;
+}
+.stage[data-motion="active"] .closing {
+  width: min(46vw, 620px);
+}
+.stage[data-motion="active"] .tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  padding-left: 14px;
+  border-left: 1px solid var(--gold);
+  color: var(--gold);
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.stage[data-motion="active"] .tag[data-side="before"] {
+  padding: 0 14px 0 0;
+  border-right: 1px solid var(--gold);
+  border-left: 0;
+}
+
+/* ---------- profil (tata letak lama: Apa itu TREN, Visi, Misi) ---------- */
+.plainLabel {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.17em;
+}
+.profile {
+  padding: 80px 8vw;
+}
+.companyProfile {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(48px, 9vw, 150px);
+  align-items: center;
+  padding-bottom: 100px;
+  border-bottom: 1px solid #333;
+}
+.companyMark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 380px;
+  overflow: hidden;
+  border: 1px solid #2e2e2e;
+  background:
+    radial-gradient(circle at 50% 45%, #242424 0%, #101010 42%, #050505 74%),
+    #050505;
+}
+.companyMark::before,
+.companyMark::after {
+  position: absolute;
+  content: "";
+  border: 1px solid #ffffff1e;
+  border-radius: 50%;
+}
+.companyMark::before {
+  width: 76%;
+  aspect-ratio: 1;
+}
+.companyMark::after {
+  width: 112%;
+  aspect-ratio: 1;
+}
+.companyMark img {
+  position: relative;
+  z-index: 1;
+  width: min(72%, 290px);
+  height: auto;
+  filter: drop-shadow(0 12px 24px #000a);
+}
+.companyCopy {
+  max-width: 700px;
+}
+.companyCopy h3 {
+  font-size: clamp(34px, 4vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  margin: 20px 0 26px;
+}
+.companyCopy > p:not(.plainLabel) {
+  max-width: 670px;
+  color: #c5c5c5;
+  font-size: clamp(16px, 1.3vw, 18px);
+  line-height: 1.85;
+}
+.companyCopy > p + p {
+  margin-top: 1em;
+}
+.purposeGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8vw;
+  padding: 85px 0 0;
+}
+.purposeGrid h3 {
+  font-size: clamp(27px, 2.8vw, 40px);
+  letter-spacing: -0.03em;
+  margin: 20px 0;
+}
+.purposeGrid p:not(.plainLabel) {
+  color: #bcbcbc;
+  line-height: 1.8;
+  max-width: 530px;
+}
+
+@media (max-width: 879px) {
+  .chapter {
+    --gutter: 24px;
+  }
+  .stage[data-motion="active"] {
+    height: 550svh;
+  }
+  .stage[data-motion="active"] .top {
+    padding-top: calc(12svh + 44px);
+  }
+  .stage[data-motion="active"] .shade {
+    background: linear-gradient(
+      180deg,
+      transparent 46%,
+      #060606bf 66%,
+      #060606 86%
+    );
+  }
+  /* Di layar sempit label menara menimpa sinar; keterangan di bawah sudah cukup. */
+  .stage[data-motion="active"] .tag {
+    display: none;
+  }
+  .stage[data-motion="active"] .side {
+    top: auto;
+    right: var(--gutter);
+    bottom: clamp(28px, 6svh, 56px);
+    width: auto;
+    align-content: end;
+  }
+  .number strong {
+    font-size: clamp(84px, 30vw, 150px);
+  }
+  .profile {
+    padding: 60px 24px;
+  }
+  .purposeGrid,
+  .companyProfile {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .companyProfile {
+    padding-bottom: 60px;
+  }
+  .companyMark {
+    min-height: 290px;
+  }
+  .purposeGrid {
+    padding: 60px 0 0;
+  }
+}

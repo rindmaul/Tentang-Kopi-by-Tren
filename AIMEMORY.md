@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **13 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **15 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -118,7 +118,10 @@ src/
     CoffeeJourney.tsx           # animasi kopi panjang
     CoffeeFlavors.tsx           # 3 kartu produk
     TrenBackground.tsx          # kanvas partikel TREN
-    TrenStory.tsx               # cerita TREN + GSAP
+    TrenStory.tsx               # section TREN "medan sinyal": panggung 3D scroll + profil (BERUBAH 14 Nov 2026)
+    tren-story.module.css       # gaya TrenStory (statis + panggung aktif)
+    tren-field.ts               # adegan Three.js medan sinyal (dimuat dinamis)
+    tren-field-steps.ts         # linimasa bersama teks + 3D (tanpa Three.js)
     TrenProduct.tsx             # 3D produk TREN
     TrenPartnership.tsx         # kemitraan + galeri + MeetingRoomTeaser
     GalleryShowcase.tsx         # galeri TREN
@@ -174,7 +177,7 @@ Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan Wha
 - (Riwayat) Hero full-bleed dengan logo Tentang Kopi by TREN, anchor `#beranda`, indikator scroll.
 - Dunia TREN:
   - `TrenBackground`: kanvas 2D partikel/node.
-  - `TrenStory`: animasi GSAP dan copy perusahaan TREN.
+  - `TrenStory`: **BERUBAH (14 Nov 2026)** menjadi panggung 3D “medan sinyal” + profil perusahaan; lihat bagian 7 “Section TREN medan sinyal”. (Riwayat: animasi GSAP logo layar penuh + copy perusahaan.)
   - `TrenProduct`: viewer 3D tiga produk TREN (LITE, MOBILE, HOME) dengan fallback poster, kontrol keyboard, lazy load.
   - `TrenPartnership`: benefit kemitraan, galeri, dan `MeetingRoomTeaser`.
 - `CoffeeJourney`: animasi scroll panjang dari dunia TREN ke suasana kopi.
@@ -387,7 +390,45 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
-### Hero timelapse + navbar pill — 13 November 2026 (branch `desain/hero-timelapse`, belum di-commit)
+### Section TREN “medan sinyal” — 14 November 2026 (branch `desain/hero-timelapse`, belum di-commit)
+
+Permintaan user: desain ulang section TREN dengan hitam dominan + perak (seperti logo TREN) + emas, futuristik, elegan, minimalis, tetap ada 3D yang digerakkan scroll. Referensi: titangatequity.com dan video YouTube “AI 3D Websites” (animasi produk ala Apple yang digerakkan scroll). Tiga mockup interaktif dibuat di luar repo (Monolit, Anatomi, Medan Sinyal): https://claude.ai/artifact/N2K1CX68W6toSv44N3iSSw. **User memilih Opsi C (Medan Sinyal)**; implementasi di bawah adalah versi yang sudah dirapikan dari mockup itu.
+
+- **BERUBAH total `src/components/TrenStory.tsx`** (client). Dua section:
+  - `#tren` = panggung. Dengan `prefers-reduced-motion: no-preference`, komponen memasang `data-motion="active"`: panggung setinggi 520svh (460svh di ≤879px) dengan satu layer `position: sticky` 100svh. Satu timeline GSAP + ScrollTrigger (`scrub: 0.6`) menggerakkan empat blok teks (`data-step="top|switch|globe|end"`), tirai gelap (`data-tren-shade`), dan angka progres `state.p` (0–1) yang diteruskan ke adegan 3D. Teks hanya dianimasikan `opacity` + `y` (bukan `visibility`) supaya tetap terbaca pembaca layar.
+  - `#profil-tren` (**id baru**) = profil: kalimat pembuka, linimasa 2020/2021/2026, Visi dan Misi.
+  - `id="tren"` dan `id="tren-title"` (masih di `<h2>` dalam `TrenLogo`) **dipertahankan**, jadi tautan `/#tren` di Header dan “Kenali TREN” di `Panels` tetap jalan.
+- **BARU `src/components/tren-field.ts`** (Three.js murni, r186): 156×156 titik dengan `ShaderMaterial`. Titik mulai sebagai bidang yang beriak dari perangkat, lalu `uMorph` menggulungnya menjadi bola (pemetaan luas-sama). Ada perangkat di pusat, menara jaringan, sinar emas yang berpindah antar tiga menara (cerita auto-switch), label “Sinyal terkuat” yang diproyeksikan ke DOM, dan busur emas di bola (“160+ negara”). Environment map studio dibuat sendiri lewat `PMREMGenerator` (softbox putih + satu strip emas). API: `createTrenField(host, { tag, still })` → `{ setProgress, dispose }`. Loop rAF hanya jalan saat kanvas terlihat dan tab aktif; DPR dibatasi 2 (1,5 untuk pointer kasar); `webglcontextlost` ditangani.
+  - **KEPUTUSAN:** perangkat di adegan ini **bukan GLB asli**, melainkan tabung elips prosedural berwarna grafit. Alasannya: ukurannya kecil di layar, dan memuat `tren-router.glb` (1,4 MB) + GLTFLoader hanya untuk ini tidak sepadan. Model GLB asli tetap dipakai `TrenProduct`.
+  - Komposisi berbeda untuk lebar < 880px (konstanta `NARROW`): FOV 50°, posisi menara sendiri (`TOWERS_NARROW`), bola di atas dan teks di bawah. Di layar lebar adegan digeser ke kanan (kamera melihat ke x negatif) supaya teks di kiri bersih.
+- **BARU `src/components/tren-field-steps.ts`**: titik waktu cerita (kapan teks masuk/keluar, jendela sinar tiap menara, kapan morph). Diimpor statis oleh `TrenStory` dan oleh `tren-field`; sengaja tanpa Three.js supaya Three tidak masuk bundle awal. **Kalau mengubah tempo cerita, ubah di file ini saja.**
+- **Pemuatan:** `tren-field` diimpor dinamis (`import("./tren-field")`) lewat IntersectionObserver `rootMargin: 600px`, pola yang sama dengan `TrenProduct`. Status di `data-field` pada `#tren`: `ready` atau `off` (WebGL/import gagal; teks tetap tampil di latar polos).
+- **BARU `src/components/tren-story.module.css`**. Keadaan dasar = tata letak statis (semua blok berurutan); gaya `.stage[data-motion="active"]` menimpanya. Token lokal di `.chapter` (`--gold` = `--tk-gold`, `--dim`, `--faint`, `--rule`, `--gutter` 8vw / 24px). Tidak menambah font: bobot paling tipis tetap Outfit 300 (mockup memakai 200) dan label memakai Outfit uppercase, bukan font mono.
+- **Fallback:** reduced motion = panggung tidak sticky, blok teks berurutan, kanvas hanya satu frame diam di belakang teks pembuka (`still: true`). Tanpa JS = teks saja. Ruang `min-height` untuk kanvas hanya diberikan saat `html.js`.
+- **BERUBAH `TrenLogo.tsx` + `tren-logo.module.css`:** prop baru `compact` (logo kecil 112–164px, tanpa tagline). Tanpa `compact` perilakunya sama seperti sebelumnya. Atribut `data-tren-tagline` dihapus karena tidak ada lagi yang memakainya.
+- **BERUBAH `TrenBackground.tsx`:** pemetaan section menjadi `tren → off` dan `profil-tren → produk` (partikel redup, tanpa globe CSS), supaya latar partikel lama tidak bertabrakan dengan adegan 3D. Effect scroll `introReady` dihapus; `data-intro-ready` sekarang hanya `true` saat `forceScene` dipakai (halaman `/galeri` masih memakai `forceScene="tren"`, tidak berubah).
+- **DIHAPUS dari `src/app/tren-chapter.module.css`:** 54 aturan yang hanya dipakai TrenStory lama (`.storyStage`, `.word`, `.profile`, `.story`, `.profileDetails`, `.companyProfile`, `.companyMark`, `.companyCopy`, `.purposeGrid`, `.technology*`, `.techTags`, `.network*`, `.chapter`). Aturan `.product`, `.partnership`, `.label`, dan teaser meeting room tidak disentuh. `TrenStory` tidak lagi mengimpor file ini.
+- **Konten:** copy ditulis ulang hanya dari fakta yang sudah ada (2020, 2021 GT-1, 2026 PT TREN World Technology, tanpa kartu SIM, auto-switch multi-provider, 5G, 160+ negara, nama produk, Visi, Misi, IMPACT). **Yang tidak dibawa:** blok “Apa itu TREN” dengan kotak logo, tag fitur, dan visual orbit CSS; isinya sekarang diceritakan di panggung. Tagline “Your Internet & Financial Solutions” tidak tampil lagi di beranda.
+- **Perbedaan dari mockup Opsi C:** kalimat penutup pindah ke kiri (di mockup di tengah dan tertimpa bola), menara dirapatkan supaya tidak melintasi teks, label menara pindah sisi otomatis dan disembunyikan di layar sempit, perangkat memakai bentuk prosedural.
+- **QA (dev server, Chromium headless via Playwright, SwiftShader, 14 Nov 2026):**
+  - `npm run typecheck`, `npm run lint`, `npm test` (6 test), `npm run build` (16 route) **PASS**.
+  - Tangkapan layar 1440×900 dan 390×844 di p = 0 / 0,27 / 0,37 / 0,47 / 0,8 / 0,98 serta profil: teks tidak bertumpuk dengan adegan, tiga sinar muncul bergiliran, bola + busur terbentuk.
+  - axe (wcag2a/2aa/21aa) **0 pelanggaran** di beranda pada 6 keadaan × 2 viewport; tanpa overflow horizontal di 320/360/390/768/1024/1440; tanpa error konsol.
+  - Reduced motion (1280px) dan tanpa JS (390px) diperiksa lewat tangkapan layar; section Produk dan Kemitraan tidak berubah setelah CSS dibersihkan.
+  - **BELUM:** `npm run test:e2e` penuh (backend Docker mati, berhenti di asersi 77 item menu seperti sebelumnya); uji di GPU/ponsel nyata (kelancaran frame belum terukur, headless memakai render perangkat lunak); uji rasa scroll dengan roda mouse sungguhan bersama `SmoothScroll`.
+- Catatan alat: panel Browser milik agent bisa berstatus tersembunyi; saat itu `requestAnimationFrame` dan IntersectionObserver tidak jalan sehingga adegan 3D tidak pernah dimuat. Verifikasi section ini lebih andal lewat Playwright headless.
+
+- **BERUBAH (revisi user, 15 Nov 2026)** — butir di atas yang bertentangan dengan daftar ini sudah tidak berlaku:
+  - **Intro logo besar dikembalikan.** Panggung `#tren` dibuka dengan `TrenLogo` ukuran penuh (logo di tengah + kilau + tagline), seperti sebelum redesain; user tidak mau transisi panel foto → logo ini hilang. Saat di-scroll, tagline memudar, logo mengecil ke atas judul (`y` −36svh / skala 0,2; ≤879px −38svh / 0,4), kanvas 3D (`data-tren-field`) memudar masuk, lalu teks pembuka muncul. Konstanta `INTRO = 0.22` di `TrenStory.tsx`: linimasa GSAP sekarang 1,22; progres adegan 3D (0–1) dan semua `TREN_STEPS` digeser `+INTRO`. Tinggi panggung 620svh (550svh di ≤879px).
+  - `TrenLogo.tsx` dan `tren-logo.module.css` **dikembalikan ke versi commit `d1c90f4`** (prop `compact` dibatalkan; `data-tren-tagline` ada lagi dan dipakai).
+  - **Jarak teks pembuka ke menara diperbesar:** menara dipendekkan (1,0–1,3) dan kamera awal melihat lebih ke atas (`fieldLookY` 2,15 / 2,5) sehingga adegan turun; kembali normal saat p ≈ 0,3.
+  - **Profil perusahaan kembali ke tata letak lama** (kotak logo + “Apa itu TREN / TREN World Technology” dua paragraf, lalu Visi dan Misi dua kolom) dengan copy lama. Gayanya sekarang di `tren-story.module.css` (`.companyProfile`, `.companyMark`, `.companyCopy`, `.purposeGrid`, `.plainLabel`). Versi tengah + linimasa 2020/2021/2026 dihapus. Blok “Self-Thinking Technology” lama (tag + orbit CSS) **tidak** dikembalikan karena isinya sudah ada di panggung.
+  - **Tanpa kelap-kelip emas di profil:** `TrenBackground` memetakan `profil-tren → off`. **BERUBAH (15 Nov 2026, dikonfirmasi user):** di beranda semua titik latar sekarang perak tanpa pendar emas, termasuk di Produk dan Kemitraan (`withGold = Boolean(forceScene)` di `TrenBackground.tsx`); partikel perak, garis, dan grid tetap ada. `/galeri` (`forceScene`) tetap memakai titik emas.
+  - QA: typecheck + lint PASS; tangkapan layar headless 1440×900, 900×600, 390×844, dan reduced motion 1280px; tanpa overflow dan error konsol. axe, build, dan e2e belum diulang setelah revisi ini.
+
+- **BERUBAH (revisi user, 15 Nov 2026): perangkat di pusat medan = TREN MOBILE merah.** Keputusan “bukan GLB asli” di atas **tidak berlaku lagi**: `tren-field.ts` sekarang memuat `/models/tren/tren-mobile-red.glb` lewat `GLTFLoader` (konstanta `DEVICE_MODEL`), dinormalkan ke tinggi `DEVICE_HEIGHT = 0.23` (× `DEVICE_SCALE`). Tabung grafit prosedural hanya pengganti selama model dimuat atau bila gagal dimuat. Sisi belakang yang merah menghadap kamera dan hanya mengayun (±0,6 rad), tidak berputar penuh. Lampu utama diturunkan (2,6; ambient 0,6) supaya merahnya tidak pucat. Konsekuensi: +1,4 MB unduhan dan GLTFLoader di chunk `tren-field`. QA: typecheck + lint PASS, tangkapan layar headless 1440×900 dan 390×844.
+
+### Hero timelapse + navbar pill — 13 November 2026 (branch `desain/hero-timelapse`; **SELESAI** di-commit sebagai `d1c90f4`)
 
 Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (hero meredup, grid naik) dan navbar ala for-living.it.
 
@@ -500,6 +541,12 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 
 ### Sedang
 
+- **Section TREN “medan sinyal” belum diuji di perangkat nyata** (14 November 2026)
+  - File: `src/components/tren-field.ts`, `src/components/TrenStory.tsx`.
+  - Gejala: belum ada; seluruh QA memakai Chromium headless dengan render perangkat lunak. Kelancaran frame di ponsel kelas bawah dan rasa scroll roda mouse (panggung 520svh + `SmoothScroll` + `scrub: 0.6`) belum terukur.
+  - Dampak: bila terasa berat atau terlalu panjang, pengunjung bisa melewatkan profil di bawahnya.
+  - Saran: uji di ponsel Android menengah; bila berat, turunkan `GRID` (156) atau batas DPR di `tren-field.ts`. Bila terasa panjang, kurangi tinggi panggung di `tren-story.module.css`; tempo cerita ada di `tren-field-steps.ts`.
+
 - **Video hero ±18 MB, hanya MP4, loop tidak mulus di sumbernya** (ditemukan 13 November 2026)
   - File: `public/videos/hero-timelapse.mp4`, dipakai `src/components/HeroStage.tsx` lewat `src/app/page.tsx`.
   - Gejala: bitrate ±4,8 Mbps untuk latar 30 detik; tidak ada `.webm`; video berakhir di malam dan mulai di siang (ditutupi crossfade ke poster di `HeroStage`). Ada strip buram di tepi bawah frame (bekas penghapusan watermark).
@@ -563,6 +610,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - File yang diubah pada PR ini sudah diformat.
     - File lama: `coffee-scene.module.css`, `meeting-room.module.css`, `tren-background.module.css`, `CoffeeJourney.tsx`, `GalleryShowcase.module.css`, `GalleryShowcase.tsx`, `MenuExplorer.tsx`, `TrenBackground.tsx`.
     - Saran: jalankan `npm run format` terpisah agar diff tidak bercampur dengan perubahan fitur.
+    - **MASIH BERMASALAH (14 Nov 2026, checkout Windows):** `format:check` sekarang melaporkan 79 file (termasuk `package.json`, `tsconfig.json`, `openapi/openapi.yaml`). File section TREN yang diubah hari itu lolos `prettier --check` satu per satu, dan `TrenBackground.tsx` ikut terformat. Penyebab selisih 8 → 79 belum diselidiki (`core.autocrlf=true` di mesin ini patut dicurigai).
 
 13. **Screenshot otomatis beranda perlu scroll sampai benar-benar mentok**
     - Pin GSAP di section atas menambah tinggi halaman saat di-scroll, jadi `scrollHeight` awal tidak bisa dipakai. Gambar `loading="lazy"` di bawah tidak akan ter-request jika loop scroll berhenti terlalu cepat; ini bukan bug halaman.
