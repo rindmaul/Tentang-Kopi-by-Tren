@@ -12,14 +12,17 @@ const PARTNER_NODES = 16;
 export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [observedScene, setObservedScene] = useState<Scene>("off");
-  const [introReady, setIntroReady] = useState(Boolean(forceScene));
   const scene = forceScene ?? observedScene;
+  const withGold = Boolean(forceScene);
 
   useEffect(() => {
     if (forceScene) return;
+    // Panggung #tren punya latar 3D sendiri (tren-field), jadi latar ini
+    // dimatikan di sana. Profil juga tanpa partikel emas (permintaan user).
     const sections: Array<[string, Scene]> = [
       ["beranda", "off"],
-      ["tren", "tren"],
+      ["tren", "off"],
+      ["profil-tren", "off"],
       ["produk-tren", "produk"],
       ["kemitraan", "kemitraan"],
       ["kopi", "off"],
@@ -46,40 +49,6 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
   }, [forceScene]);
 
   useEffect(() => {
-    if (forceScene) return;
-    const section = document.getElementById("tren");
-    if (!section) return;
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const initialFrame = reducedMotion
-      ? requestAnimationFrame(() => setIntroReady(true))
-      : 0;
-    let lastValue = reducedMotion;
-    const update = () => {
-      if (reducedMotion) return;
-      const rect = section.getBoundingClientRect();
-      const scrollableDistance = rect.height - window.innerHeight;
-      const progress =
-        scrollableDistance > 0 ? -rect.top / scrollableDistance : 0;
-      // Match the point where the wordmark starts its shrink animation.
-      const nextValue = progress >= 0.15;
-      if (nextValue !== lastValue) {
-        lastValue = nextValue;
-        setIntroReady(nextValue);
-      }
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      cancelAnimationFrame(initialFrame);
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [forceScene]);
-
-  useEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const context = element.getContext("2d");
@@ -95,7 +64,9 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
         y: Math.random(),
         vx: (Math.random() - 0.5) * 0.00012,
         vy: (Math.random() - 0.5) * 0.00012,
-        gold: index >= BASE_NODES || index % 5 === 0,
+        // Di beranda semua titik perak (user tidak mau kelap-kelip emas);
+        // halaman dengan forceScene (galeri) tetap memakai titik emas.
+        gold: withGold && (index >= BASE_NODES || index % 5 === 0),
       }),
     );
     let frame = 0;
@@ -186,7 +157,7 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [withGold]);
 
   useEffect(() => {
     document.body.dataset.trenScene = scene;
@@ -199,7 +170,7 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
     <div
       className={s.background}
       data-scene={scene}
-      data-intro-ready={introReady}
+      data-intro-ready={Boolean(forceScene)}
       aria-hidden="true"
     >
       <div className={s.grid} />
