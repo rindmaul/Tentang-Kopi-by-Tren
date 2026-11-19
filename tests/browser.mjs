@@ -40,8 +40,11 @@ await page
   .click();
 await page.waitForURL("**/menu");
 assert.equal(await page.locator("[data-menu-item]").count(), 77);
-await page.getByRole("button", { name: "Makanan", exact: true }).click();
-assert.equal(await page.locator("[data-menu-item]").count(), 11);
+await page
+  .getByRole("navigation", { name: "Kategori menu" })
+  .getByRole("link", { name: /^Makanan/ })
+  .click();
+await page.waitForFunction(() => location.hash === "#makanan");
 await page.goto(`${baseURL}/kontak`);
 await page.getByRole("button", { name: "Salin Alamat" }).click();
 await page

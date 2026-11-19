@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMenuResponse, parseSite } from "../src/content/api-parse.ts";
 import { requestBackend } from "../src/content/request-core.ts";
+import {
+  BIG_CARDS,
+  SERVING_PAIRS,
+  buildMenuSections,
+  displayName,
+  sectionItems,
+} from "../src/content/menu-layout.ts";
 
 const categories = JSON.parse(
   readFileSync(
@@ -50,6 +57,108 @@ test("featured prices are consistent with the first menu", () => {
   ]) {
     assert.equal(items.find((item) => item.id === id)?.price, price);
   }
+});
+
+const featuredIds = [
+  "kopi-dingin-palm-sugar-coffee-latte",
+  "makanan-nasi-ayam-lombok-ijo",
+  "non-kopi-ice-chocolate",
+];
+
+test("serving pairs join the same drink across iced and hot", () => {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const used = SERVING_PAIRS.flat();
+  assert.equal(new Set(used).size, used.length);
+  // "Ice Red Velvet Latte" dan "Hot Red Velvet" adalah minuman yang sama.
+  const base = (name) => displayName(name).replace(/ Latte$/, "");
+  for (const [icedId, hotId] of SERVING_PAIRS) {
+    const iced = byId.get(icedId);
+    const hot = byId.get(hotId);
+    assert.ok(iced && hot, `${icedId} / ${hotId} ada di katalog`);
+    assert.ok(["kopi-dingin", "non-kopi"].includes(iced.categoryId));
+    assert.equal(hot.categoryId, "minuman-panas");
+    assert.equal(base(iced.name), base(hot.name));
+  }
+});
+
+test("menu layout shows every catalog item exactly once", () => {
+  const sections = buildMenuSections(categories, featuredIds);
+  assert.deepEqual(
+    sections
+      .flatMap(sectionItems)
+      .map((item) => item.id)
+      .sort(),
+    items.map((item) => item.id).sort(),
+  );
+  assert.deepEqual(
+    sections.map((section) => [section.id, section.count]),
+    [
+      ["kopi", 19],
+      ["non-kopi", 10],
+      ["makanan", 11],
+      ["camilan", 8],
+      ["tambahan", 16],
+    ],
+  );
+  const drinks = sections
+    .filter((section) => section.kind === "tiles")
+    .flatMap((section) => section.cards);
+  assert.equal(
+    drinks.filter((card) => card.iced && card.hot).length,
+    SERVING_PAIRS.length,
+  );
+});
+
+test("menu layout places big cards, signature, and add-ons", () => {
+  const [kopi, nonKopi] = buildMenuSections(categories, featuredIds);
+  const big = [...kopi.cards, ...nonKopi.cards].filter((card) => card.big);
+  assert.deepEqual(
+    big.map((card) => card.key),
+    BIG_CARDS.map((card) => card.id),
+  );
+  assert.deepEqual(
+    big.map((card) => card.big.side),
+    ["left", "right", "left", "left", "right"],
+  );
+  assert.ok(big.slice(0, 3).every((card) => card.big.cup));
+  // Kartu besar pertama, lalu menu signature memimpin ubin kecil.
+  assert.equal(kopi.cards[0].key, "kopi-dingin-americano");
+  assert.equal(kopi.cards[1].key, featuredIds[0]);
+  assert.equal(kopi.cards.filter((card) => card.signature).length, 1);
+  assert.deepEqual(
+    kopi.addOns.map((addOn) => addOn.price),
+    [7000, 3500, 10000],
+  );
+});
+
+test("menu layout keeps names readable and unknown categories visible", () => {
+  assert.equal(displayName("Ice Chocolate"), "Chocolate");
+  assert.equal(displayName("Hot Sweety Americano"), "Sweety Americano");
+  assert.equal(displayName("Iced Tea"), "Iced Tea");
+  const seasonal = {
+    id: "musiman",
+    label: "Musiman",
+    description: "Menu musiman.",
+    items: [
+      {
+        id: "musiman-es-cendol",
+        name: "Es Cendol",
+        price: 18000,
+        tags: ["Iced"],
+        categoryId: "musiman",
+      },
+    ],
+  };
+  const sections = buildMenuSections([...categories, seasonal]);
+  assert.equal(sections.at(-1).id, "musiman");
+  assert.equal(sections.at(-1).kind, "extras");
+  // Tanpa menu unggulan tidak ada kartu bertanda Signature.
+  assert.ok(
+    sections
+      .filter((section) => section.kind === "tiles")
+      .flatMap((section) => section.cards)
+      .every((card) => !card.signature),
+  );
 });
 
 test("API fixture is accepted by the runtime parsers", () => {
