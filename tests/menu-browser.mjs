@@ -10,6 +10,24 @@ const source = JSON.parse(
     "utf8",
   ),
 );
+const items = source.flatMap((category) => category.items);
+// 42 minuman menjadi 29 kartu (13 pasangan Iced/Hot), ditambah 11 makanan,
+// 8 camilan, dan 16 tambahan.
+const CARDS = 64;
+const rupiah = (amount) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+const visibleCards = (page) => page.locator("[data-menu-card]:visible");
+const statusIs = (page, text) =>
+  page.waitForFunction(
+    (expected) =>
+      document.querySelector("main [role=status]")?.textContent === expected,
+    text,
+  );
+
 const browser = await chromium.launch({ headless: true });
 await mkdir("test-results", { recursive: true });
 try {
@@ -20,44 +38,109 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${baseURL}/menu`, { waitUntil: "networkidle" });
-  assert.equal(await page.locator("[data-menu-item]").count(), 77);
-  for (const category of source) {
-    for (const item of category.items) {
-      const card = page.locator(`[data-menu-item="${item.id}"]`);
-      assert.equal(await card.locator("h3").textContent(), item.name);
-      const formattedPrice = new Intl.NumberFormat("id-ID", {
-        style: "currency",
-        currency: "IDR",
-        maximumFractionDigits: 0,
-      }).format(item.price);
-      assert.ok(
-        (
-          await card.locator("[aria-label]").last().getAttribute("aria-label")
-        ).includes(formattedPrice),
-      );
-    }
-  }
-  await page.screenshot({ path: "test-results/menu-desktop-top.png" });
-  await page.getByRole("button", { name: "Makanan", exact: true }).click();
-  assert.equal(await page.locator("[data-menu-item]").count(), 11);
-  await page.getByRole("button", { name: "Semua", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Cari menu" }).fill("  MATCHA  ");
-  assert.equal(await page.locator("[data-menu-item]").count(), 3);
-  assert.equal(await page.getByRole("status").textContent(), "3 pilihan");
-  await page.getByRole("button", { name: "Hot Drinks", exact: true }).click();
-  assert.equal(await page.locator("[data-menu-item]").count(), 1);
-  await page.getByRole("searchbox").fill("menu-yang-tidak-ada");
-  assert.equal(await page.locator("[data-menu-item]").count(), 0);
-  await page.getByRole("button", { name: "Tampilkan semua menu" }).click();
-  assert.equal(await page.locator("[data-menu-item]").count(), 77);
-  await page.locator("summary").click();
-  assert.equal(await page.locator("details[open] dt").count(), 77);
-  assert.ok(
-    (await page.locator("details[open]").textContent())
-      .replace(/\s/g, "")
-      .includes("Rp25.000"),
+
+  // Setiap item katalog punya tempat (dan jangkar) sendiri dengan harga yang benar.
+  assert.equal(await page.locator("[data-menu-item]").count(), items.length);
+  assert.equal(await page.locator("[data-menu-card]").count(), CARDS);
+  const misses = await page.evaluate(
+    (list) =>
+      list.filter(({ id, name, price }) => {
+        const card = document.getElementById(id)?.closest("[data-menu-card]");
+        const text = card?.textContent.replace(/\s/g, "") ?? "";
+        return !text.includes(name) || !text.includes(price);
+      }),
+    items.map((item) => ({
+      id: item.id,
+      name: item.name.replace(/^(Hot|Ice)\s+/, "").replace(/\s/g, ""),
+      price: rupiah(item.price).replace(/\s/g, ""),
+    })),
   );
-  await page.locator("summary").click();
+  assert.deepEqual(misses, []);
+  await page.screenshot({ path: "test-results/menu-desktop-top.png" });
+
+  // Bar kategori berisi tautan ke tiap section dan mengikuti posisi scroll.
+  const nav = page.getByRole("navigation", { name: "Kategori menu" });
+  await nav.getByRole("link", { name: /^Makanan/ }).click();
+  await page.waitForFunction(() => location.hash === "#makanan");
+  await page.waitForFunction(() => {
+    const { top } = document.getElementById("makanan").getBoundingClientRect();
+    return top >= 0 && top < innerHeight / 2;
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('nav[aria-label="Kategori menu"] [aria-current]')
+        ?.dataset.id === "makanan",
+  );
+
+  // Pencarian menyembunyikan kartu dan section yang tidak cocok.
+  const search = page.getByRole("searchbox", { name: "Cari menu" });
+  await search.fill("  MATCHA  ");
+  await statusIs(page, "2 pilihan ditemukan");
+  assert.deepEqual(
+    await visibleCards(page).evaluateAll((cards) =>
+      cards.map((card) => card.dataset.menuCard),
+    ),
+    ["kopi-dingin-ice-coffee-matcha-latte", "non-kopi-ice-green-matcha-latte"],
+  );
+  assert.equal(await nav.getByRole("link").count(), 2);
+  await search.fill("menu-yang-tidak-ada");
+  await page
+    .getByRole("heading", { name: "Belum menemukan yang cocok." })
+    .waitFor();
+  assert.equal(await visibleCards(page).count(), 0);
+  await page.getByRole("button", { name: "Tampilkan semua menu" }).click();
+  await statusIs(
+    page,
+    `${CARDS} pilihan, dari kopi pertama hingga camilan terakhir`,
+  );
+  assert.equal(await visibleCards(page).count(), CARDS);
+  assert.equal(await search.inputValue(), "");
+
+  // Iced/Hot per kartu: deskripsi, harga, dan foto ikut berganti.
+  const caramel = page.locator('[data-menu-card="kopi-dingin-caramel-latte"]');
+  await caramel.scrollIntoViewIfNeeded();
+  await caramel.getByRole("radio", { name: "Hot" }).check();
+  await caramel.getByText("Latte hangat dengan sentuhan karamel.").waitFor();
+  await caramel
+    .getByText("Kopi susu dengan sentuhan manis karamel.")
+    .waitFor({ state: "hidden" });
+  await caramel
+    .getByRole("img", { name: "Ilustrasi penyajian Caramel Latte" })
+    .waitFor({ state: "hidden" });
+  await caramel.getByRole("radio", { name: "Iced" }).check();
+  await caramel.getByText("Kopi susu dengan sentuhan manis karamel.").waitFor();
+
+  // Tombol Dingin/Hangat mengganti semua kartu di satu section.
+  const nonCoffee = page.locator("#non-kopi");
+  await nonCoffee.getByRole("button", { name: "Hangat" }).click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#non-kopi input[value="hot"]')].every(
+      (input) => input.checked,
+    ),
+  );
+  assert.equal(
+    await nonCoffee
+      .getByRole("button", { name: "Hangat" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await nonCoffee.getByRole("button", { name: "Dingin" }).click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#non-kopi input[value="iced"]')].every(
+      (input) => input.checked,
+    ),
+  );
+
+  // Tautan ke item hangat membuka kartu gabungannya dalam sajian hangat.
+  await page.goto(`${baseURL}/menu#minuman-panas-hot-chocolate`, {
+    waitUntil: "networkidle",
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector(
+        '[data-menu-card="non-kopi-ice-chocolate"] input[value="hot"]',
+      )?.checked,
+  );
 
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -72,21 +155,25 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: "test-results/menu-mobile-top.png" });
-  await page.getByRole("button", { name: "Non Coffee", exact: true }).click();
-  await page.locator("#non-kopi").scrollIntoViewIfNeeded();
+  await nav.getByRole("link", { name: /^Non Coffee/ }).click();
+  await page.waitForFunction(() => location.hash === "#non-kopi");
+  await page.waitForTimeout(900);
   await page.screenshot({ path: "test-results/menu-mobile-products.png" });
-  assert.equal(await page.locator("[data-menu-item]").count(), 10);
+  // Navbar bisa tersembunyi setelah lompatan jauh; kembali ke atas dulu.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.locator('.site-header[data-hidden="false"]').waitFor();
   await page.getByRole("button", { name: "Buka menu navigasi" }).click();
   assert.equal(await page.locator("#mobile-navigation").isVisible(), true);
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator("#mobile-navigation").isVisible(), false);
-  await page.getByRole("button", { name: "Semua", exact: true }).click();
+  await page.locator("#mobile-navigation").waitFor({ state: "hidden" });
+
+  // Reduced motion menghentikan gerak dan mengembalikan keadaan diam.
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-  assert.equal(
-    await page
-      .locator("main")
-      .evaluate((node) => getComputedStyle(node).backgroundColor),
-    "rgb(242, 236, 226)",
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("main")).backgroundColor ===
+        "rgb(242, 236, 226)" &&
+      !document.querySelector("main").style.getPropertyValue("--paper-rgb"),
   );
   const accessibility = await new AxeBuilder({ page })
     .include("main")
@@ -109,29 +196,43 @@ try {
     bounds.y >= 84 && bounds.y < 1000,
     "Home page item anchors remain reachable below navigation",
   );
-  // Visit every image so lazy loading is exercised, then verify successful decoding.
+  // Gambar yang dirender (termasuk lapisan sajian yang sedang tersembunyi)
+  // harus termuat. Thumbnail/pratinjau yang `display: none` di lebar ini
+  // memang tidak dimuat.
+  const rendered = (img) => img.getClientRects().length > 0;
   for (const photo of await page.locator("main img").all()) {
-    // Scroll the visible frame, not the larger image atlas clipped inside it.
-    await photo.locator("..").scrollIntoViewIfNeeded();
+    if (!(await photo.evaluate(rendered))) continue;
+    // Gulir bingkainya, bukan atlas yang lebih besar di dalamnya.
+    await photo.evaluate((img) =>
+      img.parentElement.scrollIntoView({ block: "center" }),
+    );
     await page.waitForFunction(
       (img) => img.complete && img.naturalWidth > 0,
       await photo.elementHandle(),
     );
   }
   await page.waitForFunction(() =>
-    [...document.querySelectorAll("main img")].every(
-      (img) => img.complete && img.naturalWidth > 0,
-    ),
+    [...document.querySelectorAll("main img")]
+      .filter((img) => img.getClientRects().length > 0)
+      .every((img) => img.complete && img.naturalWidth > 0),
   );
   assert.deepEqual(errors, []);
+
+  // Tanpa JavaScript: semua kartu tampil dan Iced/Hot tetap bekerja (radio + :has).
   const noJS = await browser.newContext({ javaScriptEnabled: false });
   const staticPage = await noJS.newPage();
   await staticPage.goto(`${baseURL}/menu`);
-  assert.equal(await staticPage.locator("[data-menu-item]").count(), 77);
-  await staticPage.locator("summary").click();
-  assert.equal(await staticPage.locator("details[open] dt").count(), 77);
+  assert.equal(
+    await staticPage.locator("[data-menu-item]").count(),
+    items.length,
+  );
+  assert.equal(await visibleCards(staticPage).count(), CARDS);
+  assert.equal(await staticPage.getByRole("search").isVisible(), false);
+  const latte = staticPage.locator('[data-menu-card="kopi-dingin-cafe-latte"]');
+  await latte.getByRole("radio", { name: "Hot" }).check();
+  await latte.getByText("Kopi dan susu hangat yang lembut.").waitFor();
   console.log(
-    "PASS: 77 source items and prices, search, categories, empty/reset, full menu, 5 viewport widths, mobile navigation, dark preference, reduced motion, axe, item anchors, images, no-JS.",
+    "PASS: 77 source items in 64 cards with prices, category links + scroll spy, search, empty/reset, Iced/Hot per card and per section, hot deep link, 5 viewport widths, mobile navigation, reduced motion, axe, item anchors, images, no-JS.",
   );
 } finally {
   await browser.close();

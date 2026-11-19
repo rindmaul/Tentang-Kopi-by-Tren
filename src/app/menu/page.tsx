@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr";
 import { ContentNotice } from "@/components/ContentNotice";
 import { MenuExplorer } from "@/components/MenuExplorer";
-import { menuPrice, rupiah } from "@/content/format";
+import { MenuMotion } from "@/components/MenuMotion";
+import { MenuWave } from "@/components/MenuWave";
+import { WAVE_PHASE } from "@/components/menu-waves";
+import { menuPrice, spokenPrice } from "@/content/format";
 import { findMenuItems, getMenu } from "@/content/menu";
+import { buildMenuSections } from "@/content/menu-layout";
 import { getSite } from "@/content/site";
 import s from "./menu.module.css";
 
@@ -17,119 +22,118 @@ export const metadata: Metadata = {
 export default async function MenuPage() {
   const [menuResult, siteResult] = await Promise.all([getMenu(), getSite()]);
   const categories = menuResult.data?.categories ?? [];
-  const featuredId = siteResult.data?.featuredIds[0];
-  const featured = featuredId
-    ? findMenuItems(categories, [featuredId])[0]
-    : undefined;
+  const featuredIds = siteResult.data?.featuredIds ?? [];
+  const [featured] = findMenuItems(categories, featuredIds.slice(0, 1));
+  const sections = buildMenuSections(categories, featuredIds);
 
   return (
     <main id="main" className={s.page} data-nav-surface="light">
-      <div className={s.container}>
-        <header className={s.intro}>
-          <p className={s.smallLabel}>OUR MENU</p>
-          <h1 lang="en">
-            Coffee made for
-            <br />
-            <em>every kind of day.</em>
-          </h1>
-          <p className={s.introText} lang="en">
-            From bold espresso to smooth, sweet lattes, discover your favorite
-            cup at Kopi by Tren.
-          </p>
-        </header>
-        {featured ? (
-          <section className={s.featured} aria-labelledby="featured-menu-title">
-            <div className={s.featuredImage}>
-              {featured.photo && (
-                <Image
-                  src={featured.photo.src}
-                  alt={`Ilustrasi penyajian ${featured.name}`}
-                  fill
-                  preload
-                  sizes="(max-width: 767px) 100vw, 58vw"
-                />
-              )}
-            </div>
-            <div className={s.featuredCopy}>
-              <p className={s.smallLabel}>KENALI PILIHAN RASA</p>
-              <h2 id="featured-menu-title">{featured.name}</h2>
-              {featured.description && (
-                <p className={s.featuredDescription}>{featured.description}</p>
-              )}
-              <div className={s.featuredPrice}>
-                <span aria-label={rupiah(featured.price)}>
-                  {menuPrice(featured)}
-                </span>
-                <div className={s.tags}>
-                  {featured.tags.map((tag) => (
-                    <span key={tag}>{tag}</span>
-                  ))}
-                </div>
+      <div className={s.daylightWrap} aria-hidden="true">
+        <div className={s.daylightView}>
+          <div className={s.daylight} data-menu-daylight="">
+            <Image
+              src="/images/hero/daylight-shadow.webp"
+              alt=""
+              fill
+              sizes="115vw"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className={s.content}>
+        <header className={`${s.hero} ${s.wrap}`}>
+          <p className={s.eyebrow}>Menu kedai</p>
+          <div
+            className={s.giant}
+            data-word="Menu"
+            data-menu-giant=""
+            aria-hidden="true"
+          />
+          <div className={s.heroCopy}>
+            <h1>
+              Kopi untuk
+              <br />
+              <em>segala suasana hari.</em>
+            </h1>
+            <p className={s.heroIntro}>
+              Dari espresso yang tegas sampai latte yang manis dan lembut. Pilih
+              minumanmu, lalu pilih mau dingin atau hangat.
+            </p>
+          </div>
+          {featured && (
+            <section
+              className={s.featured}
+              aria-labelledby="featured-menu-title"
+            >
+              <div className={s.featuredImg}>
+                {featured.photo && (
+                  <Image
+                    src={featured.photo.src}
+                    alt={`Ilustrasi penyajian ${featured.name}`}
+                    fill
+                    loading="eager"
+                    fetchPriority="high"
+                    sizes="(min-width: 1240px) 640px, (min-width: 900px) 56vw, 100vw"
+                  />
+                )}
               </div>
-              <a className={s.textLink} href="#pilihan-menu">
-                Temukan rasa lainnya{" "}
-                <ArrowRightIcon size={19} aria-hidden="true" />
-              </a>
-            </div>
-          </section>
+              <div className={s.featuredCopy}>
+                <p className={s.eyebrow}>Signature kedai</p>
+                <h2 id="featured-menu-title">{featured.name}</h2>
+                {featured.description && <p>{featured.description}</p>}
+                <span className={s.featuredPrice}>
+                  <span aria-hidden="true">{menuPrice(featured)}</span>
+                  <span className={s.srOnly}>{spokenPrice(featured)}</span>
+                </span>
+                <a className={s.textLink} href="#kopi">
+                  Lihat semua kopi{" "}
+                  <ArrowRightIcon size={18} aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+          )}
+        </header>
+
+        {menuResult.data ? (
+          <MenuExplorer sections={sections} />
         ) : (
-          <ContentNotice>
-            {menuResult.error ??
-              siteResult.error ??
-              "Menu unggulan sedang tidak tersedia."}
-          </ContentNotice>
+          <div className={`${s.wrap} ${s.notice}`}>
+            <ContentNotice>{menuResult.error}</ContentNotice>
+          </div>
         )}
-        {menuResult.data && (
-          <>
-            <p className={s.photoNote}>
+
+        <section
+          className={`${s.zone} ${s.closing}`}
+          aria-labelledby="menu-closing-title"
+        >
+          <MenuWave edge="top" phase={2 * WAVE_PHASE} />
+          <div className={s.wrap}>
+            <h2
+              id="menu-closing-title"
+              className={s.fillword}
+              data-menu-fill=""
+            >
+              Kopi, pertemuan,
+              <br />
+              <em>dan percakapan.</em>
+            </h2>
+            <p>
               Foto produk merupakan ilustrasi penyajian. Harga dalam ribuan
               rupiah (K).
             </p>
-            <MenuExplorer categories={categories} />
-            <section
-              className={s.fullMenu}
-              aria-label="Daftar harga menu lengkap"
-            >
-              <details>
-                <summary>
-                  View Full Menu <ArrowRightIcon size={18} aria-hidden="true" />
-                </summary>
-                <div className={s.fullMenuGrid}>
-                  {categories.map((category) => (
-                    <section key={category.id}>
-                      <h2>{category.label}</h2>
-                      <dl>
-                        {category.items.map((item) => (
-                          <div key={item.id}>
-                            <dt>{item.name}</dt>
-                            <dd>
-                              {rupiah(item.price)}
-                              {item.maxPrice
-                                ? ` – ${rupiah(item.maxPrice)}`
-                                : ""}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                  ))}
-                </div>
-              </details>
-            </section>
-          </>
-        )}
-        <div className={s.closing}>
-          <h2>
-            Kopi, pertemuan,
-            <br />
-            <em>dan percakapan.</em>
-          </h2>
-          <a className={s.textLink} href="/kontak">
-            Sampai bertemu di kedai{" "}
-            <ArrowRightIcon size={20} aria-hidden="true" />
-          </a>
-        </div>
+            <Link className={s.textLink} href="/kontak">
+              Sampai bertemu di kedai{" "}
+              <ArrowRightIcon size={18} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
       </div>
+
+      <div className={s.grainWrap} aria-hidden="true">
+        <div className={s.grain} />
+      </div>
+      <MenuMotion />
     </main>
   );
 }
