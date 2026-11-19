@@ -393,10 +393,30 @@ body,
   .site-header > .nav-backdrop {
     display: none;
   }
-  /* Menu dan CTA di tengah ruang kosong bar (bukan menempel kanan), sehingga
-     pergantian kolom logo saat pill tidak menggeser mereka secara tiba-tiba. */
+  /* Kolom kanan kosong saat desktop, jadi menu + CTA bisa memakai seluruh
+     lebar konten sampai tepi kanan bar. Gap kolom dibuat 0 sejak awal supaya
+     tidak ada lompatan 24px saat pill; jarak logo ke menu tetap lebar karena
+     menu berada di ujung kanan. */
+  .site-header .header-grid {
+    grid-template-columns: auto 1fr;
+    column-gap: 0;
+  }
+  /* Keadaan awal: kelompok menu rata kanan, simetris dengan logo di kiri.
+     justify-self tetap center supaya keadaan pill tidak berubah; posisi awal
+     digeser lewat left + transform yang bisa dianimasikan. Saat pill, kedua
+     nilai kembali ke 0 sehingga kelompok menu berada di tengah seperti biasa. */
   .site-header .nav-panel {
     justify-self: center;
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    transition:
+      left 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .site-header[data-pill="true"] .nav-panel {
+    left: 0;
+    transform: none;
   }
 }
 @media (max-width: 900px) {
