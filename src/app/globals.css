@@ -528,6 +528,22 @@ h2 {
     font-size: 41px;
   }
 }
+/* Scroll reveal: baris judul yang naik dari balik garis potong. Padding
+   vertikal + margin negatif memberi ruang descender tanpa mengubah tinggi. */
+[data-reveal-title] {
+  display: flow-root;
+}
+[data-reveal="mask"] {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+  padding-inline: 0.06em;
+  margin-inline: -0.06em;
+}
+[data-reveal="mask"] > * {
+  display: block;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

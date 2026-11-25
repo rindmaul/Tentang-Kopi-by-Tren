@@ -42,20 +42,39 @@
   background: linear-gradient(155deg, #eadfce, #e2d2bc);
   border: 1px solid #674a3026;
   border-radius: 14px;
-  transition:
-    border-color 0.25s,
-    background-color 0.25s;
+  user-select: none;
 }
 .visual {
+  --visual-height: clamp(220px, 22vw, 320px);
   position: relative;
-  height: clamp(220px, 22vw, 320px);
+  height: var(--visual-height);
   overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  background: #e8dbca;
 }
-.visual img {
-  object-fit: contain;
-  padding: 8px 12px 0;
-  filter: drop-shadow(0 14px 12px #6239192b);
+/* Bingkai persegi yang selalu menutupi area gambar, sehingga sprite 3x3
+   tetap terpusat dan tidak menyisakan celah di tepi. */
+.visualInner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--visual-height));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.visualInner img {
+  transform-origin: center center;
   transition: transform 0.35s ease;
+  will-change: transform;
+  -webkit-user-drag: none;
+}
+.visualInner img:not(.atlasImage) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 .visual .atlasImage {
   position: absolute;
@@ -64,6 +83,7 @@
   max-width: none;
   padding: 0;
   object-fit: cover;
+  object-position: center;
 }
 .caption {
   display: flex;
@@ -91,10 +111,21 @@
   width: 32px;
   height: 32px;
   flex-shrink: 0;
+  border: 1px solid #674a3026;
   border-radius: 50%;
-  background: #543725;
-  color: #fff6e9;
-  transition: background-color 0.25s;
+  background: transparent;
+  color: inherit;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    border-color 0.25s;
+}
+.arrow svg {
+  display: block;
+  transform: rotate(0deg);
+  transform-origin: center center;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 .product:focus-visible {
   outline: 2px solid #543725;
@@ -102,17 +133,32 @@
 }
 .product:focus-visible .arrow {
   background: #342217;
+  border-color: #342217;
+  color: #fff6e9;
 }
 @media (hover: hover) {
-  .product:hover {
-    border-color: #674a3080;
-  }
-  .product:hover .visual img {
-    transform: translateY(-8px) rotate(-2deg);
+  .product:hover .visualInner img {
+    transform: scale(1.1);
   }
   .product:hover .arrow {
-    background: #342217;
+    background: #543725;
+    border-color: #543725;
+    color: #fff6e9;
   }
+  .product:hover .arrow svg {
+    transform: rotate(45deg);
+  }
+}
+.product:active .visualInner img {
+  transform: scale(1.1);
+}
+.product:active .arrow {
+  background: #543725;
+  border-color: #543725;
+  color: #fff6e9;
+}
+.product:active .arrow svg {
+  transform: rotate(45deg);
 }
 @media (max-width: 1023px) {
   .layout {
@@ -129,7 +175,7 @@
     content: " ";
   }
   .visual {
-    height: 270px;
+    --visual-height: 270px;
   }
 }
 @media (max-width: 639px) {
@@ -155,19 +201,23 @@
     scroll-snap-align: start;
   }
   .visual {
-    height: 290px;
+    --visual-height: 290px;
   }
   .caption {
     padding: 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .product,
-  .visual img,
-  .arrow {
+  .visualInner img,
+  .arrow svg {
     transition: none;
   }
-  .product:hover .visual img {
+  .product:hover .visualInner img,
+  .product:active .visualInner img {
+    transform: none;
+  }
+  .product:hover .arrow svg,
+  .product:active .arrow svg {
     transform: none;
   }
 }

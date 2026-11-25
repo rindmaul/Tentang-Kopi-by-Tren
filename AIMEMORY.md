@@ -647,6 +647,24 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - Pin GSAP di section atas menambah tinggi halaman saat di-scroll, jadi `scrollHeight` awal tidak bisa dipakai. Gambar `loading="lazy"` di bawah tidak akan ter-request jika loop scroll berhenti terlalu cepat; ini bukan bug halaman.
     - Gambar di carousel menu mobile yang belum terlihat memang belum dimuat (lazy), dan itu normal.
 
+14. **SELESAI (25 November 2026): `Uncaught Error: Elemen ritual tidak ditemukan: leaves`**
+    - File: `src/components/CoffeeRitual.tsx` vs `src/components/ritual-scene.ts`.
+    - Gejala: setiap membuka beranda, effect `CoffeeRitual` melempar error di `get("leaves")` karena `#leaves`/`#cherries` sudah dihapus dari SVG tetapi sisa kode pembuatnya masih ada; animasi ritual tidak pernah terpasang.
+    - Dampak: section “Dari Biji ke Cangkir” tampil statis (frame awal) dan console penuh error.
+    - Perbaikan: hapus blok `leafData`/`leaves` dan pembuatan ceri yang tidak lagi dipakai. Verifikasi ulang seluruh 42 id `get()` terhadap 71 id di `ritual-scene.ts` — tidak ada yang hilang lagi.
+    - Saran pencegahan: saat menghapus elemen dari `ritual-scene.ts`, cari juga `get("<id>")` di `CoffeeRitual.tsx`.
+
+15. **SELESAI (25 November 2026): inkonsistensi reveal section Space & Community**
+    - File: `src/app/page.tsx`, `src/components/ScrollReveal.tsx`.
+    - Gejala: galeri muncul tidak berurutan (foto kiri tinggi telat), judul sudah tampil penuh saat masuk layar, tiap foto naik sebagai blok dengan tepi lurus.
+    - Perbaikan: observer diubah ke `threshold: 0` + `rootMargin: "0px 0px -15% 0px"` (dan `inView` disamakan), container galeri (`[data-reveal-step]`) dipicu sekali untuk semua foto dengan urutan via CSS variable `--i` (fallback `data-reveal-order`), trigger tidak berulang saat scroll naik, reduced motion tetap dihormati.
+    - Token tetap memakai `EASE`, curtain 1.2s, gambar scale 1.3→1 selama 1.6s, jarak geser 32px.
+
+16. **SELESAI (25 November 2026): reveal galeri Space & Community diubah dari tirai ke naik utuh**
+    - File: `src/app/page.tsx`, `src/components/ScrollReveal.tsx`.
+    - Gejala lama: foto muncul seperti jendela terpotong (clip-path) dan foto kanan atas muncul lebih dulu.
+    - Perbaikan: kind baru `rise` (translateY 40px/24px + opacity, durasi 1.0s, tanpa clip-path/scale gambar); galeri memakai trigger grup container dengan `--i` eksplisit (meet 0, work 1, connect 2), IO `threshold: 0` + `rootMargin: "0px 0px -15% 0px"`, trigger sekali; foto bangunan naik dulu, caption fade-up 0.15s setelahnya; animasi pada wrapper di luar elemen `overflow: hidden`; gambar di-decode sebelum animasi; reduced motion dihormati.
+
 ---
 
 ## 9. QA checklist untuk agent berikutnya
@@ -1009,3 +1027,74 @@ Konteks pemakai: `npm run dev` berjalan di **Windows** (Next.js `:3000`), sement
 - **Perubahan data:** `DATABASE_URL=postgres://kopi@127.0.0.1:55432/kopi?sslmode=disable` + `ADMIN_PASSWORD='rahasia-staf-123' go run ./cmd/admin create --email staf@toko.id` → 1 akun `staf@toko.id` aktif (id `89a577c2-9f1d-499c-a60c-f8be3b6dc141`, dibuat 2026-11-09 11:59 WIB). Kredensial sengaja sama dengan default `tests/admin-flow.mjs` agar E2E langsung cocok. Ini kredensial dev lokal, bukan rahasia produksi.
 - **Verifikasi PASS:** `POST /v1/admin/login` ke API yang berjalan di `127.0.0.1:8080` → HTTP 200, sesi + CSRF token terbit (`expiresAt` +1 jam sesi aktif). Artinya akun berada di database yang benar-benar dipakai API berjalan saat ini.
 - **Cara ganti sandi:** `ADMIN_PASSWORD='sandi-baru' go run ./cmd/admin reset-password --email staf@toko.id` (mencabut semua sesi lama); sandi disimpan sebagai hash Argon2id, tidak bisa dibaca ulang.
+
+### Tentang Kopi scroll + “Dari Biji ke Cangkir” — 22 November 2026 (branch `TentangKopi/bagianbijikecangkir`)
+
+- **Task 1 — scroll reveal `#rasa` (CoffeeFlavors):** ditambahkan komponen client `src/components/ScrollReveal.tsx` yang menandai elemen `[data-reveal]` saat masuk viewport (IntersectionObserver, threshold 0.12, rootMargin bawah -7%). Reveal memakai `opacity` + `translateY(26px)` dengan durasi `0.9s` dan stagger (heading 0s, kartu 0.06–0.22s), sesuai demo. Gambar asli proyek tetap dipakai; tidak ada gambar demo. Hover kartu disesuaikan ke demo: `translateY(-6px)`, `scale(1.055) rotate(-1.2deg)` pada gambar, dan `rotate(45deg)` pada arrow, dengan durasi 0.6s. **BERUBAH (25 November 2026):** hover diganti ke pola DI MEJA KOPI; lihat bagian *Perbaikan hover `#rasa`* di bawah. Reduced motion: reveal langsung, hover transform dimatikan. `html.js` menyembunyikan elemen sebelum hidrasi, tanpa JS tetap terlihat.
+- **Task 2 — redesign `#proses` “Dari Biji ke Cangkir”:** diport penuh dari demo `ADEMO/Dari Biji ke Cangkir.html` ke komponen client `src/components/CoffeeRitual.tsx` + `coffee-ritual.module.css` + `ritual-scene.ts` (SVG adegan dipertahankan apa adanya). Tata letak sticky 2 kolom, kamera/scene disesuaikan dengan scroll, 4 langkah interaktif (klik menggulir ke titik langkah), rail + titik + bar progres, footer scene. Latar diset `#3A2A20` (lebih terang dari demo `#2F2018`), teks inaktif diset opacity warna sekitar 0.64/0.56 agar tetap terbaca, tinggi section `480svh` desktop / `420svh` mobile (disesuaikan dari demo 560vh), font sans Outfit + serif Georgia. `data-nav-surface="dark"`. Fallback reduced motion: scene menempel ke langkah terdekat tanpa idle animation.
+- **Struktur:** `src/app/page.tsx` memakai `<CoffeeRitual />` menggantikan section `.process` lama; `.process`/`.steps` dihapus dari `landing.module.css`. `CoffeeFlavors` sekarang dibungkus `ScrollReveal`.
+- **Verifikasi:** `npm run typecheck` PASS, `npm run build` compile berhasil (TypeScript step lambat di WSL). QA visual manual di Windows Chrome headless via CDP: desktop 1440×1000 dan mobile 390×844, keempat langkah, tanpa error konsol. Catatan: lingkungan build WSL memerlukan binary `lightningcss` Linux/Windows sesuai OS; perubahan binary di `node_modules` tidak termasuk commit.
+
+### Penyesuaian referensi demo — 22 November 2026 (lanjutan)
+
+- **Referensi task 2 dikoreksi ke `ADEMO/index.html`** (bukan standalone `Dari Biji ke Cangkir.html`). Perbedaan utama: scene 01 “Biji” pada index demo **tidak** memakai daun/ceri/tanaman (hanya pot + bayangan); posisi pot bergeser (cx 196). `ritual-scene.ts` dan `CoffeeRitual.tsx` disesuaikan: bangunan daun/ceri dan animasi sway dihapus; ghost number dihapus agar sama dengan index.
+- **Gaya ritual disesuaikan ke demo index**: langkah inaktif `opacity: 0.68` dengan teks gold, langkah aktif opacity 1; judul serif memakai warna ink (cream), bukan gold-soft.
+- **Catatan analisis**: demo `index.html` juga menerapkan `.reveal` pada section hero, rasa, menu, space, storefront, dan lokasi. Saat ini proyek baru menerapkan reveal pada `#rasa` (+ ritual pinned pada `#proses`); section di bawahnya belum memakai reveal. Jika ingin sama persis dengan demo, langkah berikutnya adalah menambahkan reveal pada `#menu`, `#space`, storefront, dan `Visit`.
+- **SELESAI (25 November 2026): crash `Elemen ritual tidak ditemukan: leaves`.** Sisa kode daun/ceri yang seharusnya sudah dihapus masih tertinggal di `CoffeeRitual.tsx` (membangun grup `#leaves` dan `#cherries`), sementara `ritual-scene.ts` sudah tidak punya kedua id itu. Blok `leafData`/`leaves` dan pembuatan ceri (beserta variabel yang tidak terpakai) dihapus dari `src/components/CoffeeRitual.tsx`. Efek tidak lagi melempar error sebelum animasi terpasang. ESLint file terkait PASS; `tsc --noEmit` dijalankan ulang (lihat status verifikasi).
+
+### Sinkronisasi penuh ke `ADEMO/index.html` — 25 November 2026
+
+- Struktur `CoffeeRitual` disinkronkan ke markup demo: `.copy` (head + stage-slot + steps), `.stage-wrap`, rail/dot di dalam `<ol>`, dan `placeStage()` untuk mobile.
+- CSS ritual disesuaikan ke aturan demo index: grid `copy stage`, stage-slot mobile, tinggi 560vh, langkah opacity 0.68, teks gold, serif cream.
+- `ritual-scene.ts` memakai SVG dari `index.html`.
+
+### Perbaikan detail ritual — 25 November 2026
+
+- Dripper/saringan sekarang mengikuti demo index: fade + translasi `translate(0, 42*off)` pada progress 0.60–0.68, sehingga hilang sebelum step 4 dan hanya cangkir yang tersisa.
+- Latar ritual dikembalikan ke `#2f2018` sesuai demo index.
+
+### Perbaikan hover `#rasa` (CoffeeFlavors) — 25 November 2026
+
+- **MASALAH:** ketiga kartu memakai sprite `public/images/menu/iced.webp` (3×3, tile 0/1/6), tetapi `.visual` tidak persegi. `object-fit: cover` pada gambar 300% membuat tile terpotong/bergeser, muncul celah krem dan garis tipis di tepi. `transform-origin` per tile sebelumnya salah hitung (`col*100+50%`; seharusnya `(col+0.5)/3*100%`), sehingga zoom tampak mengikuti kursor dan bergeser ke kiri.
+- **PERBAIKAN:** ditambahkan `.visualInner` persegi (`width: max(100%, var(--visual-height))`, `aspect-ratio: 1`, dipusatkan) yang selalu menutupi `.visual`. Sprite tetap 300% dengan `left/top` per tile dan `transform-origin` di pusat tile yang terlihat. Zoom `scale(1.1)` hanya di `img` (bukan wrapper), `transition: transform 0.35s ease`, `will-change: transform`, `object-fit: cover`, `object-position: center`; padding/`object-fit: contain`/drop-shadow lama dihapus.
+- **ARROW:** ikon SVG di dalam `.arrow` sekarang `rotate(0deg)` → `rotate(45deg)` saat `:hover`/`:active`, transisi `0.3s cubic-bezier(0.4,0,0.2,1)`, lingkaran tidak ikut berputar.
+- **REDUCED MOTION:** transisi dan transform hover/active dimatikan.
+- **CATATAN:** trigger memakai `:hover` (dibungkus `@media (hover: hover)`) + `:active`; tidak ada JS yang mengikuti posisi kursor. `sizes` gambar atlas disesuaikan (250vw mobile, 130vw tablet, 69vw desktop) karena ukuran render berubah menjadi 3× sisi persegi.
+- **HOLD STABIL:** `draggable={false}` pada kedua `Image`, `user-select: none` pada `.product`, dan `-webkit-user-drag: none` pada gambar mencegah drag/selection native saat card ditahan.
+- **VERIFIKASI:** `npm run typecheck` PASS. QA visual belum dijalankan sesuai permintaan.
+
+### State warna + rotasi panah — 25 November 2026
+
+- **`#rasa`:** `.arrow` default sekarang transparan dengan border tipis `#674a3026` dan ikon mengikuti warna teks (`color: inherit`, #302116); saat `:hover`/`:active` menjadi coklat `#543725` dengan ikon krem `#fff6e9`. Rotasi ikon ↗ → → tetap. `:focus-visible` diberi latar coklat gelap + ikon krem agar kontras.
+- **DI MEJA KOPI (`landing.module.css`):** ditambahkan rotasi ikon SVG yang sama (`rotate(0deg)` → `rotate(45deg)`, `0.3s cubic-bezier(0.4,0,0.2,1)`, `will-change: transform`) pada `:hover`/`:active`. Warna default/hover panah tidak diubah. Reduced motion menonaktifkan transisi/rotasi.
+- **Tidak diubah:** zoom gambar `#rasa`, layout, dan Task 2 (ritual).
+- **VERIFIKASI:** `npm run typecheck` PASS (perubahan CSS; QA visual tidak dijalankan).
+- **VERIFIKASI:** `npm run typecheck` PASS (perubahan CSS; QA visual tidak dijalankan).
+
+### Scroll reveal A–D — 25 November 2026 (SELESAI, menunggu QA visual)
+
+- **Cakupan:** hanya section A (`#rasa`), B (`#menu`), C (`#space` + foto storefront), dan D (`#lokasi`). Hero, transisi hero→TREN, dunia TREN, intro/Best Seller, `#kopi`/CoffeeJourney, ritual “Dari biji kopi ke cangkir”, dan footer tidak disentuh.
+- **Implementasi:** `src/components/ScrollReveal.tsx` ditulis ulang menjadi controller IntersectionObserver threshold 0.2 + Web Animations API. Keadaan awal tersembunyi hanya dipasang lewat JavaScript; jika JS gagal, konten tetap terlihat. Gambar di-decode sebelum animasi. Setelah selesai, `will-change`, animation, dan delay dihapus. Reduced motion menampilkan semua elemen langsung.
+- **Token:** easing `cubic-bezier(0.16, 1, 0.3, 1)`; mask 1.1s; fade 1.0s (0.8s bagian A); curtain 1.2s; image scale 1.6s; jarak 32px (20px A, 24px mobile); stagger 0.12s (0.08s mobile).
+- **A:** judul fade-up tanpa mask; kartu fade-up stagger kiri→kanan, 20px, 0.8s. Hover zoom/arrow tetap seperti Task 1.
+- **B:** label fade-up; judul mask per baris; paragraf dan CTA fade-up setelah judul; tiga kartu fade-up stagger.
+- **C:** judul mask per baris dengan baris serif-italic +0.12s; gallery meet/work/connect curtain reveal (clip-path bawah→atas, image scale 1.3→1, stagger 0.15s); foto storefront curtain tersendiri; caption fade-up setelahnya.
+- **D:** judul mask reveal; kolom “Temukan kami” dan “Jam buka” fade-up stagger 0.1s; tombol dan link Instagram fade-up terakhir.
+- **File:** `src/components/ScrollReveal.tsx`, `src/components/CoffeeFlavors.tsx`, `src/components/coffee-flavors.module.css`, `src/app/page.tsx`, `src/components/Shared.tsx` (prop `reveal` opt-in), `src/app/globals.css` (mask CSS + flow-root).
+- **Visit:** prop `reveal` hanya diaktifkan di beranda; halaman `/kontak` tetap tanpa reveal.
+- **Verifikasi:** `npm run typecheck` PASS, ESLint PASS, Prettier PASS. QA visual belum dijalankan sesuai permintaan user.
+- **Catatan:** section pertama setelah pinned scroll (menu) hanya animasi saat benar-benar terlihat, bukan saat ritual masih aktif, karena IntersectionObserver pada elemen masing-masing.
+
+### Perbaikan curtain reveal Space & Community — 25 November 2026 (SELESAI)
+
+- **Gejala:** gambar galeri dan foto storefront pada `#space` (serta section di bawahnya) bisa tetap tersembunyi karena curtain memakai `clip-path` pada elemen yang sama yang diobserve.
+- **Perbaikan:** observer untuk `data-reveal="curtain"` dipindahkan ke parent yang tidak ter-clip, sementara animasi clip-path/scale tetap pada elemen curtain. Ditambah try/catch agar elemen di-reset jika animasi gagal.
+- **Verifikasi:** `npm run typecheck` PASS.
+
+
+### Perbaikan animasi curtain tiba-tiba — 25 November 2026 (SELESAI)
+
+- **Gejala:** gambar Space & Community muncul tiba-tiba tanpa animasi.
+- **Penyebab:** keyframe WAAPI memakai nama properti `"clip-path"` (kebab-case), sedangkan properti animasi yang dikenali adalah `clipPath` (camelCase). Akibatnya animasi clip-path tidak berjalan, lalu `reset()` tiba-tiba menghapus inline `clip-path` sehingga gambar langsung muncul.
+- **Perbaikan:** keyframe curtain dikembalikan ke `clipPath`.
+- **Verifikasi:** `npm run typecheck` PASS.

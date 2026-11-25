@@ -39,9 +39,11 @@ export function Hours({ hours }: { hours: OpeningHours[] }) {
 export async function Visit({
   full = false,
   dark = false,
+  reveal = false,
 }: {
   full?: boolean;
   dark?: boolean;
+  reveal?: boolean;
 }) {
   const result = await getSite();
   const site = result.data;
@@ -54,10 +56,23 @@ export async function Visit({
     >
       <div className="container">
         {!full && (
-          <h2 id="visit-title">
-            Sampai bertemu
-            <br />
-            di Tentang Kopi
+          <h2 id="visit-title" data-reveal-title={reveal ? "true" : undefined}>
+            {reveal ? (
+              <>
+                <span data-reveal="mask">
+                  <span>Sampai bertemu</span>
+                </span>{" "}
+                <span data-reveal="mask" data-reveal-delay="0.12">
+                  <span>di Tentang Kopi</span>
+                </span>
+              </>
+            ) : (
+              <>
+                Sampai bertemu
+                <br />
+                di Tentang Kopi
+              </>
+            )}
           </h2>
         )}
         {full && (
@@ -67,18 +82,34 @@ export async function Visit({
         )}
         {site ? (
           <div className="visit-grid">
-            <div>
+            <div
+              data-reveal={reveal ? "fade-up" : undefined}
+              data-reveal-delay={reveal ? "0.35" : undefined}
+            >
               <h3>Temukan kami</h3>
               <p className="address">{site.address}</p>
-              <CopyAddress address={site.address} />
+              <div
+                data-reveal={reveal ? "fade-up" : undefined}
+                data-reveal-delay={reveal ? "0.6" : undefined}
+              >
+                <CopyAddress address={site.address} />
+              </div>
             </div>
-            <div>
+            <div
+              data-reveal={reveal ? "fade-up" : undefined}
+              data-reveal-delay={reveal ? "0.45" : undefined}
+            >
               <div className="hours-heading">
                 <h3>Jam buka</h3>
                 <span>WIB</span>
               </div>
               <Hours hours={site.hours} />
-              <a className="text-link instagram" href={site.instagram}>
+              <a
+                className="text-link instagram"
+                href={site.instagram}
+                data-reveal={reveal ? "fade-up" : undefined}
+                data-reveal-delay={reveal ? "0.6" : undefined}
+              >
                 <InstagramLogoIcon size={21} aria-hidden="true" />
                 tentangkopibytren
                 <ArrowUpRightIcon size={18} aria-hidden="true" />

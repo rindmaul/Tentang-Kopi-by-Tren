@@ -4,6 +4,7 @@ import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
 import { Visit } from "@/components/Shared";
 import { CoffeeJourney } from "@/components/CoffeeJourney";
 import { CoffeeFlavors } from "@/components/CoffeeFlavors";
+import { CoffeeRitual } from "@/components/CoffeeRitual";
 import { MenuPhoto } from "@/components/MenuPhoto";
 import { ContentNotice } from "@/components/ContentNotice";
 import { rupiah } from "@/content/format";
@@ -17,6 +18,7 @@ import { TrenBackground } from "@/components/TrenBackground";
 import { HeroStage } from "@/components/HeroStage";
 import { Panels } from "@/components/Panels";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 const moments = [
   {
@@ -79,135 +81,148 @@ export default async function Home() {
       </section>
       <CoffeeJourney />
       <CoffeeFlavors categories={categories} />
-      <section id="proses" className={s.process} data-nav-surface="light">
-        <p className={s.label}>DARI BIJI KE CANGKIR</p>
-        <h2>
-          Hal kecil.
-          <br />
-          Bagian dari setiap seduhan
-        </h2>
-        <div className={s.steps}>
-          {[
-            ["Biji", "Awal dari karakter secangkir kopi."],
-            ["Giling", "Membuka aroma sebelum diseduh."],
-            ["Seduh", "Saat air dan kopi bertemu."],
-            ["Nikmati", "Sisakan waktu untuk satu tegukan lagi."],
-          ].map(([title, copy]) => (
-            <div key={title}>
-              <h3>{title}</h3>
-              <p>{copy}</p>
+      <CoffeeRitual />
+      <ScrollReveal>
+        <section
+          id="menu"
+          className={s.menu}
+          aria-labelledby="menu-title"
+          data-nav-surface="light"
+        >
+          <div className={s.menuHead}>
+            <div>
+              <p className={s.label} data-reveal="fade-up">
+                DI MEJA KOPI
+              </p>
+              <h2 id="menu-title" data-reveal-title="true">
+                <span data-reveal="mask">
+                  <span>Ada teman</span>
+                </span>{" "}
+                <span data-reveal="mask" data-reveal-delay="0.12">
+                  <span>untuk setiap cerita</span>
+                </span>
+              </h2>
             </div>
-          ))}
-        </div>
-      </section>
-      <section
-        id="menu"
-        className={s.menu}
-        aria-labelledby="menu-title"
-        data-nav-surface="light"
-      >
-        <div className={s.menuHead}>
+            <div className={s.menuIntro}>
+              <p data-reveal="fade-up" data-reveal-delay="1.2">
+                Kopi, non-kopi, dan makanan. Pilih yang paling pas untuk harimu.
+              </p>
+              <div
+                className={s.actions}
+                data-reveal="fade-up"
+                data-reveal-delay="1.2"
+              >
+                <Link href="/menu" className={`button ${s.cta}`}>
+                  Lihat Menu Lengkap
+                  <ArrowUpRightIcon size={18} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+          {featuredReady ? (
+            <ul className={s.featured} data-reveal-step="0.12">
+              {featuredMenu.map((item, index) => (
+                <li
+                  key={item.id}
+                  data-reveal="fade-up"
+                  data-reveal-order={index}
+                >
+                  <Link href={`/menu#${item.id}`} className={s.featuredCard}>
+                    <div className={s.featuredPhoto}>
+                      {item.photo && (
+                        <MenuPhoto photo={item.photo} name={item.name} />
+                      )}
+                    </div>
+                    <div className={s.featuredBody}>
+                      <p className={s.featuredTag}>{item.tag}</p>
+                      <h3>{item.name}</h3>
+                      <p>{item.description}</p>
+                    </div>
+                    <div className={s.featuredFoot}>
+                      <span>{rupiah(item.price)}</span>
+                      <span className={s.arrow} aria-hidden="true">
+                        <ArrowUpRightIcon size={18} />
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ContentNotice>
+              {menuResult.error ??
+                siteResult.error ??
+                "Pilihan menu unggulan sedang tidak tersedia."}
+            </ContentNotice>
+          )}
+        </section>
+      </ScrollReveal>
+      <ScrollReveal threshold={0} rootMargin="0px 0px -15% 0px">
+        <section
+          id="space"
+          className={s.space}
+          aria-labelledby="space-title"
+          data-nav-surface="light"
+        >
           <div>
-            <p className={s.label}>DI MEJA KOPI</p>
-            <h2 id="menu-title">
-              Ada teman
-              <br />
-              untuk setiap cerita
+            <p className={s.label} data-reveal="fade-up">
+              SPACE & COMMUNITY
+            </p>
+            <h2 id="space-title" data-reveal-title="true">
+              <span data-reveal="mask">
+                <span>Satu tempat.</span>
+              </span>{" "}
+              <span data-reveal="mask" data-reveal-delay="0.12">
+                <span>
+                  <em>Banyak cerita</em>
+                </span>
+              </span>
             </h2>
           </div>
-          <div className={s.menuIntro}>
-            <p>
-              Kopi, non-kopi, dan makanan. Pilih yang paling pas untuk harimu.
-            </p>
-            <div className={s.actions}>
-              <Link href="/menu" className={`button ${s.cta}`}>
-                Lihat Menu Lengkap
-                <ArrowUpRightIcon size={18} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </div>
-        {featuredReady ? (
-          <ul className={s.featured}>
-            {featuredMenu.map((item) => (
-              <li key={item.id}>
-                <Link href={`/menu#${item.id}`} className={s.featuredCard}>
-                  <div className={s.featuredPhoto}>
-                    {item.photo && (
-                      <MenuPhoto photo={item.photo} name={item.name} />
-                    )}
-                  </div>
-                  <div className={s.featuredBody}>
-                    <p className={s.featuredTag}>{item.tag}</p>
-                    <h3>{item.name}</h3>
-                    <p>{item.description}</p>
-                  </div>
-                  <div className={s.featuredFoot}>
-                    <span>{rupiah(item.price)}</span>
-                    <span className={s.arrow} aria-hidden="true">
-                      <ArrowUpRightIcon size={18} />
-                    </span>
-                  </div>
-                </Link>
+          <ul className={s.moments} data-reveal-step="0.15">
+            {moments.map((moment, index) => (
+              <li
+                key={moment.word}
+                data-reveal="rise"
+                data-reveal-order={index}
+                style={{ "--i": index } as React.CSSProperties}
+              >
+                <figure>
+                  <Image
+                    src={moment.src}
+                    alt={moment.alt}
+                    fill
+                    sizes={moment.sizes}
+                  />
+                  <figcaption>
+                    <span>{moment.word}</span>
+                    {moment.copy}
+                  </figcaption>
+                </figure>
               </li>
             ))}
           </ul>
-        ) : (
-          <ContentNotice>
-            {menuResult.error ??
-              siteResult.error ??
-              "Pilihan menu unggulan sedang tidak tersedia."}
-          </ContentNotice>
-        )}
-      </section>
-      <section
-        id="space"
-        className={s.space}
-        aria-labelledby="space-title"
-        data-nav-surface="light"
-      >
-        <div>
-          <p className={s.label}>SPACE & COMMUNITY</p>
-          <h2 id="space-title">
-            Satu tempat.
-            <br />
-            <em>Banyak cerita</em>
-          </h2>
-        </div>
-        <ul className={s.moments}>
-          {moments.map((moment) => (
-            <li key={moment.word}>
-              <figure>
-                <Image
-                  src={moment.src}
-                  alt={moment.alt}
-                  fill
-                  sizes={moment.sizes}
-                />
-                <figcaption>
-                  <span>{moment.word}</span>
-                  {moment.copy}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <figure className={s.storefront} data-nav-surface="light">
-        <div className={s.storefrontPhoto}>
-          <Image
-            src="/images/outlet-malam.png"
-            alt="Tampak depan ruko Tentang Kopi by TREN di malam hari dengan kanopi hijau dan lampu dinding yang menyala"
-            fill
-            sizes="(max-width:767px) 100vw, 84vw"
-          />
-        </div>
-        <figcaption>
-          Cari kanopi hijau dan papan Tentang Kopi by TREN di deretan Ruko
-          Allerton Lane.
-        </figcaption>
-      </figure>
-      <Visit />
+        </section>
+        <figure className={s.storefront} data-nav-surface="light">
+          <div data-reveal="rise">
+            <div className={s.storefrontPhoto}>
+              <Image
+                src="/images/outlet-malam.png"
+                alt="Tampak depan ruko Tentang Kopi by TREN di malam hari dengan kanopi hijau dan lampu dinding yang menyala"
+                fill
+                sizes="(max-width:767px) 100vw, 84vw"
+              />
+            </div>
+          </div>
+          <figcaption data-reveal="fade-up" data-reveal-delay="0.15">
+            Cari kanopi hijau dan papan Tentang Kopi by TREN di deretan Ruko
+            Allerton Lane.
+          </figcaption>
+        </figure>
+      </ScrollReveal>
+      <ScrollReveal>
+        <Visit reveal />
+      </ScrollReveal>
     </main>
   );
 }
