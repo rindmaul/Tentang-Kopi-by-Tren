@@ -593,6 +593,23 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 - **BELUM:** `npm run build` dan cek visual user di browser. Perubahan hanya CSS, tanpa perubahan TypeScript/JS.
 - **Langkah berikutnya:** user mengecek langsung di localhost; bila menginginkan CTA di x≈1800 pada 1912px, bahas dulu perubahan lebar maksimum container header karena akan memengaruhi seluruh halaman.
 
+### Navbar: pill coklat di area Tentang Kopi — 21 November 2026 (branch `Navbar/perubahanwarnapill`; **SELESAI**)
+
+- **Permintaan user:** transisi bar → pill yang sudah ada tidak diubah. Saat navbar berada di area **Tentang Kopi** (section terang setelah dunia TREN), background pill berubah dari hitam menjadi coklat; background CTA “Kunjungi kami” berubah dari kuning/emas menjadi cream yang selaras. Teks menu tetap putih.
+- **Scope (disetujui user):** semua section dengan `data-nav-surface="light"` — scene TENTANG KOPI di `CoffeeJourney`, `CoffeeFlavors`, `#proses`, `#menu`, `#space`, storefront, `Visit`, serta halaman `/menu` dan `/galeri-kopi`. Area TREN yang gelap tetap hitam + CTA emas. `/tentang` tetap gelap karena tidak memakai `data-nav-surface="light"`.
+- **Perubahan (`src/app/world.css` saja; `Header.tsx` tidak disentuh):**
+  - `.site-header[data-pill="true"][data-surface="light"] .header-grid`: background `rgb(9 9 7 / 0.82)` → `rgb(92 58 36 / 0.82)` (coklat kopi medium; composite di atas cream `#f2ece2` ≈ `#775a46`), border `rgb(211 191 164 / 0.24)`.
+  - CTA pada state yang sama: background `var(--tk-cream)` (`#d3bfa4`), teks `#2b1a10`; hover `#e0cdb2`. Teks CTA sengaja coklat gelap karena putih di atas cream hanya 1,79:1 (tidak lolos kontras); teks menu tetap `#f2ece2` (putih).
+  - `.header-cta` transition ditambah `color 0.2s ease`; transisi background pill tetap `0.35s ease` bawaan `.header-grid`.
+- **QA (Playwright/Chromium headless, dev server `:3000`, 21 Nov 2026):**
+  - 1440×900 di coffee scene: `data-surface=light`, `data-pill=true`, grid bg `rgba(92,58,36,0.82)`, border `rgba(211,191,164,0.24)`, CTA bg `rgb(211,191,164)`, CTA color `rgb(43,26,16)`, link color `rgb(242,236,226)`. Hover CTA `rgb(224,205,178)`.
+  - 390×844: pill 208×56, warna sama; CTA cream + teks coklat.
+  - Area TREN (y≈8920): grid bg `rgba(9,9,7,0.58)`, CTA gold `rgb(230,181,76)` — tidak berubah.
+  - `npx prettier --check src/app/world.css` PASS. Tidak ada perubahan ukuran/posisi/transisi pill.
+- **BELUM:** `npm run build`, `npm run test:e2e` penuh, dan cek visual user. Perubahan hanya CSS.
+- **Revert:** `git switch main` lalu `git branch -D Navbar/perubahanwarnapill` (branch belum dipush).
+- **Catatan CRLF:** setelah edit, `src/app/world.css` dinormalisasi ke LF (`sed -i 's/\r$//'`) supaya diff hanya berisi perubahan warna, bukan seluruh file.
+
 ### Stack backend dev via Docker di Windows — 4 November 2026
 
 - **Gejala awal:** di laptop Windows pengguna, `/meeting-room/reservasi` gagal dua kali: (1) build error `Can't resolve 'qrcode'` karena `node_modules` belum di-install ulang setelah pull (**SELESAI** dengan `npm install`); (2) halaman menampilkan "Terjadi kesalahan. Coba lagi." karena `.env.local` tidak ada, sehingga `BACKEND_URL` kosong, rewrite `/v1/*` tidak terpasang, dan Next mengembalikan 404 HTML.
