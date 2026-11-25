@@ -1,0 +1,388 @@
+.ritual {
+  --bg: #2f2018;
+  --card-a: #8d6646;
+  --card-b: #55392a;
+  --ink: #f6eee0;
+  --ink-dim: rgba(246, 238, 224, 0.58);
+  --gold: #e3b886;
+  --gold-soft: #f0d5ab;
+  --line: rgba(236, 200, 150, 0.26);
+  --font-sans: var(--font-outfit), system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  position: relative;
+  height: 560vh;
+  height: 560svh;
+  isolation: isolate;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse 80% 60% at 70% 40%, #4d3426 0%, transparent 70%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-left: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 4vw, 48px), env(safe-area-inset-right, 0px));
+}
+
+.pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 100vh;
+  height: 100svh;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  grid-template-areas: "copy stage";
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+}
+
+.copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+.stageWrap {
+  grid-area: stage;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.head {
+  margin: 0 0 clamp(26px, 5vh, 52px);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 clamp(14px, 2.4vh, 22px);
+  color: var(--gold);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.title {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(2.3rem, 4.5vw, 3.7rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.serif {
+  display: block;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.stageSlot {
+  display: none;
+}
+
+.steps {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 30px;
+  list-style: none;
+  display: grid;
+  gap: clamp(12px, 2.2vh, 22px);
+}
+
+.rail {
+  position: absolute;
+  left: 5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.rail i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 0;
+  background: var(--gold);
+}
+
+.dot {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 5px rgba(227, 184, 134, 0.18),
+    0 0 14px rgba(227, 184, 134, 0.55);
+}
+
+.step {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 4px;
+  align-items: baseline;
+  opacity: 0.68;
+  transition: opacity 0.5s ease;
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.num {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  font-size: 1.28rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--gold);
+}
+
+.desc {
+  grid-column: 2;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--gold);
+  line-height: 1.45;
+}
+
+.step[data-active="true"] {
+  opacity: 1;
+}
+
+.stage {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, calc((100vh - 120px) * 4 / 3));
+  width: min(100%, calc((100svh - 120px) * 4 / 3));
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: radial-gradient(
+    ellipse 70% 65% at 50% 42%,
+    var(--card-a) 0%,
+    var(--card-b) 100%
+  );
+  box-shadow:
+    0 40px 90px -30px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 90% 85% at 50% 50%,
+    transparent 58%,
+    rgba(30, 14, 7, 0.36) 100%
+  );
+}
+
+.svgHost {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.stage svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ghost {
+  position: absolute;
+  right: 5%;
+  bottom: 11%;
+  z-index: 1;
+  color: rgba(255, 238, 214, 0.11);
+  font-family: var(--font-serif);
+  font-size: clamp(3.5rem, 8vw, 6rem);
+  font-size: 17cqw;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  pointer-events: none;
+}
+
+.foot {
+  position: absolute;
+  right: 4%;
+  bottom: 3.6%;
+  left: 4%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 232, 200, 0.18);
+  color: var(--ink-dim);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.foot b {
+  font-weight: 500;
+  color: var(--gold-soft);
+  margin-left: 8px;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  display: flex;
+  gap: 5px;
+}
+
+.bars span {
+  position: relative;
+  width: 22px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 232, 200, 0.2);
+}
+
+.bars span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--gold-soft);
+  transform: scaleX(var(--f, 0));
+  transform-origin: left;
+}
+
+@media (max-width: 820px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy";
+    gap: 0;
+  }
+
+  .copy {
+    display: grid;
+    grid-template-areas:
+      "head"
+      "stage"
+      "steps";
+    gap: 14px;
+  }
+
+  .stageWrap {
+    display: none;
+  }
+
+  .stageSlot {
+    display: block;
+    grid-area: stage;
+  }
+
+  .copy .head {
+    grid-area: head;
+  }
+
+  .copy .steps {
+    grid-area: steps;
+  }
+
+  .title {
+    margin-bottom: 0;
+    font-size: clamp(1.9rem, 8vw, 2.4rem);
+  }
+
+  .eyebrow {
+    margin-bottom: 10px;
+  }
+
+  .steps {
+    gap: 8px;
+  }
+
+  .step .name {
+    font-size: 1.05rem;
+  }
+
+  .step .desc {
+    display: none;
+  }
+
+  .step[data-active="true"] .desc {
+    display: block;
+  }
+
+  .stage {
+    width: 100%;
+    border-radius: 16px;
+  }
+
+  .foot {
+    font-size: 0.5rem;
+  }
+}
+
+@media (min-width: 821px) {
+  .stageSlot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    transition: none;
+  }
+}
