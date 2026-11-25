@@ -1,0 +1,29 @@
+/* Foto produk menu: potongan atlas 3×3 atau foto tunggal. Dipakai beranda
+   (MenuPhoto) dan halaman /menu (MenuPhotoImage). */
+.photo {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e8dbca;
+}
+.photoZoom {
+  position: absolute;
+  inset: 0;
+  transition: transform 450ms ease;
+}
+.atlasImage {
+  position: absolute;
+  width: 300%;
+  height: 300%;
+  max-width: none;
+}
+.singlePhoto {
+  object-fit: cover;
+  object-position: 61% center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photoZoom {
+    transition: none;
+  }
+}

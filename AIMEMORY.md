@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **15 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **19 November 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -30,12 +30,12 @@
 
 | Pemeriksaan | Status |
 |---|---|
-| `npm test` | **PASS** (3 test integritas data menu) |
-| `npm run typecheck` | **MASIH BERMASALAH (environment lokal Windows, 1 Nov 2026)** — `html-to-image` ada di `package.json` tetapi belum terpasang di `node_modules`, sehingga `StepDone.tsx` gagal di-resolve. Sudah ada juga di `main`, bukan dari redesain. Jalankan `npm ci`. |
-| `npm run build` | **PASS** — 12 route, termasuk `/api/reservasi`. Sempat gagal karena native module `lightningcss` belum terbaca, lalu berhasil setelah modul tersedia. |
+| `npm test` | **PASS** (3 test integritas data menu). **BERUBAH (17 Nov 2026, branch `desain/redesain-menu`):** PASS 10 test, termasuk 4 test baru untuk `src/content/menu-layout.ts` (pasangan Iced/Hot, semua 77 item tampil tepat sekali, kartu besar, nama tampil). |
+| `npm run typecheck` | **MASIH BERMASALAH (environment lokal Windows, 1 Nov 2026)** — `html-to-image` ada di `package.json` tetapi belum terpasang di `node_modules`, sehingga `StepDone.tsx` gagal di-resolve. Sudah ada juga di `main`, bukan dari redesain. Jalankan `npm ci`. **SELESAI (17 Nov 2026):** `npx tsc --noEmit` PASS di checkout Windows ini. |
+| `npm run build` | **PASS** — 12 route, termasuk `/api/reservasi`. Sempat gagal karena native module `lightningcss` belum terbaca, lalu berhasil setelah modul tersedia. **17 Nov 2026:** PASS 16 route; `/menu` diprerender statis (data menu diambil saat build, jadi backend harus hidup ketika build). |
 | `npm run lint` | **PASS** — termasuk aturan `react-hooks/set-state-in-effect`; restore tiket tidak lagi memakai setState di effect. |
-| `npm run test:e2e` | **PASS** (diulang 1 Nov 2026 di Windows setelah redesain beranda bawah) — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. |
-| `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. |
+| `npm run test:e2e` | **PASS** (diulang 1 Nov 2026 di Windows setelah redesain beranda bawah) — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. **MASIH BERMASALAH (17 Nov 2026):** berhenti di asersi beranda “Navbar must sit on the right, before the CTA” karena PR #23 memindahkan menu navbar ke tengah (bukan dari redesain menu; lihat Known bugs). Dengan asersi itu dilewati (salinan sementara, sudah dihapus) sisa e2e **PASS**, termasuk axe `/menu` dan 6 lebar layar. **SELESAI (19 Nov 2026, branch `desain/redesain-menu`):** asersi navbar disesuaikan dengan desain PR #23; `npm run test:e2e` **PASS penuh** tanpa asersi yang dilewati. **BERUBAH (19 Nov 2026, setelah PR #24):** PR #24 mengembalikan menu desktop rata kanan pada keadaan awal, sehingga asersi navbar asli kembali benar; perubahan asersi tadi dibuang saat branch di-rebase ke `origin/main` `76faf78`. `npm run test:e2e` dengan asersi asli **PASS penuh** di atas `main` + redesain menu. |
+| `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. **BERUBAH (17 Nov 2026):** ditulis ulang untuk menu baru; PASS di dev server dan di build produksi (`next start` port 3100). |
 | `npm run format:check` | **SEBAGIAN** — file yang diubah sudah Prettier; 8 file lama masih belum diformat (lihat output). |
 | Stack API lokal (9 Nov 2026) | **PASS** — PostgreSQL 18.6 di 127.0.0.1:55432 + API `:8080` + worker berjalan di WSL; `POST /v1/guest-session`, `GET /v1/menu|/v1/site|/v1/reservation-config` = 200, proxy `:3000/v1/menu` dan halaman `/menu` = 200. Rincian setup di §11.18. |
 
@@ -113,8 +113,12 @@ src/
   components/
     Header.tsx                  # navbar desktop/mobile + dropdown
     Shared.tsx                  # Footer, Visit, Hours, ArrowLink
-    MenuExplorer.tsx            # pencarian/filter menu (client)
-    MenuPhoto.tsx               # foto produk / atlas
+    MenuExplorer.tsx            # pencarian/filter menu (client) — BERUBAH 17 Nov 2026: bar kategori, mosaik, daftar, Iced/Hot
+    MenuPhoto.tsx               # foto produk / atlas (+ MenuPhotoImage tanpa bingkai, BARU 17 Nov 2026)
+    menu-photo.module.css       # gaya MenuPhoto, dipisah dari menu.module.css (BARU 17 Nov 2026)
+    MenuMotion.tsx              # pemasang gerak scroll /menu (client, render null) (BARU 17 Nov 2026)
+    menu-motion.ts              # gerak scroll/kursor /menu, DOM murni (BARU 17 Nov 2026)
+    MenuWave.tsx, menu-waves.ts # tepi ombak zona espresso (BARU 17 Nov 2026)
     MeetingRoomTeaser.tsx       # carousel + CTA reservasi
     CoffeeJourney.tsx           # animasi kopi panjang
     CoffeeFlavors.tsx           # 3 kartu produk
@@ -132,6 +136,7 @@ src/
     tren-viewer.ts              # Three.js viewer
   content/
     site.ts                     # identitas, alamat, jam, Instagram, featured
+    menu-layout.ts              # kategori API → section halaman /menu (pasangan Iced/Hot, kartu besar) (BARU 17 Nov 2026)
     menu.json                   # data menu runtime
     menu-presentation.ts        # deskripsi, foto atlas, tag, format harga
     reservation.ts              # konfigurasi paket meeting room
@@ -156,7 +161,7 @@ Docs/                           # dokumentasi desain/planning (bisa stale)
 | Route | File | Isi utama |
 |---|---|---|
 | `/` | `src/app/page.tsx` | Hero, dunia TREN, CoffeeJourney, CoffeeFlavors, proses, menu unggulan, space & community, lokasi |
-| `/menu` | `src/app/menu/page.tsx` | Signature menu, pencarian/filter `MenuExplorer`, full menu `<details>` |
+| `/menu` | `src/app/menu/page.tsx` | Signature menu, pencarian/filter `MenuExplorer`, full menu `<details>`. **BERUBAH (17 Nov 2026):** pembuka “Menu” raksasa + kartu signature, pencarian, bar kategori sticky, zona espresso Kopi, mosaik minuman Iced/Hot, daftar Makanan/Snacks, Tambahan, penutup (lihat 5.2) |
 | `/galeri` | `src/app/galeri/page.tsx` | Showcase + grid arsip foto TREN |
 | `/galeri-kopi` | `src/app/galeri-kopi/page.tsx` | Kolase foto kedai |
 | `/meeting-room` | `src/app/meeting-room/page.tsx` | Hero meeting room, paket, benefit, indoor/outdoor |
@@ -206,6 +211,13 @@ Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan Wha
 - Full menu `<details>` dengan seluruh kategori dan harga.
 - Foto produk memakai atlas atau foto tunggal (`MenuPhoto`, `menu-presentation.ts`).
 - Harga tampil ringkas `menuPrice` (mis. `20K`) dan detail `rupiah` (mis. `Rp20.000`).
+- **BERUBAH (17 Nov 2026, branch `desain/redesain-menu`):** daftar di atas adalah versi lama. Halaman sekarang menerapkan mockup revisi 2 yang disetujui user (rincian keputusan di bagian 7, “Redesain halaman `/menu` diterapkan”):
+  - Pembuka rata kiri: label “Menu kedai”, kata “Menu” raksasa bergaris yang bergeser saat scroll, judul “Kopi untuk / segala suasana hari.”, kartu signature (`featuredIds[0]`).
+  - Pencarian (nama + tag + kata kunci section) dengan hitungan `64 pilihan`; tanpa hasil → keadaan kosong + tombol “Tampilkan semua menu”.
+  - Bar kategori sticky berisi **tautan** ke section (bukan filter) + penanda section aktif mengikuti scroll.
+  - Section: **Kopi** (zona espresso bertepi ombak, 19 kartu), **Non Coffee** (10 kartu), sisipan foto bar, **Makanan** dan **Snacks** (daftar editorial + pratinjau foto sticky ≥900px), **Tambahan** (daftar harga), penutup espresso.
+  - Minuman dingin dan hangat yang sama = satu kartu dengan radio Iced/Hot (42 minuman → 29 kartu). Total 64 kartu/baris untuk 77 item; setiap item tetap punya `id` sendiri sebagai jangkar.
+  - `View Full Menu` (`<details>`), tag kartu, dan sisipan “Satu meja. Banyak cerita.” dihapus mengikuti mockup.
 
 ### 5.3 Galeri
 
@@ -387,9 +399,86 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - `platterOptions`, `drinkGroups`, `extraGroups`; `riceOptions`/`riceMin` sudah dihapus.
 - `extraGroups` memfilter item dengan `maxPrice`; saat ini semua item fixed price.
 
+### 6.5 `src/content/menu-layout.ts` (BARU, 17 November 2026)
+
+- Fungsi murni `buildMenuSections(categories, featuredIds)` mengubah 6 kategori API menjadi 5 section tampilan: `kopi` (Ice Coffee + Hot Drinks kopi), `non-kopi` (+ Hot Chocolate/Red Velvet/Green Matcha), `makanan`, `camilan`, `tambahan`. Dipanggil di server (`src/app/menu/page.tsx`); `MenuExplorer` hanya menerima hasilnya.
+- **`SERVING_PAIRS`** = daftar eksplisit `[id dingin, id hangat]` (13 pasangan). Sengaja tidak ditebak dari nama. Item hangat tanpa pasangan tampil sebagai kartu sendiri (Espresso, Double Espresso, Sweety Americano).
+- **`BIG_CARDS`** = kartu besar mosaik sesuai urutan tampil (Americano, Caramel Latte, Cafe Latte dengan foto cangkir `public/images/menu/cup-*.webp`; Chocolate, Green Matcha Latte berbingkai). Kartu besar disisipkan tiap 4 ubin kecil, bergantian kiri/kanan.
+- `displayName()` membuang awalan `Ice `/`Hot ` (“Ice Chocolate” → “Chocolate”); “Iced Tea” tetap karena itu nama minumannya. Menu signature (`featuredIds[0]`) memimpin ubin kecil dan diberi lencana.
+- Kategori baru dari katalog yang belum dikenal tetap tampil (daftar bila punya foto, daftar harga bila tidak).
+- `tests/content.test.mjs` memeriksa: setiap pasangan ada di katalog dan namanya cocok, 77 item tampil tepat sekali, jumlah kartu per section, posisi kartu besar.
+
 ---
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
+
+### Redesain halaman `/menu` diterapkan — 17 November 2026 (branch `desain/redesain-menu`; di-commit dan di-rebase ke `origin/main` `76faf78` 19 November 2026)
+
+Setelah melihat mockup revisi 2 (subbagian berikutnya), user menjawab **“ya terapkan di branch baru”**. User tidak memilih latar Espresso atau Latte secara eksplisit, jadi dipakai **Espresso** (bawaan mockup).
+
+- **Branch:** `desain/redesain-menu` dibuat dari `origin/main` `50e8218` (sudah memuat PR #22 section TREN dan PR #23 logo pill). `main` lokal masih di `24897b0` (tertinggal 15 commit, belum di-pull). Catatan AIMEMORY mockup yang belum di-commit di `desain/section-tren` ikut dibawa ke branch ini. **Belum di-commit dan belum di-push.** **BERUBAH (19 Nov 2026):** sudah di-commit di branch ini sebagai dua commit: perbaikan asersi navbar e2e (`test(e2e): ...`, hanya `tests/browser.mjs`, bisa di-cherry-pick ke `main`) lalu redesain menu (`feat(menu): ...`, termasuk AIMEMORY). Belum di-push dan belum ada PR. `deploy/docker-compose.dev.yml` tetap tidak dilacak (sengaja tidak ikut). **BERUBAH lagi (19 Nov 2026):** sebelum push, `origin/main` sudah bergerak ke `76faf78` (PR #24, navbar rata kanan). Branch di-rebase ke sana dan commit `test(e2e)` dibuang karena asersi navbar asli kembali benar, jadi branch tinggal satu commit `feat(menu)` di atas `main`. Konflik tidak ada; catatan PR #24 di §7 tetap utuh.
+- **File:** BERUBAH `src/app/menu/page.tsx`, `src/app/menu/menu.module.css` (ditulis ulang), `src/components/MenuExplorer.tsx` (ditulis ulang), `src/components/MenuPhoto.tsx`, `src/content/format.ts` (`shortPrice`, `spokenPrice`), `tests/menu-browser.mjs` (ditulis ulang), `tests/browser.mjs`, `tests/content.test.mjs`. BARU `src/content/menu-layout.ts` (§6.5), `src/components/MenuMotion.tsx`, `menu-motion.ts`, `MenuWave.tsx`, `menu-waves.ts`, `menu-photo.module.css`, `public/images/menu/cup-americano.webp`, `cup-caramel-latte.webp`, `cup-cafe-latte.webp` (potongan `product-*.png` tanpa latar, tinggi 1100px, ±185–230 KB).
+- **Keputusan teknis:**
+  - Pasangan Iced/Hot dan kartu besar ditulis eksplisit di `menu-layout.ts`, bukan flag baru di backend; katalog/backend tidak disentuh. Bila kelak API punya kunci pasangan, ganti `SERVING_PAIRS`.
+  - Iced/Hot = radio asli + CSS `:has(:checked)` (sapuan lingkaran foto, harga bergulir, deskripsi berganti), jadi bekerja tanpa JavaScript. Tombol Dingin/Hangat per section (JS) mencentang radio beruntun 45 ms. Peramban tanpa `:has()`: pemilih disembunyikan dan kedua harga tampil.
+  - Pencarian memakai atribut `hidden` (kartu tidak di-unmount) supaya observer gerak tetap terpasang. Saat mencari, sisipan foto bar dan baris “Tambah ke kopimu” disembunyikan, kartu besar mengalir dari kiri (`.mosaic[data-filtered]`), bar kategori menampilkan jumlah hasil dan hilang bila hasil 0.
+  - Setiap item punya `id` sendiri: kartu gabungan memakai `id` item dingin, item hangat mendapat `<span>` jangkar di dalam kartu. Tautan `/menu#minuman-panas-hot-chocolate` memilih sajian Hot pada kartunya (juga saat `hashchange`). Atribut uji: `data-menu-item` (77) dan `data-menu-card` (64).
+  - Gerak (`menu-motion.ts`) tanpa state React, mengikuti pola `HeroStage` (custom property `--P`, `--lo`, `--gx`, `--p`, `--py`, `--mx`, `--my`). Loop rAF berhenti sendiri saat ombak tidak terlihat dan halaman diam. `MenuMotion` memasang ulang saat preferensi reduced motion berubah; nilai inline dihapus sehingga kembali ke keadaan diam CSS. `--fs` (bingkai persegi kartu besar) diisi ResizeObserver dan tetap jalan saat reduced motion, karena `100cqh` bermasalah (temuan mockup).
+  - Lompatan ke jangkar sudah halus lewat `html { scroll-behavior: smooth }` di `globals.css` (aturan lama situs). Handler klik “gulir halus” yang sempat ditulis di `menu-motion.ts` dihapus karena mubazir.
+  - Latar: `hero/daylight-shadow.webp` (dipakai lagi) dan butiran kertas memakai wrapper absolut + elemen `sticky` setinggi `100lvh` di dalam `<main>`, bukan `position: fixed`, supaya tidak menutupi header/footer.
+  - Bar kategori menempel di bawah pill navbar: `--bar-top` 84px (≤900px 76px), 0 saat navbar tersembunyi (`body:has(.site-header[data-hidden="true"])`). `data-stuck` menyalakan pita kertas di atas bar supaya isi halaman tidak terlihat di sekeliling pill.
+  - **Latar Kopi = espresso `#2b1e17`.** Varian latte masih ada di CSS (`.zone[data-tone="latte"]`): ubah `data-tone="espresso"` menjadi `"latte"` di `SectionShell` (`MenuExplorer.tsx`).
+  - Selisih dari mockup: tautan “Sampai bertemu di kedai” ke `/kontak` dipertahankan di penutup (ada di halaman lama); deskripsi kartu besar `#5f4b3d` (sedikit lebih gelap demi kontras di ujung gradasi); judul raksasa tampil sebagai teks biasa di `forced-colors`; foto signature `loading="eager"` + `fetchPriority="high"` menggantikan `preload` (peringatan LCP Next 16); bar catatan mockup dan pemilih Espresso/Latte tidak ikut.
+  - Gaya `MenuPhoto` (dipakai beranda) dipindah ke `src/components/menu-photo.module.css`; beranda tidak lagi mengimpor `menu.module.css`. Aturan lama yang memberi header latar krem + garis di `/menu` dihapus; header di atas `/menu` kini transparan seperti mockup.
+- **QA (17 Nov 2026, backend Docker hidup):** typecheck, lint penuh, `npm test` (10), `npm run build` (16 route), Prettier untuk berkas yang diubah: **PASS**. `node tests/menu-browser.mjs` **PASS** di dev server dan di build produksi (`next start` port 3100): 77 item dalam 64 kartu + harga, tautan kategori + penanda aktif, pencarian/kosong/reset, Iced/Hot per kartu dan per section, deep link sajian hangat, 5 lebar tanpa overflow, navigasi ponsel, reduced motion, axe 0 pelanggaran, semua gambar yang dirender termuat, tanpa JS (radio Iced/Hot tetap jalan). Panel Browser 1024×768 dan 375×812: tampilan sesuai mockup, tanpa error konsol, tinggi halaman ±9.800px (1024) dan ±11.860px (375). E2E penuh: lihat Known bugs (asersi navbar dari PR #23). **SELESAI (19 Nov 2026):** asersi navbar diperbarui; `npm run test:e2e` PASS penuh bersama redesain menu. **BERUBAH (19 Nov 2026, setelah rebase ke PR #24):** asersi navbar kembali ke versi `main`; diulang di atas `76faf78`: `npm run test:e2e` PASS penuh, `node tests/menu-browser.mjs` PASS, `npm test` (10), typecheck, lint, dan `npm run build` (16 route) PASS.
+- **Belum diverifikasi:** ponsel/Safari sungguhan, peramban tanpa `:has()` (Safari < 15.4, Firefox < 121), kelancaran di perangkat kelas bawah (ombak beranimasi + `backdrop-filter` bar + lapisan butiran).
+- Catatan alat: panel Browser agent yang tersembunyi tidak menjalankan rAF, sehingga lompatan hash yang beranimasi tampak tertahan di atas. Itu bukan bug halaman; Playwright headless mendarat di jangkar dengan maupun tanpa JavaScript.
+
+### Eksplorasi redesain halaman `/menu` — 16–17 November 2026 (BERUBAH: DIPUTUSKAN 17 Nov 2026, revisi 2 diterapkan — lihat subbagian di atas)
+
+Permintaan user: warna dan font halaman menu sudah disukai, tetapi tampilannya “terlalu membosankan”. User meminta referensi situs, lalu menyetujui pembuatan mockup. **Kode project belum diubah.**
+
+- Temuan tinjauan halaman sekarang (diukur di browser): tinggi halaman mobile 375px ≈ **35.400px** (77 kartu satu kolom), desktop 1024px ≈ 10.900px; bar filter tidak sticky; tag kartu hampir tidak membedakan (`Iced/Coffee` di semua Ice Coffee, `Makanan`, `Snack`); hero berbahasa Inggris dan menulis “Kopi by Tren”; `View Full Menu` mengulang 77 item yang sudah tampil.
+- Referensi yang dibuka dan diperiksa: `haven-annecy.fr/en/coffee` (daftar editorial, tab kategori menempel, label kecil di atas nama), `blankstreet.com/en-US/menu` (ubin foto besar, tombol Iced/Hot per kartu), `fore.coffee/menu/` (baris ringkas + bar kategori geser, judul raksasa bergaris). Dishoom dan % Arabica gagal dibuka, tidak dipakai.
+- **Mockup:** https://claude.ai/artifact/DFd1kMLHGPMysyMD3CJxoq (dibuat di luar repo dari data `/v1/menu` dan foto atlas asli). Isinya:
+  - Pembuka rata kiri dengan kata “Menu” raksasa bergaris, copy bahasa Indonesia, kartu Palm Sugar Coffee Latte.
+  - Bar kategori sticky satu baris (bisa digeser) dengan penanda kategori aktif mengikuti scroll; pencarian tetap ada.
+  - **Kopi** dan **Non Coffee** sebagai ubin foto besar (2 kolom mobile, 3–4 desktop). Item dingin dan hangat yang sama digabung jadi satu kartu dengan tombol Iced/Hot (harga, deskripsi, foto ikut berganti) + tombol “Dingin/Hangat” untuk seluruh section. Hasil: 42 minuman → **29 kartu** (13 pasangan). Hot Chocolate, Hot Green Matcha, Hot Red Velvet dipindah ke Non Coffee.
+  - **Makanan** dan **Snacks** sebagai daftar editorial (nama serif miring, harga rata kanan). Desktop ≥900px: foto pratinjau sticky yang berganti saat baris disorot; mobile: thumbnail 64px.
+  - **Tambahan** tetap daftar harga; `View Full Menu` dan tag kartu dihapus; lencana hanya “Signature” (dari `featuredIds`).
+  - Tinggi mockup di mobile 375px ≈ **9.060px**.
+- Aturan pemasangan Iced/Hot di mockup: nama dinormalkan dengan membuang awalan `Hot`/`Ice`/`Iced` dan akhiran `Latte`. Ini heuristik mockup; bila diterapkan, lebih aman backend/katalog memberi kunci pasangan eksplisit.
+- **SELESAI (17 Nov 2026):** tata letak mockup versi 1 di lebar 1366px sudah diperiksa; mosaik lama, sisipan foto, dan foto pratinjau sticky Makanan/Snacks tampil benar.
+- **BERUBAH (17 Nov 2026, revisi 2, artifact yang sama, versi 2):** user memilih merevisi mockup dulu. Catatan user: “latar/background nya kurang creative” dan kartu minuman; arah yang dipilih **lebih berani + lebih hidup**; penggabungan Iced/Hot **dipertahankan**. Warna dan font tetap (user menyukainya). Isi revisi:
+  - **Latar “sehari di meja kedai”:** `public/images/hero/daylight-shadow.webp` (overlay beralpha yang sama dengan hero beranda) sebagai lapisan `position: fixed` yang bergoyang pelan, lalu bergeser dan meredup sepanjang scroll; butiran kertas dari SVG `feTurbulence`; warna kertas menghangat dari `#f2ece2` ke `rgb(237 222 198)` mengikuti progres scroll; satu-dua noda lingkar cangkir (SVG).
+  - **Zona espresso:** section Kopi dan penutup memakai latar `#2b1e17` dengan tepi ombak SVG + pita crema `#c9a27a`; ombak membesar mengikuti kecepatan scroll. Bar mockup punya pemilih “Latar bagian Kopi: Espresso / Latte (`#dfcdb4`)” karena zona gelap adalah tafsiran agent atas “lebih berani”; **user belum memilih**.
+  - **Judul kategori:** kata raksasa bergaris (`clamp(64px, 12vw, 164px)`) yang terisi dari bawah saat naik ke tengah layar (`background-clip: text`, variabel `--p`), dengan garis crema di permukaan isian.
+  - **Kartu minuman jadi mosaik:** ≥900px grid 12 kolom, kartu besar 6 kolom × 2 baris bergantian kiri/kanan + ubin kecil 3 kolom (`grid-auto-flow: dense`); <900px 2 kolom dengan kartu besar selebar penuh. Kopi: kartu besar Americano, Caramel Latte, Cafe Latte memakai cutout `public/images/product-*.png` (trio yang sama dengan `CoffeeFlavors`); saat Hot, cutout diganti foto atlas berbingkai. Non Coffee: kartu besar Chocolate (ada di `featuredIds`) dan Green Matcha Latte (**pilihan desain agent, bukan dari data**). Palm Sugar tetap ubin kecil berlencana Signature karena sudah jadi kartu pembuka.
+  - **Gerak:** ubin masuk dengan wipe `clip-path` + foto mengecil, paralaks foto saat scroll, kartu besar mengikuti kursor, ganti Iced/Hot dengan wipe lingkaran + harga bergulir, tombol Dingin/Hangat per section berjalan beruntun (45 ms per kartu). Semua dimatikan oleh `prefers-reduced-motion`. Keadaan diam selalu terlihat; animasi masuk diputar saat piksel pertama elemen masuk layar.
+  - **Lainnya:** baris “Tambah ke kopimu” (Extra shot espresso, Gula aren, Es krim; harga dibaca dari kategori Tambahan); sisipan foto bar dipindah ke antara Non Coffee dan Makanan; kata “Menu” di pembuka bergeser saat scroll. Pembuka, daftar Makanan/Snacks, dan Tambahan tidak diubah strukturnya.
+- **Hasil QA revisi 2 (panel Browser, 1366×768 dan 375×812):** tidak ada overflow horizontal, tidak ada error konsol; ganti Iced/Hot per kartu dan per section, pemilih latar Latte, pencarian tetap jalan. Tinggi halaman ±10.700px (desktop) dan ±11.700px (mobile; versi 1 ±9.060px, situs sekarang ±35.400px). Catatan alat: tangkapan layar pada viewport emulasi 1366px hanya memuat ±910px sisi kiri (DPR 1,5), jadi sisi kanan diperiksa dengan menggeser `main`; `file://` tidak bisa dibuka di panel, jadi mockup disalin sementara ke `public/__mockup/` lalu **dihapus lagi** (tidak ada sisa di repo).
+- **Bug yang ditemukan saat QA mockup (sudah diperbaiki di mockup, relevan untuk implementasi):** di Chrome `100cqh` bernilai 0 bila tinggi container berasal dari `min-height`, sehingga bingkai foto kartu besar hilang di mobile. Solusi di mockup: tinggi eksplisit di mobile + `ResizeObserver` yang mengisi `--fs` (sisi terpendek area media).
+- **Catatan untuk implementasi:** atlas menu berukuran 1254px (ubin 418px), jadi kartu besar butuh foto resolusi lebih tinggi (cutout `product-*.png` 1024×1536 hanya ada untuk tiga kopi dingin); “Iced Tea” tidak punya versi hangat sehingga awalan namanya jangan dibuang; pasangan Iced/Hot sebaiknya kunci eksplisit di katalog; kartu besar sebaiknya digerakkan flag di data (mis. `featured`).
+- **Lingkungan 17 Nov 2026:** Docker/backend mati lagi (halaman `/menu` situs menampilkan “Menu sedang tidak tersedia”). Mockup dirakit dari salinan data `/v1/menu` yang diambil 16 Nov, jadi tidak membutuhkan backend.
+- Langkah berikutnya: tunggu keputusan user atas revisi 2 (termasuk latar Espresso atau Latte), baru implementasi di `src/app/menu/page.tsx`, `MenuExplorer.tsx`, `menu.module.css`. Test `tests/menu-browser.mjs` dan e2e mengasersi 77 `data-menu-item`; penggabungan kartu akan mengubah asersi itu. **SELESAI (17 Nov 2026):** user meminta diterapkan di branch baru; latar Espresso dipakai karena user tidak memilih; `data-menu-item` tetap 77 (jangkar per item) dan test ditulis ulang.
+
+### Eksplorasi redesain transisi TREN → Tentang Kopi — 15 November 2026 (BELUM DIPUTUSKAN, belum ada perubahan kode)
+
+Permintaan user: redesain section Tentang Kopi (`CoffeeJourney`, `#kopi`) dan transisinya dari section TREN. User suka animasi tetes/tumpahan kopi yang sekarang tetapi merasa animasinya “kurang”. Referensi: escape.cafe (tipografi raksasa bertumpuk di atas foto penuh, grain, teks vertikal) dan haven-annecy.fr/en (wordmark raksasa berisi foto, judul kiri/teks kanan, deret foto). User meminta **mockup dulu, kode project tidak boleh diubah sebelum ia memilih**.
+
+- Tiga mockup interaktif dibuat di luar repo: https://claude.ai/artifact/Y7sBT1G4V1P6oAybkdXBRB
+  - **A · Tuang** — garis sinyal emas menyempit jadi tetes, lalu aliran, layar terisi dari bawah (ombak kanvas), cup ikut naik. Tata letak akhir sama seperti sekarang.
+  - **B · Huruf** — kata KOPI bergaris perak terisi kopi; huruf O menjadi cangkir dari atas, zoom masuk ke halaman cream editorial dengan tiga foto `tentang-kopi-gallery`.
+  - **C · Jendela** — celah terbuka menjadi `outlet-malam.png`; kamera turun dari papan TREN ke papan Tentang Kopi (satu gedung), judul besar bertumpuk, foto mengecil jadi bingkai di halaman cream.
+- **BERUBAH (15 Nov 2026, putaran 2):** user kurang suka ketiga opsi di atas, tetapi menilai **konsep B (kata KOPI raksasa) paling mendingan** dan meminta unsur dari kedua referensi diambil lebih nyata. Kedua situs ditelaah ulang lewat Playwright headless (panel Browser agent tersembunyi sehingga animasi scroll tidak jalan di sana). Temuan yang dipakai:
+  - Haven: wordmark raksasa berisi foto (tiap huruf SVG sendiri), kata pucat raksasa (BRUNCH, COFFEE), tulisan tangan yang menulis sendiri di atas kata, gambar garis yang melintasi tepi panel terakota, judul miring kiri + teks kanan, deret foto bersudut tumpul.
+  - Escape: font display rapat (Molitor) bertumpuk di atas foto ber-grain, strip “tiket” bergaris tipis berisi spesifikasi + baris panah berjalan, tombol kotak kecil, paragraf yang menyala per kata (GSAP + Splitting), kata raksasa tersebar (NEVER / RUN / OUT), rel teks vertikal, koordinat.
+- Artifact yang sama sekarang berisi **dua varian konsep B** (opsi A/B/C putaran 1 sudah diganti):
+  - **B1 · Terisi (cara Haven)** — satu tetes jatuh, lalu warna cream naik sebagai permukaan cair (clip-path poligon berombak + dua pita crema). Di garis permukaan, huruf KOPI berubah dari garis perak menjadi huruf berisi foto (`background-clip:text` per huruf; huruf I memakai potongan gelas). Akhir: “Tentang” tulisan tangan (font Allison, **font baru**) di atas huruf sehingga terbaca Tentang Kopi, tag BY TREN, gambar garis cangkir dari logo yang melintasi tepi panel, dan panel warna berisi judul + paragraf + tautan. Ada pemilih warna panel: espresso `#3a2418`, hijau kanopi `#17402e`, gula aren `#8a4a22`. Overlay bayangan memakai `hero/daylight-shadow.webp`.
+  - **B2 · Lubang O (cara Escape)** — huruf KOPI solid naik dari balik garis, counter huruf O terbuka menjadi jendela ke foto `menu/signature.webp` (terlihat tulisan “Kopi by TREN” di gelas), lalu zoom masuk lewat O ke foto penuh layar ber-grain. Di atas foto: stiker TENTANG KOPI, judul besar, paragraf menyala per kata dengan tombol kotak di dalam kalimat, strip bergaris tipis (Palm Sugar Coffee Latte Rp21.500, jam buka dari `site.json`, baris panah berjalan), dan rel vertikal berisi alamat. Tanpa font baru.
+- Rekomendasi agent putaran 2: B1 sebagai dasar (paling dekat dengan suasana kedai dan tetap punya rasa cairan), dengan strip data dari B2 sebagai tambahan opsional; menunggu pilihan user.
+- Catatan implementasi bila dipilih: huruf sebaiknya SVG (bukan teks HTML) supaya tajam saat zoom dan bisa di-mask; foto di huruf dan foto penuh layar butuh versi resolusi tinggi (potongan di mockup diambil dari `kopi-1.jpg`, `product-americano.png`, `product-caramel-latte.png`, `menu/signature.webp`); data strip harus dibaca dari API konten, bukan ditulis tangan.
+- Langkah berikutnya: tunggu user memilih, baru implementasi di `CoffeeJourney.tsx` + `coffee-scene.module.css`.
 
 ### Section TREN “medan sinyal” — 14 November 2026 (branch `desain/hero-timelapse`, belum di-commit)
 
@@ -504,12 +593,30 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 - **BELUM:** `npm run build` dan cek visual user di browser. Perubahan hanya CSS, tanpa perubahan TypeScript/JS.
 - **Langkah berikutnya:** user mengecek langsung di localhost; bila menginginkan CTA di x≈1800 pada 1912px, bahas dulu perubahan lebar maksimum container header karena akan memengaruhi seluruh halaman.
 
+### Navbar: pill coklat di area Tentang Kopi — 21 November 2026 (branch `Navbar/perubahanwarnapill`; **SELESAI**)
+
+- **Permintaan user:** transisi bar → pill yang sudah ada tidak diubah. Saat navbar berada di area **Tentang Kopi** (section terang setelah dunia TREN), background pill berubah dari hitam menjadi coklat; background CTA “Kunjungi kami” berubah dari kuning/emas menjadi cream yang selaras. Teks menu tetap putih.
+- **Scope (disetujui user):** semua section dengan `data-nav-surface="light"` — scene TENTANG KOPI di `CoffeeJourney`, `CoffeeFlavors`, `#proses`, `#menu`, `#space`, storefront, `Visit`, serta halaman `/menu` dan `/galeri-kopi`. Area TREN yang gelap tetap hitam + CTA emas. `/tentang` tetap gelap karena tidak memakai `data-nav-surface="light"`.
+- **Perubahan (`src/app/world.css` saja; `Header.tsx` tidak disentuh):**
+  - `.site-header[data-pill="true"][data-surface="light"] .header-grid`: background `rgb(9 9 7 / 0.82)` → `rgb(92 58 36 / 0.82)` (coklat kopi medium; composite di atas cream `#f2ece2` ≈ `#775a46`), border `rgb(211 191 164 / 0.24)`.
+  - CTA pada state yang sama: background `var(--tk-cream)` (`#d3bfa4`), teks `#2b1a10`; hover `#e0cdb2`. Teks CTA sengaja coklat gelap karena putih di atas cream hanya 1,79:1 (tidak lolos kontras); teks menu tetap `#f2ece2` (putih).
+  - `.header-cta` transition ditambah `color 0.2s ease`; transisi background pill tetap `0.35s ease` bawaan `.header-grid`.
+- **QA (Playwright/Chromium headless, dev server `:3000`, 21 Nov 2026):**
+  - 1440×900 di coffee scene: `data-surface=light`, `data-pill=true`, grid bg `rgba(92,58,36,0.82)`, border `rgba(211,191,164,0.24)`, CTA bg `rgb(211,191,164)`, CTA color `rgb(43,26,16)`, link color `rgb(242,236,226)`. Hover CTA `rgb(224,205,178)`.
+  - 390×844: pill 208×56, warna sama; CTA cream + teks coklat.
+  - Area TREN (y≈8920): grid bg `rgba(9,9,7,0.58)`, CTA gold `rgb(230,181,76)` — tidak berubah.
+  - `npx prettier --check src/app/world.css` PASS. Tidak ada perubahan ukuran/posisi/transisi pill.
+- **BELUM:** `npm run build`, `npm run test:e2e` penuh, dan cek visual user. Perubahan hanya CSS.
+- **Revert:** `git switch main` lalu `git branch -D Navbar/perubahanwarnapill` (branch belum dipush).
+- **Catatan CRLF:** setelah edit, `src/app/world.css` dinormalisasi ke LF (`sed -i 's/\r$//'`) supaya diff hanya berisi perubahan warna, bukan seluruh file.
+
 ### Stack backend dev via Docker di Windows — 4 November 2026
 
 - **Gejala awal:** di laptop Windows pengguna, `/meeting-room/reservasi` gagal dua kali: (1) build error `Can't resolve 'qrcode'` karena `node_modules` belum di-install ulang setelah pull (**SELESAI** dengan `npm install`); (2) halaman menampilkan "Terjadi kesalahan. Coba lagi." karena `.env.local` tidak ada, sehingga `BACKEND_URL` kosong, rewrite `/v1/*` tidak terpasang, dan Next mengembalikan 404 HTML.
 - **Temuan environment:** mesin ini tidak punya Go maupun PostgreSQL (Windows dan WSL Ubuntu). Port **8080 dipakai Oracle XE** (`TNSLSNR`, Oracle XML DB), jadi backend tidak bisa memakai port default.
 - **BARU:** `deploy/docker-compose.dev.yml` berisi PostgreSQL 18 (host `127.0.0.1:55432`), `setup` (migrate + seed idempoten), `api` (host `127.0.0.1:8081`), dan `worker`. Semua memakai image `golang:1.25.7-alpine` dengan source `backend/` di-mount, `PAYMENT_MODE=mock`, `RESERVATIONS_ENABLED=true`, dan `EMAIL_PROVIDER=capture` ke `backend/.email-capture/`. Compose produksi `deploy/docker-compose.yml` tidak diubah.
 - `.env.local` lokal (tidak di-commit) berisi `BACKEND_URL=http://127.0.0.1:8081`. Next harus di-restart agar rewrite terbaca.
+- **15 Nov 2026:** menu & reservasi gagal dibuka karena container `postgres` mati (Exited 255 setelah Docker restart) dan tidak punya `restart:` policy, sementara `api`/`worker` restart-loop (`lookup postgres: no such host`). **SELESAI** dengan `docker compose -f deploy/docker-compose.dev.yml up -d`; `/menu`, `/meeting-room/reservasi`, `/v1/menu` → 200. Saran: tambah `restart: unless-stopped` ke service `postgres`.
 - **Verifikasi:** migrasi dan seed OK (6 kategori, 77 item, 11 opsi). `/healthz`, `/v1/reservation-config`, `/v1/menu`, `/v1/site`, `/v1/guest-session`, dan `/v1/availability` mengembalikan 200 langsung dari `:8081`. Alur browser via Next belum diuji ulang di mesin ini.
 - Akun staf lokal dibuat di DB dev Docker: `staf@toko.id` / `rahasia-staf-123` (contoh dari README; hanya untuk lokal). Login `POST /v1/admin/login` terverifikasi 200. Akun ini hilang jika volume `pgdata` dihapus (`down -v`). Buat ulang dengan `docker compose -f deploy/docker-compose.dev.yml run --rm -e ADMIN_PASSWORD=... api go run ./cmd/admin create --email ...`.
 - Log `pembayaran nonaktif (mode mock), order akan ditolak` hanya berlaku untuk route order lama. Reservasi memakai `payment.MockGateway` yang mengonfirmasi otomatis setelah 3 detik.
@@ -571,6 +678,23 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
 ### Sedang
+
+- **SELESAI (19 November 2026) — E2E berhenti di asersi posisi navbar sejak PR #23** (ditemukan 17 November 2026)
+  - **BERUBAH (19 Nov 2026):** yang akhirnya menyelesaikan masalah ini adalah PR #24 (`1b79eb7`, sudah di `main`), bukan perubahan test. PR #24 mengembalikan kelompok menu desktop rata kanan pada keadaan awal (CTA kanan 1391px di lebar 1440), sehingga asersi asli `nav.x > 720` kembali lulus. Asersi “menu di tengah” yang dijelaskan di bawah akan gagal di atas PR #24, jadi commit-nya dibuang saat rebase dan `tests/browser.mjs` memakai asersi navbar asli dari `main`.
+  - Perbaikan (branch `desain/redesain-menu`, commit tersendiri `test(e2e): ...` 19 Nov 2026): asersi di `tests/browser.mjs` sekarang memeriksa bahwa titik tengah grup menu + CTA (`.desktop-nav` kiri sampai `.header-cta` kanan) berada dalam 40px dari titik tengah ruang kosong antara `.brand-lockup` dan ujung kanan `.header-grid`, dan CTA tetap di kanan menu; asersi logo kiri atas tidak berubah. Posisi tengah dianggap final karena PR #23 sudah di-merge user ke `main`.
+  - Ukuran nyata (Chromium headless, bar belum digulir): selisih −10 sampai −14px di lebar 960, 1024, 1280, 1440, 1920. Uji regresi dengan CSS sementara: menu dipaksa menempel kanan → selisih +299px (gagal), menempel kiri → −328px (gagal), jadi test tetap menangkap pergeseran.
+  - `npm run test:e2e` **PASS penuh** (19 Nov 2026, dev server + backend Docker). Perubahan ini satu hunk terpisah dari perubahan menu di berkas yang sama, sehingga bisa di-commit sendiri atau di-cherry-pick ke branch dari `main`.
+  - Catatan asli di bawah dipertahankan sebagai riwayat.
+  - File: `tests/browser.mjs` (asersi “Navbar must sit on the right, before the CTA”, `nav.x > 720` pada lebar 1440) vs `src/app/world.css` (`@media (min-width: 901px) { .site-header .nav-panel { justify-self: center } }` dari PR #23).
+  - Gejala: `npm run test:e2e` gagal di beranda sebelum sampai ke pemeriksaan lain. Menu navbar memang sengaja dipindah ke tengah oleh PR #23; testnya belum disesuaikan.
+  - Dampak: e2e selalu merah, sehingga regresi lain bisa terlewat. Bukan dari redesain menu; sisa e2e lulus bila asersi ini dilewati.
+  - Saran: ubah asersi agar mencerminkan desain baru (mis. menu di tengah bar dan tetap di kiri CTA, logo di kiri), setelah dikonfirmasi bahwa posisi tengah memang final.
+
+- **Foto kartu besar `/menu` beresolusi rendah; foto cangkir hanya untuk tiga kopi** (17 November 2026)
+  - File: `public/images/menu/*.webp` (atlas 1254px, ubin 418px), `src/content/menu-layout.ts` (`BIG_CARDS`).
+  - Gejala: bingkai kartu besar 400–500px (desktop) menampilkan ubin 418px yang diperbesar sehingga sedikit lunak; foto cangkir tanpa latar hanya ada untuk Americano, Caramel Latte, Cafe Latte (sajian dingin).
+  - Dampak: kosmetik, paling terasa di layar lebar/retina.
+  - Saran: sediakan foto tunggal resolusi tinggi (≥1000px) untuk item kartu besar dan pasang lewat `photo.src` tanpa `tile` di katalog; foto cangkir baru cukup ditambahkan ke `BIG_CARDS`.
 
 - **Section TREN “medan sinyal” belum diuji di perangkat nyata** (14 November 2026)
   - File: `src/components/tren-field.ts`, `src/components/TrenStory.tsx`.
@@ -664,6 +788,11 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - File: `src/app/page.tsx`, `src/components/ScrollReveal.tsx`.
     - Gejala lama: foto muncul seperti jendela terpotong (clip-path) dan foto kanan atas muncul lebih dulu.
     - Perbaikan: kind baru `rise` (translateY 40px/24px + opacity, durasi 1.0s, tanpa clip-path/scale gambar); galeri memakai trigger grup container dengan `--i` eksplisit (meet 0, work 1, connect 2), IO `threshold: 0` + `rootMargin: "0px 0px -15% 0px"`, trigger sekali; foto bangunan naik dulu, caption fade-up 0.15s setelahnya; animasi pada wrapper di luar elemen `overflow: hidden`; gambar di-decode sebelum animasi; reduced motion dihormati.
+17. **Tautan langsung ke jangkar menggulir beranimasi sepanjang halaman** (ditemukan 17 November 2026)
+    - File: `src/app/globals.css` (`html { scroll-behavior: smooth }` saat motion diizinkan; aturan lama situs) + Next memanggil `scrollIntoView()` ke hash saat hidrasi.
+    - Gejala: membuka `/menu#makanan` dari luar (muat penuh) menggulir halus dari atas sampai ±6.700px, bukan langsung melompat.
+    - Dampak: kosmetik; tujuan tetap tercapai. Berlaku untuk semua halaman, bukan khusus redesain menu.
+    - Saran: bila mengganggu, pasang `scroll-behavior: smooth` hanya sesaat ketika tautan dalam halaman diklik (lewat JS) dan hapus aturan global itu, sehingga muat penuh dengan hash langsung melompat. Atribut `data-scroll-behavior="smooth"` dari dok Next 16 hanya berlaku untuk navigasi antar-route, bukan muat penuh.
 
 ---
 
@@ -711,6 +840,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 - Jangan mengandalkan ingatan/konteks lama; verifikasi file aktual.
 - Jangan menghapus data atau aset pengguna tanpa memeriksa konteks.
 - Jika mengubah menu, update `menu.json`, `menu-presentation.ts` (jika item baru), dan test terkait.
+- **BARU (17 Nov 2026):** jika menambah minuman yang punya versi dingin dan hangat, tambahkan pasangan id-nya ke `SERVING_PAIRS` di `src/content/menu-layout.ts` (tanpa itu keduanya tampil sebagai dua kartu). Mengganti/menambah kartu besar dilakukan di `BIG_CARDS`. `npm test` memeriksa keduanya terhadap katalog.
 - Jika mengubah durasi/harga paket, cek semua tempat yang memakai `meetingPackage`.
 - Jika mengubah alur reservasi, uji refresh, navigasi dari beranda, dan tombol “Buat reservasi baru”.
 - Setiap perubahan wajib meninggalkan jejak di `AIMEMORY.md` agar konteks tidak hilang.

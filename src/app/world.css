@@ -205,9 +205,11 @@ body,
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-/* Di atas section terang pill dibuat lebih pekat supaya teks tetap terbaca. */
+/* Di area Tentang Kopi (section terang), pill memakai coklat kopi yang tidak
+   terlalu gelap supaya menyatu dengan palet cream; teks menu tetap terang. */
 .site-header[data-pill="true"][data-surface="light"] .header-grid {
-  background: rgb(9 9 7 / 0.82);
+  border-color: rgb(211 191 164 / 0.24);
+  background: rgb(92 58 36 / 0.82);
 }
 .brand-lockup {
   grid-column: 1;
@@ -316,10 +318,20 @@ body,
   text-shadow: none;
   transition:
     background-color 0.2s ease,
+    color 0.2s ease,
     transform 0.2s ease;
 }
 .header-cta:hover {
   background: #f4c467;
+}
+/* Di area Tentang Kopi, CTA ikut palet coklat-cream. Teksnya dibuat coklat
+   gelap karena putih di atas cream tidak cukup kontras untuk dibaca. */
+.site-header[data-pill="true"][data-surface="light"] .header-cta {
+  background: var(--tk-cream);
+  color: #2b1a10;
+}
+.site-header[data-pill="true"][data-surface="light"] .header-cta:hover {
+  background: #e0cdb2;
 }
 .header-cta:active {
   transform: scale(0.98);
