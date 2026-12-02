@@ -16,13 +16,18 @@ const links = [
   { href: "/admin/reviews", label: "Telaah bayar" },
   { href: "/admin/blocks", label: "Blokir jadwal" },
   { href: "/admin/emails", label: "Email gagal" },
+  { href: "/admin/pesanan", label: "Pesanan meja" },
+  { href: "/admin/meja", label: "Meja & QR" },
 ];
 
 export function AdminShell({
   title,
+  wide,
   children,
 }: {
   title: string;
+  /** Layar kasir butuh tempat untuk tiga lajur. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -85,12 +90,12 @@ export function AdminShell({
   }
 
   return (
-    <main className={s.page}>
-      <div className={s.wrap}>
+    <main className={s.page} data-bare-page="">
+      <div className={wide ? `${s.wrap} ${s.wide}` : s.wrap}>
         <header className={s.top}>
           <div className={s.brand}>
             <strong>Tentang Kopi · Dashboard</strong>
-            <span>Reservasi meeting room</span>
+            <span>Reservasi dan pesanan meja</span>
           </div>
           <nav className={s.nav}>
             {links.map((link) => (

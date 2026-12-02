@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -17,12 +18,21 @@ func logging(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		slog.Info("http",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", loggedPath(r.URL.Path),
 			"request_id", RequestID(r.Context()),
 			"status", rec.status,
 			"ms", time.Since(start).Milliseconds(),
 		)
 	})
+}
+
+// loggedPath menyamarkan token QR meja. Token itu cukup untuk memesan atas nama
+// sebuah meja, jadi tidak perlu tersimpan di log.
+func loggedPath(path string) string {
+	if strings.HasPrefix(path, "/v1/tables/") {
+		return "/v1/tables/{token}"
+	}
+	return path
 }
 
 // statusRecorder menangkap status code tanpa membungkus ResponseWriter

@@ -68,6 +68,10 @@ function renderObject(schema, depth) {
   const close = "  ".repeat(depth);
 
   if (entries.length === 0) {
+    // Peta dengan nilai bertipe, mis. { [itemId]: string[] }.
+    if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+      return `Record<string, ${render(schema.additionalProperties, depth)}>`;
+    }
     return schema.additionalProperties === true
       ? "Record<string, unknown>"
       : "Record<string, never>";

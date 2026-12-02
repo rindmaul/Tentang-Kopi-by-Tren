@@ -20,6 +20,7 @@ import (
 	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/session"
+	"github.com/tentang-kopi/backend/internal/tableorder"
 )
 
 // Handler adalah kumpulan handler yang dipakai router.
@@ -32,6 +33,7 @@ type Handler struct {
 	Reservations    *reservation.Service
 	Sessions        *session.Store
 	Payments        *payment.Service
+	TableOrders     *tableorder.Service
 	Admin           *admin.Service
 	SecureCookies   bool
 	AllowedOrigins  []string

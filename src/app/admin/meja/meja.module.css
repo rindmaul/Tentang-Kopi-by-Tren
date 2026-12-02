@@ -1,0 +1,156 @@
+.screen {
+  display: grid;
+  gap: 20px;
+}
+.listHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.print {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.warning {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5e5c4;
+  color: #80520e;
+  font-size: 13.5px;
+}
+.scroll {
+  overflow-x: auto;
+}
+.scroll tr[data-off] strong {
+  color: #6b6259;
+  font-weight: 400;
+}
+.check {
+  width: 20px;
+  height: 20px;
+  accent-color: #543725;
+}
+.area {
+  display: flex;
+  gap: 6px;
+}
+.area input {
+  width: 150px;
+  padding: 8px 10px;
+  border: 1px solid #cfc5b6;
+  border-radius: 8px;
+  background: #fff;
+  color: #24201c;
+  font: inherit;
+}
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.confirm p {
+  flex-basis: 100%;
+  color: #a13d2c;
+  font-size: 13px;
+}
+.sheet {
+  padding-top: 8px;
+}
+.sheetTitle {
+  margin-bottom: 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+}
+/* Kartu tidak memakai warna latar: printer sering tidak mencetaknya. */
+.card {
+  display: grid;
+  justify-items: center;
+  padding: 18px 20px 20px;
+  border: 1px solid #d8cbbc;
+  border-radius: 18px;
+  background: #fff;
+  color: #2d211b;
+  text-align: center;
+  break-inside: avoid;
+}
+.cardBrand {
+  display: flex;
+  align-items: center;
+  justify-self: stretch;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d8cbbc;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.cardBrand img {
+  border-radius: 50%;
+}
+.cardLabel {
+  margin-top: 14px;
+  color: #714b35;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+.cardNumber {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 84px;
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.cardQr {
+  width: 100%;
+  max-width: 190px;
+  aspect-ratio: 1;
+  margin-top: 20px;
+}
+.cardTitle {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.cardText {
+  max-width: 24ch;
+  color: #6d594b;
+  font-size: 13px;
+}
+.cardArea {
+  margin-top: 8px;
+  color: #6d594b;
+  font-size: 12px;
+}
+@page {
+  margin: 12mm;
+}
+@media print {
+  .screen,
+  .sheetTitle {
+    display: none;
+  }
+  .sheet {
+    padding: 0;
+  }
+  .cards {
+    grid-template-columns: repeat(2, 84mm);
+    justify-content: center;
+    gap: 8mm;
+  }
+  .card {
+    border-color: #b8a38b;
+    border-style: dashed;
+  }
+}

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/tentang-kopi/backend/internal/staticqris"
 )
 
 // validate mengumpulkan semua kesalahan konfigurasi sekaligus supaya operator
@@ -31,6 +33,9 @@ func (c Config) validate() error {
 		errs = append(errs, err)
 	}
 	if err := c.validateReservations(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := c.validateOrdering(); err != nil {
 		errs = append(errs, err)
 	}
 	if err := c.validatePayment(); err != nil {
@@ -94,6 +99,36 @@ func (c Config) validateReservations() error {
 		return fmt.Errorf("ORDER_EXPIRY_HOUR harus antara 1 dan 24 (dapat %d)", c.OrderExpiryHour)
 	}
 	return nil
+}
+
+func (c Config) validateOrdering() error {
+	if c.Ordering.PaymentMinutes < 5 || c.Ordering.PaymentMinutes > 180 {
+		return fmt.Errorf("ORDER_PAYMENT_MINUTES harus antara 5 dan 180 (dapat %d)", c.Ordering.PaymentMinutes)
+	}
+	if c.Ordering.CashierTTLMinute < 15 || c.Ordering.CashierTTLMinute > 1440 {
+		return fmt.Errorf("ORDER_CASHIER_TTL_MINUTES harus antara 15 dan 1440 (dapat %d)", c.Ordering.CashierTTLMinute)
+	}
+	// QRIS yang rusak lebih baik menghentikan server daripada tampil di
+	// halaman bayar lalu ditolak aplikasi pembayar pelanggan.
+	if c.Ordering.QRISPayload != "" {
+		if _, err := staticqris.Parse(c.Ordering.QRISPayload); err != nil {
+			return fmt.Errorf("ORDER_QRIS_PAYLOAD: %w", err)
+		}
+	}
+	return nil
+}
+
+// StaticQRIS mengembalikan QRIS statis kafe yang sudah diperiksa, atau nil
+// bila belum dipasang.
+func (c Config) StaticQRIS() (*staticqris.Code, error) {
+	if c.Ordering.QRISPayload == "" {
+		return nil, nil
+	}
+	st, err := staticqris.Parse(c.Ordering.QRISPayload)
+	if err != nil {
+		return nil, fmt.Errorf("ORDER_QRIS_PAYLOAD: %w", err)
+	}
+	return &st, nil
 }
 
 func (c Config) validatePayment() error {

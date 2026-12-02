@@ -12,6 +12,9 @@
   max-width: 1120px;
   margin: 0 auto;
 }
+.wide {
+  max-width: 1480px;
+}
 .top {
   display: flex;
   flex-wrap: wrap;
@@ -199,5 +202,24 @@
 @media (max-width: 720px) {
   .page {
     padding: 20px 14px 48px;
+  }
+}
+/* Cetak QR meja: hanya isi halaman, tanpa bingkai dashboard. */
+@media print {
+  .page {
+    position: static;
+    overflow: visible;
+    padding: 0;
+    background: #fff;
+  }
+  .wrap {
+    max-width: none;
+  }
+  .top,
+  .main > h1 {
+    display: none;
+  }
+  .main {
+    padding: 0;
   }
 }

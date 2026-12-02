@@ -19,6 +19,7 @@ import (
 	"github.com/tentang-kopi/backend/internal/jobs"
 	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/storage/postgres"
+	"github.com/tentang-kopi/backend/internal/tableorder"
 	"github.com/tentang-kopi/backend/internal/worker"
 )
 
@@ -101,12 +102,21 @@ func run() error {
 		w.Handle("payment_reconcile", entityHandler(paySvc.Reconcile, "payment_reconcile"))
 	}
 
+	orders, err := tableorder.New(pool, time.Now)
+	if err != nil {
+		return err
+	}
+	orders.CashierTTL = time.Duration(cfg.Ordering.CashierTTLMinute) * time.Minute
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	if paySvc != nil {
 		go sweep(ctx, paySvc)
 	}
+	// Pesanan meja tidak bergantung pada adapter pembayaran DOKU, jadi disapu
+	// terpisah supaya tetap jalan saat DOKU nonaktif.
+	go sweepOrders(ctx, orders)
 	return w.Run(ctx)
 }
 
@@ -140,6 +150,27 @@ func sweep(ctx context.Context, svc *payment.Service) {
 				slog.Warn("rekonsiliasi periodik gagal", "error", err)
 			} else if n > 0 {
 				slog.Info("rekonsiliasi diantrekan", "jumlah", n)
+			}
+			cancel()
+		}
+	}
+}
+
+// sweepOrders mengakhiri pesanan kasir yang tidak kunjung dibayar dan QRIS
+// yang lewat batas bayar tanpa pernah diklaim.
+func sweepOrders(ctx context.Context, orders *tableorder.Service) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			sweepCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			if n, err := orders.ExpireUnpaid(sweepCtx, 50); err != nil {
+				slog.Warn("expiry pesanan meja gagal", "error", err)
+			} else if n > 0 {
+				slog.Info("pesanan meja kedaluwarsa", "jumlah", n)
 			}
 			cancel()
 		}

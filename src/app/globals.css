@@ -84,6 +84,14 @@ img {
 .section-pad {
   padding-block: 116px;
 }
+/* Halaman kerja tanpa navigasi situs, mis. pesan dari meja. */
+body:has([data-bare-page]) {
+  background: #f2ece2;
+}
+body:has([data-bare-page]) .site-header,
+body:has([data-bare-page]) .site-footer {
+  display: none;
+}
 .skip-link {
   position: fixed;
   left: 16px;
@@ -95,6 +103,11 @@ img {
 }
 .skip-link:focus {
   top: 12px;
+}
+@media print {
+  .skip-link {
+    display: none;
+  }
 }
 .site-header {
   position: fixed;

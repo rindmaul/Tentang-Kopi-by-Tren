@@ -10,12 +10,13 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src tests openapi *.json *.mjs",
     "format:check": "prettier --check src tests openapi *.json *.mjs",
-    "test": "node --test tests/content.test.mjs",
+    "test": "node --test tests/content.test.mjs tests/table-order.test.mjs",
     "test:e2e": "node tests/browser.mjs",
     "api:types": "node scripts/gen-api-types.mjs",
     "api:types:check": "node scripts/gen-api-types.mjs --check",
     "test:reservation": "node tests/reservation-flow.mjs",
-    "test:admin": "node tests/admin-flow.mjs"
+    "test:admin": "node tests/admin-flow.mjs",
+    "test:order": "node tests/order-flow.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.0",
