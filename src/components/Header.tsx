@@ -10,7 +10,7 @@ const links = [
   { href: "/#beranda", label: "Beranda" },
   { href: "/#produk-tren", label: "Produk" },
   { href: "/#kemitraan", label: "Kemitraan" },
-  { href: "/#kopi", label: "Tentang Kopi" },
+  { href: "/#tentang-kopi", label: "Tentang Kopi" },
   { href: "/menu", label: "Menu" },
   { href: "/#lokasi", label: "Lokasi" },
 ];
@@ -149,7 +149,7 @@ export function Header() {
   const coffeeNavigation = (
     <div className="nav-dropdown">
       <Link
-        href="/#kopi"
+        href="/#tentang-kopi"
         className="nav-dropdown-trigger"
         onClick={() => setOpen(false)}
       >

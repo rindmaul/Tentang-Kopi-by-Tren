@@ -9,7 +9,13 @@ type Node = { x: number; y: number; vx: number; vy: number; gold: boolean };
 const BASE_NODES = 38;
 const PARTNER_NODES = 16;
 
-export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
+export function TrenBackground({
+  forceScene,
+  showGlobe = true,
+}: {
+  forceScene?: Scene;
+  showGlobe?: boolean;
+} = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [observedScene, setObservedScene] = useState<Scene>("off");
   const scene = forceScene ?? observedScene;
@@ -175,17 +181,19 @@ export function TrenBackground({ forceScene }: { forceScene?: Scene } = {}) {
     >
       <div className={s.grid} />
       <canvas ref={canvas} className={s.particles} />
-      <div className={s.globe}>
-        <i className={s.globeRing} />
-        <i className={s.globeRing} />
-        <i className={s.globeRing} />
-        <i className={s.globeRing} />
-        <i className={s.equator} />
-        <b className={s.globeNode} />
-        <b className={s.globeNode} />
-        <b className={s.globeNode} />
-        <b className={s.globeNode} />
-      </div>
+      {showGlobe && (
+        <div className={s.globe}>
+          <i className={s.globeRing} />
+          <i className={s.globeRing} />
+          <i className={s.globeRing} />
+          <i className={s.globeRing} />
+          <i className={s.equator} />
+          <b className={s.globeNode} />
+          <b className={s.globeNode} />
+          <b className={s.globeNode} />
+          <b className={s.globeNode} />
+        </div>
+      )}
     </div>
   );
 }

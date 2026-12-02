@@ -93,7 +93,7 @@ const galleryGrid = [
 export default function GalleryPage() {
   return (
     <main id="main" className={`inner-page ${s.galleryPage}`}>
-      <TrenBackground forceScene="tren" />
+      <TrenBackground forceScene="tren" showGlobe={false} />
       <header className={`container page-intro ${s.intro}`}>
         <span className="eyebrow">GALERI TREN</span>
         <h1>
@@ -132,9 +132,9 @@ export default function GalleryPage() {
         </div>
       </section>
       <nav className={s.backHome} aria-label="Navigasi galeri">
-        <Link href="/" className={s.backHomeLink}>
+        <Link href="/#space" className={s.backHomeLink}>
           <ArrowLeftIcon size={15} weight="bold" aria-hidden="true" />
-          Kembali ke beranda
+          Kembali
         </Link>
       </nav>
     </main>

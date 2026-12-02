@@ -16,6 +16,7 @@ import {
   parseDate,
   total,
   type Counts,
+  type PackageKind,
   type Step,
 } from "@/lib/reservation-draft";
 import s from "./reservasi.module.css";
@@ -35,13 +36,27 @@ export function SectionTitle({
   );
 }
 
-const stepLabels: [Step, string][] = [
+const paidSteps: [Step, string][] = [
   ["schedule", "Jadwal"],
   ["details", "Data & menu"],
   ["review", "Konfirmasi"],
 ];
 
-export function Steps({ current }: { current: Step }) {
+const fnbSteps: [Step, string][] = [
+  ["schedule", "Jadwal"],
+  ["details", "Data"],
+  ["menu", "Menu"],
+  ["review", "Konfirmasi"],
+];
+
+export function Steps({
+  current,
+  packageKind = "paid",
+}: {
+  current: Step;
+  packageKind?: PackageKind;
+}) {
+  const stepLabels = packageKind === "fnb" ? fnbSteps : paidSteps;
   const index = stepLabels.findIndex(([id]) => id === current);
   return (
     <ol className={s.steps} aria-label="Langkah reservasi">
@@ -149,6 +164,112 @@ export function Calendar({
   );
 }
 
+function LayoutDiagram({ id }: { id: string }) {
+  const line = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.4,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  const chair = (cx: number, cy: number, key: string) => (
+    <rect
+      key={key}
+      x={cx - 3}
+      y={cy - 2.5}
+      width="6"
+      height="5"
+      rx="1.4"
+      fill="currentColor"
+      opacity="0.55"
+    />
+  );
+
+  if (id === "Boardroom") {
+    return (
+      <svg viewBox="0 0 120 80" aria-hidden="true">
+        <rect x="28" y="26" width="64" height="28" rx="7" {...line} />
+        {[38, 54, 70, 86].map((x) => chair(x, 18, `t${x}`))}
+        {[38, 54, 70, 86].map((x) => chair(x, 62, `b${x}`))}
+        {[32, 48].map((y) => chair(19, y, `l${y}`))}
+        {[32, 48].map((y) => chair(101, y, `r${y}`))}
+      </svg>
+    );
+  }
+  if (id === "Parallel") {
+    return (
+      <svg viewBox="0 0 120 80" aria-hidden="true">
+        <rect x="22" y="16" width="28" height="48" rx="5" {...line} />
+        <rect x="70" y="16" width="28" height="48" rx="5" {...line} />
+        {[26, 40, 54].map((y) => chair(14, y, `l${y}`))}
+        {[26, 40, 54].map((y) => chair(106, y, `r${y}`))}
+        {[30, 46, 62].map((y) => chair(60, y, `m${y}`))}
+      </svg>
+    );
+  }
+  if (id === "Classroom") {
+    return (
+      <svg viewBox="0 0 120 80" aria-hidden="true">
+        <rect x="42" y="9" width="36" height="6" rx="2" {...line} />
+        {[26, 44, 62].map((y) =>
+          [24, 52, 80].map((x) => (
+            <g key={`${x}-${y}`}>
+              <rect x={x} y={y} width="18" height="7" rx="2" {...line} />
+              {chair(x + 9, y + 13, `c${x}-${y}`)}
+            </g>
+          )),
+        )}
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 120 80" aria-hidden="true">
+      <path d="M30 18v34a7 7 0 0 0 7 7h46a7 7 0 0 0 7-7V18" {...line} />
+      {chair(30, 11, "tl")}
+      {chair(90, 11, "tr")}
+      {[30, 46].map((y) => chair(18, y, `l${y}`))}
+      {[30, 46].map((y) => chair(102, y, `r${y}`))}
+      {[42, 60, 78].map((x) => chair(x, 68, `b${x}`))}
+    </svg>
+  );
+}
+
+// LayoutPicker memakai tombol radio visual supaya denah susunan meja terlihat
+// sebelum dipilih, sesuatu yang tidak bisa dilakukan <select> bawaan.
+export function LayoutPicker({
+  layouts,
+  value,
+  onChange,
+}: {
+  layouts: { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div
+      className={s.layoutGrid}
+      role="radiogroup"
+      aria-label="Susunan meja"
+    >
+      {layouts.map((layout) => (
+        <button
+          key={layout.id}
+          type="button"
+          role="radio"
+          aria-checked={value === layout.id}
+          className={s.layoutOption}
+          onClick={() => onChange(layout.id)}
+        >
+          <span className={s.layoutPreview}>
+            <LayoutDiagram id={layout.id} />
+          </span>
+          <span>{layout.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type PickerItem = {
   id: string;
   name: string;
@@ -249,14 +370,18 @@ export function GroupTabs({
 export function PriceLines({
   packageLabel,
   packagePrice,
+  packagePriceLabel,
   includedLabel,
+  includedValue = "Termasuk",
   items,
   total,
   totalLabel = "Total",
 }: {
   packageLabel: string;
   packagePrice: number;
+  packagePriceLabel?: string;
   includedLabel: string;
+  includedValue?: string;
   items: QuoteItem[];
   total: number;
   totalLabel?: string;
@@ -266,11 +391,11 @@ export function PriceLines({
       <dl>
         <div>
           <dt>{packageLabel}</dt>
-          <dd>{formatIDR(packagePrice)}</dd>
+          <dd>{packagePriceLabel ?? formatIDR(packagePrice)}</dd>
         </div>
         <div className={s.muted}>
           <dt>{includedLabel}</dt>
-          <dd>Termasuk</dd>
+          <dd>{includedValue}</dd>
         </div>
         {items
           .filter((item) => item.chargedQuantity > 0)

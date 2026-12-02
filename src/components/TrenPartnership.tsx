@@ -102,38 +102,52 @@ function RewardIllustration() {
 
 function CommunityIllustration() {
   return (
-    <svg className={s.communityTree} viewBox="0 0 108 88" aria-hidden="true">
-      <g
-        className={s.treeLines}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        pathLength="1"
-      >
-        <path d="M54 10 27 40M54 10 81 40" />
-        <path d="M27 40 13 72M27 40 41 72M81 40 67 72M81 40 95 72" />
+    <svg className={s.communityGlobe} viewBox="0 0 120 120" aria-hidden="true">
+      <g className={s.globeSphere}>
+        <circle cx="60" cy="60" r="34" />
+        <ellipse cx="60" cy="60" rx="12" ry="34" />
+        <ellipse cx="60" cy="60" rx="24" ry="34" />
+        <path d="M28.8 47Q60 54 91.2 47" />
+        <path d="M26 60h68" />
+        <path d="M28.8 73Q60 66 91.2 73" />
       </g>
-      <g className={s.treeNodes}>
+      <g className={s.globeConnections}>
+        <path d="M36 68Q60 38 84 52" />
+        <path d="M36 68Q52 86 72 78" />
+        <path d="M60 30Q44 50 36 68" />
+      </g>
+      <g transform="rotate(-28 60 60)">
+        <g className={s.globeOrbitA}>
+          <ellipse cx="60" cy="60" rx="50" ry="18" />
+          <circle cx="110" cy="60" r="2.8" />
+          <circle cx="10" cy="60" r="2.8" />
+        </g>
+      </g>
+      <g transform="rotate(32 60 60)">
+        <g className={s.globeOrbitB}>
+          <ellipse cx="60" cy="60" rx="46" ry="14" />
+          <circle cx="106" cy="60" r="2.4" />
+          <circle cx="14" cy="60" r="2.4" />
+        </g>
+      </g>
+      <g className={s.globeNodes}>
         {[
-          [54, 10, 7],
-          [27, 40, 5.5],
-          [81, 40, 5.5],
-          [13, 72, 4.5],
-          [41, 72, 4.5],
-          [67, 72, 4.5],
-          [95, 72, 4.5],
+          [60, 30, 4],
+          [36, 68, 3.6],
+          [84, 52, 3.6],
+          [72, 78, 3],
         ].map(([cx, cy, r], index) => (
-          <circle
+          <g
             key={`${cx}-${cy}`}
-            cx={cx}
-            cy={cy}
-            r={r}
             style={
               {
-                "--delay": `${index === 0 ? 0 : index < 3 ? 350 : 650}ms`,
+                "--delay": `${index * 220}ms`,
               } as React.CSSProperties
             }
-          />
+          >
+            <circle className={s.globeHalo} cx={cx} cy={cy} r={r + 5} />
+            <circle cx={cx} cy={cy} r={r} />
+          </g>
         ))}
       </g>
     </svg>

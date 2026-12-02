@@ -121,10 +121,15 @@ type CreateParams struct {
 }
 
 // Availability menghitung slot satu hari dan menandai yang sudah terpakai.
-func (s *Service) Availability(ctx context.Context, dateValue string) (time.Time, []SlotAvailability, error) {
+// packageID kosong berarti paket default; durasi slot mengikuti paket.
+func (s *Service) Availability(ctx context.Context, dateValue, packageID string) (time.Time, []SlotAvailability, error) {
 	cfg, err := s.Config(ctx)
 	if err != nil {
 		return time.Time{}, nil, err
+	}
+	pkg, ok := cfg.PackageByID(packageID)
+	if !ok {
+		return time.Time{}, nil, fmt.Errorf("paket reservasi tidak dikenal")
 	}
 	day, err := ParseDate(dateValue, cfg.Location)
 	if err != nil {
@@ -147,7 +152,7 @@ func (s *Service) Availability(ctx context.Context, dateValue string) (time.Time
 		return time.Time{}, nil, err
 	}
 
-	duration := time.Duration(cfg.Package.DurationMinutes) * time.Minute
+	duration := time.Duration(pkg.DurationMinutes) * time.Minute
 	dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, cfg.Location)
 	dayEnd := dayStart.AddDate(0, 0, 1)
 	busy, err := s.Store.BusyIntervals(ctx, cfg.ResourceID, dayStart, dayEnd)

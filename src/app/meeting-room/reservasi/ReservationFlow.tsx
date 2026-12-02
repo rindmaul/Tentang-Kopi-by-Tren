@@ -10,10 +10,12 @@ import type {
 import { ApiError } from "@/lib/api";
 import {
   buildCatalog,
+  extrasSubtotal,
   getReservation,
   loadAvailability,
   loadConfig,
   loadMenu,
+  selectedPackage,
   type Catalog,
 } from "@/lib/reservation-client";
 import { apiFetch } from "@/lib/api";
@@ -28,25 +30,35 @@ import {
   validateDetails,
   type DetailField,
   type Draft,
+  type PackageKind,
   type Rules,
   type Step,
 } from "@/lib/reservation-draft";
 import { withSession } from "@/lib/reservation-client";
 import { StepDetails } from "./StepDetails";
 import { StepDone } from "./StepDone";
+import { StepMenu } from "./StepMenu";
 import { StepReview } from "./StepReview";
 import { StepSchedule } from "./StepSchedule";
 import s from "./reservasi.module.css";
 
-const detailOrder: DetailField[] = [
+const paidDetailOrder: DetailField[] = [
   "name",
   "phone",
   "email",
-  "room",
   "layout",
   "purpose",
   "platters",
   "drinks",
+];
+
+const fnbDetailOrder: DetailField[] = [
+  "name",
+  "phone",
+  "email",
+  "layout",
+  "purpose",
+  "notes",
 ];
 
 function messageOf(error: unknown) {
@@ -54,19 +66,33 @@ function messageOf(error: unknown) {
   return "Terjadi kesalahan. Coba lagi.";
 }
 
-export function ReservationFlow() {
+export function ReservationFlow({
+  initialPackageId = "",
+}: {
+  initialPackageId?: string;
+}) {
   const [config, setConfig] = useState<ReservationConfig | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [site, setSite] = useState<Site | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("schedule");
+  const [packageId] = useState(initialPackageId);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [scheduleNotice, setScheduleNotice] = useState<string | null>(null);
   const [showScheduleError, setShowScheduleError] = useState(false);
   const [showDetailErrors, setShowDetailErrors] = useState(false);
+  const [showMenuError, setShowMenuError] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
+
+  // Paket dipilih dari URL (?paket=fnb atau id paket). config.package adalah
+  // fallback untuk tautan lama tanpa parameter.
+  const activePackage = config
+    ? selectedPackage(config, packageId)
+    : null;
+  const activePackageId = activePackage?.id ?? "";
 
   // Muat konfigurasi, katalog, dan situs dari server; pulihkan draft dan
   // reservasi yang masih berjalan.
@@ -138,9 +164,12 @@ export function ReservationFlow() {
     update({ date, start: null });
     setSlots(null);
     setSlotsError(null);
+    setScheduleNotice(null);
     setSlotsLoading(true);
     try {
-      const availability = await withSession(() => loadAvailability(date));
+      const availability = await withSession(() =>
+        loadAvailability(date, activePackageId || undefined),
+      );
       setSlots(availability.slots);
     } catch (error) {
       setSlotsError(messageOf(error));
@@ -149,11 +178,51 @@ export function ReservationFlow() {
     }
   }
 
+  // Selama tamu berada di langkah jadwal, ketersediaan disegarkan berkala.
+  // Kalau slot yang sedang dipilih baru diambil orang lain, pilihan dilepas
+  // dan tamu diberi tahu sebelum lanjut ke data pemesan.
+  useEffect(() => {
+    if (step !== "schedule" || !draft.date) return;
+    let cancelled = false;
+    const id = window.setInterval(async () => {
+      try {
+        const availability = await withSession(() =>
+          loadAvailability(draft.date, activePackageId || undefined),
+        );
+        if (cancelled) return;
+        setSlots(availability.slots);
+        setSlotsError(null);
+        if (
+          draft.start !== null &&
+          !availability.slots.some(
+            (slot) => slot.startHour === draft.start && slot.available,
+          )
+        ) {
+          setDraft((current) => ({ ...current, start: null }));
+          setScheduleNotice(
+            "Jadwal yang Anda pilih baru saja dibooking tamu lain. Silakan pilih jam lain.",
+          );
+        }
+      } catch {
+        // Gangguan sesaat tidak boleh menghapus daftar jam yang sudah tampil.
+      }
+    }, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [step, draft.date, draft.start, activePackageId]);
+
   function restart() {
     clearDraft();
     clearReservationID();
     try {
-      window.history.replaceState(null, "", window.location.pathname);
+      const query = activePackage && activePackage.minSpend > 0 ? "?paket=fnb" : "";
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query}`,
+      );
     } catch {}
     setReservation(null);
     setDraft(emptyDraft);
@@ -161,6 +230,7 @@ export function ReservationFlow() {
     setSlots(null);
     setShowScheduleError(false);
     setShowDetailErrors(false);
+    setShowMenuError(false);
   }
 
   if (loadError) {
@@ -170,7 +240,7 @@ export function ReservationFlow() {
       </p>
     );
   }
-  if (!config || !catalog) {
+  if (!config || !catalog || !activePackage) {
     return (
       <p className={s.info} role="status">
         Memuat konfigurasi reservasi…
@@ -178,12 +248,17 @@ export function ReservationFlow() {
     );
   }
 
+  const pkg = activePackage;
+  const packageKind: PackageKind = pkg.minSpend > 0 ? "fnb" : "paid";
+  const detailOrder =
+    packageKind === "fnb" ? fnbDetailOrder : paidDetailOrder;
   const rules: Rules = {
-    drinks: config.package.includedDrinks,
-    platters: config.package.includedPlatters,
+    drinks: pkg.includedDrinks,
+    platters: pkg.includedPlatters,
     maxExtrasPerItem: config.rules.maxExtrasPerItem,
-    maxGuests: config.package.maxGuests,
+    maxGuests: pkg.maxGuests,
     maxNotes: config.rules.maxNotesLength,
+    minSpend: pkg.minSpend,
   };
 
   if (step === "done" && reservation) {
@@ -197,6 +272,8 @@ export function ReservationFlow() {
       <StepReview
         draft={draft}
         config={config}
+        pkg={pkg}
+        packageKind={packageKind}
         initialReservation={reservation}
         onEdit={setStep}
         onConfirmed={(confirmed) => {
@@ -213,22 +290,53 @@ export function ReservationFlow() {
   }
 
   if (step === "details") {
-    const errors = showDetailErrors ? validateDetails(draft, rules) : {};
+    const errors = showDetailErrors
+      ? validateDetails(draft, rules, packageKind)
+      : {};
     return (
       <StepDetails
         draft={draft}
         config={config}
         catalog={catalog}
+        pkg={pkg}
+        packageKind={packageKind}
         rules={rules}
         errors={errors}
         onChange={update}
         onBack={() => setStep("schedule")}
         onNext={() => {
-          const found = validateDetails(draft, rules);
+          const found = validateDetails(draft, rules, packageKind);
           const first = detailOrder.find((key) => found[key]);
           if (first) {
             setShowDetailErrors(true);
             document.getElementById(`res-${first}`)?.focus();
+            return;
+          }
+          setStep(packageKind === "fnb" ? "menu" : "review");
+        }}
+      />
+    );
+  }
+
+  if (step === "menu") {
+    const subtotal = extrasSubtotal(draft, catalog);
+    return (
+      <StepMenu
+        draft={draft}
+        config={config}
+        pkg={pkg}
+        catalog={catalog}
+        rules={rules}
+        subtotal={subtotal}
+        showError={showMenuError}
+        onChange={(patch) => {
+          setShowMenuError(false);
+          update(patch);
+        }}
+        onBack={() => setStep("details")}
+        onNext={() => {
+          if (subtotal < pkg.minSpend) {
+            setShowMenuError(true);
             return;
           }
           setStep("review");
@@ -241,12 +349,19 @@ export function ReservationFlow() {
     <StepSchedule
       draft={draft}
       config={config}
+      pkg={pkg}
+      packageKind={packageKind}
       slots={slots}
       slotsLoading={slotsLoading}
       slotsError={slotsError}
+      notice={scheduleNotice}
       showError={showScheduleError}
-      onChange={update}
+      onChange={(patch) => {
+        if (patch.start !== undefined) setScheduleNotice(null);
+        update(patch);
+      }}
       onDateChange={changeDate}
+      onRefresh={() => changeDate(draft.date)}
       onNext={() => {
         if (!draft.date || draft.start === null) {
           setShowScheduleError(true);

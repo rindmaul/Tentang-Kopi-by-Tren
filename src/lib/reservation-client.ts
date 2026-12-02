@@ -3,6 +3,7 @@ import type {
   AvailabilityResponse,
   GuestSessionResponse,
   MenuResponse,
+  PackageSnapshot,
   QuoteRequest,
   QuoteResponse,
   Reservation,
@@ -43,10 +44,27 @@ export const loadConfig = () =>
   apiFetch<ReservationConfig>("/v1/reservation-config");
 export const loadMenu = () => apiFetch<MenuResponse>("/v1/menu");
 
-export function loadAvailability(date: string) {
-  return apiFetch<AvailabilityResponse>(
-    `/v1/availability?date=${encodeURIComponent(date)}`,
-  );
+export function loadAvailability(date: string, packageId?: string) {
+  const query = new URLSearchParams({ date });
+  if (packageId) query.set("packageId", packageId);
+  return apiFetch<AvailabilityResponse>(`/v1/availability?${query}`);
+}
+
+// selectedPackage memilih paket dari URL; paket default dipakai bila kosong
+// atau tidak dikenal supaya form tetap bisa dibuka.
+export function selectedPackage(
+  config: ReservationConfig,
+  packageId?: string,
+): PackageSnapshot {
+  if (packageId === "fnb") {
+    const fnb = config.packages.find((pkg) => pkg.minSpend > 0);
+    if (fnb) return fnb;
+  }
+  if (packageId) {
+    const exact = config.packages.find((pkg) => pkg.id === packageId);
+    if (exact) return exact;
+  }
+  return config.package;
 }
 
 export function createQuote(request: QuoteRequest, csrf: string) {
@@ -165,11 +183,16 @@ const selections = (counts: Counts) =>
 export function buildQuoteInput(
   draft: Draft,
   config: ReservationConfig,
+  packageId?: string,
 ): QuoteRequest {
+  const pkg = selectedPackage(config, packageId);
+  const foodPackage = pkg.minSpend > 0;
   const request: QuoteRequest = {
+    packageId: pkg.id,
     date: draft.date,
     startHour: draft.start ?? 0,
-    roomPreference: draft.room,
+    // Ruang tidak dipilih tamu; backend memakai area indoor.
+    roomPreference: draft.room || "indoor",
     guestCount: draft.guests,
     tableLayout: draft.layout,
     purpose: draft.purpose,
@@ -178,14 +201,25 @@ export function buildQuoteInput(
       email: draft.email.trim(),
       phone: draft.phone.trim(),
     },
-    platterQuantity: draft.platters,
-    drinks: selections(draft.drinks),
+    // Paket F&B tidak memakai platter/minuman paket; seluruh menu masuk extras.
+    platterQuantity: foodPackage ? 0 : draft.platters,
+    drinks: foodPackage ? [] : selections(draft.drinks),
     extras: selections(draft.extras),
   };
   if (draft.org.trim()) request.customer.organization = draft.org.trim();
   if (draft.notes.trim()) request.notes = draft.notes.trim();
-  void config;
   return request;
+}
+
+// extrasSubtotal hanya untuk pratinjau di browser. Total otoritatif tetap
+// dihitung server lewat quote.
+export function extrasSubtotal(draft: Draft, catalog: Catalog): number {
+  let sum = 0;
+  for (const [id, qty] of Object.entries(draft.extras)) {
+    const item = catalog.items.get(id);
+    if (item) sum += item.price * qty;
+  }
+  return sum;
 }
 
 // --- status pembayaran untuk UI ---

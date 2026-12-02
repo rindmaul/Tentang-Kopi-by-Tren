@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { ContentNotice } from "@/components/ContentNotice";
 import { MenuExplorer } from "@/components/MenuExplorer";
 import { MenuMotion } from "@/components/MenuMotion";
@@ -43,6 +46,10 @@ export default async function MenuPage() {
 
       <div className={s.content}>
         <header className={`${s.hero} ${s.wrap}`}>
+          <Link href="/#menu" className={s.backLink}>
+            <ArrowLeftIcon size={14} weight="bold" aria-hidden="true" />
+            Kembali
+          </Link>
           <p className={s.eyebrow}>Menu kedai</p>
           <div
             className={s.giant}

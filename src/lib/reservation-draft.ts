@@ -1,6 +1,7 @@
 import type { Reservation } from "./api-types";
 
-export type Step = "schedule" | "details" | "review" | "done";
+export type Step = "schedule" | "details" | "menu" | "review" | "done";
+export type PackageKind = "paid" | "fnb";
 export type Counts = Record<string, number>;
 export type Picked = { name: string; qty: number };
 
@@ -27,7 +28,6 @@ export type DetailField =
   | "name"
   | "phone"
   | "email"
-  | "room"
   | "layout"
   | "purpose"
   | "platters"
@@ -40,6 +40,8 @@ export type Rules = {
   maxExtrasPerItem: number;
   maxGuests: number;
   maxNotes: number;
+  /** Ambang belanja F&B; 0 untuk paket berbayar. */
+  minSpend: number;
 };
 
 export const emptyDraft: Draft = {
@@ -52,7 +54,7 @@ export const emptyDraft: Draft = {
   purpose: "",
   guests: 10,
   layout: "",
-  room: "",
+  room: "indoor",
   notes: "",
   platters: 0,
   drinks: {},
@@ -130,22 +132,27 @@ export const formatPhone = (digits: string) =>
 export const isEmail = (raw: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(raw.trim());
 
-export function validateDetails(draft: Draft, rules: Rules) {
+export function validateDetails(
+  draft: Draft,
+  rules: Rules,
+  packageKind: PackageKind = "paid",
+) {
   const errors: Partial<Record<DetailField, string>> = {};
   if (draft.name.trim().length < 3) errors.name = "Isi nama lengkap.";
   if (!normalizePhone(draft.phone))
     errors.phone = "Isi nomor WhatsApp yang valid, misalnya 812 3456 7890.";
   if (!isEmail(draft.email))
     errors.email = "Isi email yang valid untuk menerima bukti reservasi.";
-  if (!draft.room) errors.room = "Pilih ruang indoor atau outdoor.";
   if (!draft.layout) errors.layout = "Pilih susunan meja.";
   if (!draft.purpose) errors.purpose = "Pilih keperluan reservasi.";
   if (draft.guests < 1 || draft.guests > rules.maxGuests)
     errors.name = errors.name ?? `Jumlah tamu 1–${rules.maxGuests} orang.`;
-  if (draft.platters < 0 || draft.platters > rules.platters)
-    errors.platters = `Maksimal ${rules.platters} piring platter.`;
-  if (total(draft.drinks) !== rules.drinks)
-    errors.drinks = `Pilih tepat ${rules.drinks} minuman.`;
+  if (packageKind === "paid") {
+    if (draft.platters < 0 || draft.platters > rules.platters)
+      errors.platters = `Maksimal ${rules.platters} piring platter.`;
+    if (total(draft.drinks) !== rules.drinks)
+      errors.drinks = `Pilih tepat ${rules.drinks} minuman.`;
+  }
   if (draft.notes.trim().length > rules.maxNotes)
     errors.notes = `Catatan maksimal ${rules.maxNotes} karakter.`;
   return errors;
@@ -164,7 +171,9 @@ export function readDraft(): Draft | null {
   try {
     const raw = storage()?.getItem(DRAFT_KEY);
     if (!raw) return null;
-    return { ...emptyDraft, ...(JSON.parse(raw) as Partial<Draft>) };
+    const parsed = JSON.parse(raw) as Partial<Draft>;
+    // Ruang tidak lagi dipilih tamu; semua reservasi memakai area indoor.
+    return { ...emptyDraft, ...parsed, room: "indoor" };
   } catch {
     return null;
   }

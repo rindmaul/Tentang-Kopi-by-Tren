@@ -28,8 +28,12 @@ type Result struct {
 	ResourceID string
 }
 
-// PackageID diteruskan dari paket reservation supaya hanya ada satu definisi.
-const PackageID = reservation.PackageID
+// PackageID dan FNBPackageID diteruskan dari paket reservation supaya hanya
+// ada satu definisi.
+const (
+	PackageID    = reservation.PackageID
+	FNBPackageID = reservation.FNBPackageID
+)
 
 // Kategori yang boleh dipilih sebagai minuman yang termasuk paket.
 var kategoriMinuman = []string{"kopi-dingin", "minuman-panas", "non-kopi"}
@@ -182,22 +186,48 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) (Result, error) {
 
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO reservation_packages
-			(id, price, duration_minutes, max_guests, included_drinks, included_platters)
-		VALUES ($1, 500000, 120, 25, 5, 3)
+			(id, price, duration_minutes, max_guests, included_drinks, included_platters, min_spend)
+		VALUES ($1, 500000, 120, 25, 5, 3, 0)
 		ON CONFLICT (id) DO UPDATE SET
 			price = EXCLUDED.price,
 			duration_minutes = EXCLUDED.duration_minutes,
 			max_guests = EXCLUDED.max_guests,
 			included_drinks = EXCLUDED.included_drinks,
 			included_platters = EXCLUDED.included_platters,
+			min_spend = EXCLUDED.min_spend,
 			revision = reservation_packages.revision + 1
 		WHERE (reservation_packages.price, reservation_packages.duration_minutes,
 		       reservation_packages.max_guests, reservation_packages.included_drinks,
-		       reservation_packages.included_platters)
+		       reservation_packages.included_platters, reservation_packages.min_spend)
 		      IS DISTINCT FROM (EXCLUDED.price, EXCLUDED.duration_minutes,
-		       EXCLUDED.max_guests, EXCLUDED.included_drinks, EXCLUDED.included_platters)`,
+		       EXCLUDED.max_guests, EXCLUDED.included_drinks, EXCLUDED.included_platters,
+		       EXCLUDED.min_spend)`,
 		PackageID); err != nil {
 		return Result{}, fmt.Errorf("seed paket: %w", err)
+	}
+
+	// Paket F&B: tidak ada biaya ruang, tetapi belanja menu minimal
+	// Rp1.250.000. Menu dipilih bebas lewat extras, bukan paket minuman tetap.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO reservation_packages
+			(id, price, duration_minutes, max_guests, included_drinks, included_platters, min_spend)
+		VALUES ($1, 0, 120, 25, 0, 0, $2)
+		ON CONFLICT (id) DO UPDATE SET
+			price = EXCLUDED.price,
+			duration_minutes = EXCLUDED.duration_minutes,
+			max_guests = EXCLUDED.max_guests,
+			included_drinks = EXCLUDED.included_drinks,
+			included_platters = EXCLUDED.included_platters,
+			min_spend = EXCLUDED.min_spend,
+			revision = reservation_packages.revision + 1
+		WHERE (reservation_packages.price, reservation_packages.duration_minutes,
+		       reservation_packages.max_guests, reservation_packages.included_drinks,
+		       reservation_packages.included_platters, reservation_packages.min_spend)
+		      IS DISTINCT FROM (EXCLUDED.price, EXCLUDED.duration_minutes,
+		       EXCLUDED.max_guests, EXCLUDED.included_drinks, EXCLUDED.included_platters,
+		       EXCLUDED.min_spend)`,
+		FNBPackageID, reservation.FNBPackageMinSpend); err != nil {
+		return Result{}, fmt.Errorf("seed paket F&B: %w", err)
 	}
 
 	// Opsi tidak direferensikan foreign key, jadi aman diganti utuh.
@@ -238,10 +268,10 @@ func Rev(ctx context.Context, q interface {
 	err := q.QueryRow(ctx, `
 		SELECT GREATEST(
 			(SELECT revision FROM site_settings WHERE id = 1),
-			(SELECT revision FROM reservation_packages WHERE id = $1),
+			(SELECT COALESCE(MAX(revision), 1) FROM reservation_packages),
 			(SELECT COALESCE(MAX(revision), 1) FROM menu_categories),
 			(SELECT COALESCE(MAX(revision), 1) FROM menu_items)
-		)`, PackageID).Scan(&rev)
+		)`).Scan(&rev)
 	return rev, err
 }
 

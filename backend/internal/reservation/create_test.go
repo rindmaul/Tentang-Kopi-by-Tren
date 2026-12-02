@@ -314,7 +314,7 @@ func TestKetersediaanMenandaiSlotTerpakai(t *testing.T) {
 	ctx := context.Background()
 	session := f.session(t)
 
-	day, slots, err := f.svc.Availability(ctx, "2026-11-10")
+	day, slots, err := f.svc.Availability(ctx, "2026-11-10", "")
 	if err != nil {
 		t.Fatalf("availability: %v", err)
 	}
@@ -335,7 +335,7 @@ func TestKetersediaanMenandaiSlotTerpakai(t *testing.T) {
 		t.Fatalf("reservasi: %v", err)
 	}
 
-	_, after, err := f.svc.Availability(ctx, "2026-11-10")
+	_, after, err := f.svc.Availability(ctx, "2026-11-10", "")
 	if err != nil {
 		t.Fatalf("availability kedua: %v", err)
 	}

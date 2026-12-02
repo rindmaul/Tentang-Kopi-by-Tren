@@ -207,9 +207,10 @@ export default async function Home() {
           <div data-reveal="rise">
             <div className={s.storefrontPhoto}>
               <Image
-                src="/images/outlet-malam.png"
-                alt="Tampak depan ruko Tentang Kopi by TREN di malam hari dengan kanopi hijau dan lampu dinding yang menyala"
-                fill
+                src="/images/ruko-tentang-kopi.png"
+                alt="Tampak depan ruko Tentang Kopi by TREN dengan kanopi hijau"
+                width={1672}
+                height={941}
                 sizes="(max-width:767px) 100vw, 84vw"
               />
             </div>

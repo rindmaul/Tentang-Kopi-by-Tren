@@ -373,28 +373,70 @@
   height: 41px;
   width: 41px;
 }
-.communityTree {
-  height: 88px;
+.communityGlobe {
+  height: 108px;
   overflow: visible;
-  width: min(100%, 108px);
+  width: min(100%, 118px);
 }
-.treeLines path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition:
-    stroke-dashoffset 400ms ease,
-    color 300ms ease;
+.globeSphere,
+.globeConnections {
+  fill: none;
+  stroke: #3a2f17;
+  stroke-width: 1.1;
+  transition: stroke 350ms ease;
 }
-.treeLines path:nth-child(2) {
-  transition-delay: 400ms;
+.globeConnections {
+  stroke-dasharray: 2 4;
 }
-.treeNodes circle {
+.globeOrbitA,
+.globeOrbitB {
+  fill: none;
+  stroke: #3a2f17;
+  stroke-width: 1;
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  transition: stroke 350ms ease;
+}
+.globeOrbitA {
+  animation: globeOrbit 26s linear infinite;
+}
+.globeOrbitB {
+  animation: globeOrbit 34s linear infinite reverse;
+}
+.globeOrbitA ellipse,
+.globeOrbitB ellipse {
+  fill: none;
+  stroke: inherit;
+  stroke-dasharray: 2 6;
+}
+.globeOrbitA circle,
+.globeOrbitB circle {
   fill: #0b0a08;
   stroke: #3a2f17;
-  stroke-width: 1.5;
+  stroke-width: 1;
   transition:
-    fill 260ms ease var(--delay),
-    stroke 260ms ease var(--delay);
+    fill 300ms ease,
+    stroke 300ms ease;
+}
+.globeNodes circle {
+  fill: #0b0a08;
+  stroke: #3a2f17;
+  stroke-width: 1.2;
+  transition:
+    fill 300ms ease var(--delay),
+    stroke 300ms ease var(--delay);
+}
+.globeHalo {
+  fill: none;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 300ms ease var(--delay);
+}
+@keyframes globeOrbit {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .calendar {
   border: 1px solid #3a2f17;
@@ -495,17 +537,39 @@
   color: #c9a24b;
   transform: translateY(-5px);
 }
-.benefitCard:hover .treeLines path,
-.benefitCard:focus-visible .treeLines path,
-.benefitCard[data-in-view="true"] .treeLines path {
-  color: #c9a24b;
-  stroke-dashoffset: 0;
+.benefitCard:hover .globeSphere,
+.benefitCard:focus-visible .globeSphere,
+.benefitCard[data-in-view="true"] .globeSphere,
+.benefitCard:hover .globeConnections,
+.benefitCard:focus-visible .globeConnections,
+.benefitCard[data-in-view="true"] .globeConnections,
+.benefitCard:hover .globeOrbitA,
+.benefitCard:focus-visible .globeOrbitA,
+.benefitCard[data-in-view="true"] .globeOrbitA,
+.benefitCard:hover .globeOrbitB,
+.benefitCard:focus-visible .globeOrbitB,
+.benefitCard[data-in-view="true"] .globeOrbitB {
+  stroke: #c9a24b;
 }
-.benefitCard:hover .treeNodes circle,
-.benefitCard:focus-visible .treeNodes circle,
-.benefitCard[data-in-view="true"] .treeNodes circle {
+.benefitCard:hover .globeOrbitA circle,
+.benefitCard:focus-visible .globeOrbitA circle,
+.benefitCard[data-in-view="true"] .globeOrbitA circle,
+.benefitCard:hover .globeOrbitB circle,
+.benefitCard:focus-visible .globeOrbitB circle,
+.benefitCard[data-in-view="true"] .globeOrbitB circle {
   fill: #c9a24b;
   stroke: #c9a24b;
+}
+.benefitCard:hover .globeNodes circle,
+.benefitCard:focus-visible .globeNodes circle,
+.benefitCard[data-in-view="true"] .globeNodes circle {
+  fill: #c9a24b;
+  stroke: #c9a24b;
+}
+.benefitCard:hover .globeHalo,
+.benefitCard:focus-visible .globeHalo,
+.benefitCard[data-in-view="true"] .globeHalo {
+  opacity: 0.35;
 }
 .benefitCard:hover .calendar,
 .benefitCard:focus-visible .calendar,
@@ -543,6 +607,7 @@
   .benefitCard,
   .benefitCard *,
   .benefitCard::before {
+    animation: none !important;
     transition-duration: 0ms !important;
   }
   .benefitCard:hover,
@@ -744,6 +809,9 @@
   border: 1px solid #c9a24a66;
   background: #100f0df2;
   box-shadow: 0 16px 50px #0006;
+}
+.meetingTeaserFnb {
+  margin-top: 14px;
 }
 .meetingTeaserButton {
   display: inline-flex;

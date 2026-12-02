@@ -8,6 +8,7 @@ import {
   TimerIcon,
 } from "@phosphor-icons/react";
 import type {
+  PackageSnapshot,
   QuoteResponse,
   Reservation,
   ReservationConfig,
@@ -28,13 +29,13 @@ import {
 import {
   idempotencyKeyFor,
   listLabel,
-  longDate,
   normalizePhone,
   formatPhone,
   saveReservationID,
   shortDate,
   timeRange,
   type Draft,
+  type PackageKind,
   type Picked,
   type Step,
 } from "@/lib/reservation-draft";
@@ -93,6 +94,8 @@ function pickedLines(quote: QuoteResponse, kind: "drink" | "extra"): Picked[] {
 export function StepReview({
   draft,
   config,
+  pkg,
+  packageKind,
   initialReservation,
   onEdit,
   onConfirmed,
@@ -100,6 +103,8 @@ export function StepReview({
 }: {
   draft: Draft;
   config: ReservationConfig;
+  pkg: PackageSnapshot;
+  packageKind: PackageKind;
   initialReservation?: Reservation | null;
   onEdit: (step: Step) => void;
   onConfirmed: (reservation: Reservation) => void;
@@ -123,11 +128,14 @@ export function StepReview({
     ? paymentPhase(reservation)
     : null;
 
+  const isFnb = packageKind === "fnb";
+  const duration = pkg.durationMinutes / 60;
+
   // Quote awal untuk ditinjau. Klik bayar tetap meminta quote baru.
   useEffect(() => {
     if (reservation) return;
     let cancelled = false;
-    withSession((csrf) => createQuote(buildQuoteInput(draft, config), csrf))
+    withSession((csrf) => createQuote(buildQuoteInput(draft, config, pkg.id), csrf))
       .then((fresh) => {
         if (!cancelled) setQuote(fresh);
       })
@@ -137,7 +145,7 @@ export function StepReview({
     return () => {
       cancelled = true;
     };
-  }, [draft, config, reservation]);
+  }, [draft, config, reservation, pkg.id]);
 
   // Polling status: berhenti di status terminal, jeda saat tab tersembunyi,
   // dan backoff saat error.
@@ -240,7 +248,10 @@ export function StepReview({
     try {
       const csrf = await withSession((token) => Promise.resolve(token));
       // Quote baru tepat sebelum membuat reservasi; total bisa berubah.
-      const fresh = await createQuote(buildQuoteInput(draft, config), csrf);
+      const fresh = await createQuote(
+        buildQuoteInput(draft, config, pkg.id),
+        csrf,
+      );
       if (
         quote &&
         (fresh.total !== quote.total ||
@@ -302,20 +313,19 @@ export function StepReview({
   }
 
   const phone = normalizePhone(draft.phone);
-  const duration = config.package.durationMinutes / 60;
   const copy = phase ? paymentCopy(phase) : null;
 
   return (
     <>
-      <Steps current="review" />
+      <Steps current="review" packageKind={packageKind} />
       <button
         type="button"
         className={s.back}
-        onClick={() => onEdit("details")}
+        onClick={() => onEdit(isFnb ? "menu" : "details")}
         disabled={busy || !!reservation}
       >
         <ArrowLeftIcon size={18} aria-hidden="true" />
-        Ubah data
+        {isFnb ? "Ubah menu" : "Ubah data"}
       </button>
 
       <div className={s.split}>
@@ -332,18 +342,18 @@ export function StepReview({
             title="Detail reservasi"
             onEdit={() => onEdit("schedule")}
             rows={[
-              ["Paket", `Area meeting · ${duration} jam`],
+              [
+                "Paket",
+                isFnb
+                  ? `F&B · Meeting Room gratis ${duration} jam`
+                  : `Area meeting · ${duration} jam`,
+              ],
               [
                 "Tanggal & jam",
                 `${shortDate(draft.date)} · ${timeRange(draft.start ?? 8, duration)}`,
               ],
               ["Jumlah tamu", `${draft.guests} orang`],
               ["Susunan meja", draft.layout],
-              [
-                "Ruang",
-                config.roomPreferences.find((r) => r.id === draft.room)
-                  ?.label ?? draft.room,
-              ],
             ]}
           />
           <ReviewCard
@@ -361,27 +371,30 @@ export function StepReview({
           />
           <ReviewCard
             title="Menu"
-            onEdit={() => onEdit("details")}
-            rows={[
-              [
-                "Platter",
-                draft.platters > 0 ? `${draft.platters} piring` : "—",
-              ],
-              ["Minuman", quote ? listLabel(pickedLines(quote, "drink")) : "—"],
-              ...(quote && pickedLines(quote, "extra").length
-                ? [
-                    ["Tambahan", listLabel(pickedLines(quote, "extra"))] as [
-                      string,
-                      string,
+            onEdit={() => onEdit(isFnb ? "menu" : "details")}
+            rows={
+              isFnb
+                ? ([["Menu", quote ? listLabel(pickedLines(quote, "extra")) : "—"]] as [string, string][])
+                : [
+                    [
+                      "Platter",
+                      draft.platters > 0 ? `${draft.platters} piring` : "—",
                     ],
+                    ["Minuman", quote ? listLabel(pickedLines(quote, "drink")) : "—"],
+                    ...(quote && pickedLines(quote, "extra").length
+                      ? [
+                          ["Tambahan", listLabel(pickedLines(quote, "extra"))] as [
+                            string,
+                            string,
+                          ],
+                        ]
+                      : []),
+                    ...(draft.notes.trim()
+                      ? [["Catatan", draft.notes.trim()] as [string, string]]
+                      : []),
                   ]
-                : []),
-              ...(draft.notes.trim()
-                ? [["Catatan", draft.notes.trim()] as [string, string]]
-                : []),
-            ]}
+            }
           />
-          <p className={s.small}>{longDate(draft.date)}</p>
         </div>
 
         <aside className={s.card} aria-label="Pembayaran">
@@ -390,12 +403,22 @@ export function StepReview({
               <p className={s.eyebrow}>RINCIAN BIAYA</p>
               {quote ? (
                 <PriceLines
-                  packageLabel={`Paket area meeting · ${duration} jam`}
-                  packagePrice={config.package.price}
-                  includedLabel={`${config.package.includedDrinks} minuman · ${config.package.includedPlatters} platter`}
+                  packageLabel={
+                    isFnb
+                      ? `Meeting Room · ${duration} jam`
+                      : `Paket area meeting · ${duration} jam`
+                  }
+                  packagePrice={pkg.price}
+                  packagePriceLabel={isFnb ? "Gratis" : formatIDR(pkg.price)}
+                  includedLabel={
+                    isFnb
+                      ? "Min. belanja"
+                      : `${pkg.includedDrinks} minuman · ${pkg.includedPlatters} platter`
+                  }
+                  includedValue={isFnb ? formatIDR(pkg.minSpend) : "Termasuk"}
                   items={quote.items}
                   total={quote.total}
-                  totalLabel="Total"
+                  totalLabel={isFnb ? "Total menu" : "Total"}
                 />
               ) : quoteError ? (
                 <p className={s.errorText} role="alert">
@@ -426,7 +449,9 @@ export function StepReview({
               >
                 {busy
                   ? "Menyiapkan pembayaran…"
-                  : "Konfirmasi & bayar via QRIS"}
+                  : isFnb
+                    ? "Konfirmasi & bayar menu via QRIS"
+                    : "Konfirmasi & bayar via QRIS"}
               </button>
               {error && (
                 <p className={s.errorText} role="alert">

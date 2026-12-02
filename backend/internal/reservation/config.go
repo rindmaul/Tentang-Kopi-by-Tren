@@ -6,8 +6,16 @@ import (
 	"time"
 )
 
-// PackageID adalah satu-satunya paket reservasi pada rilis ini.
-const PackageID = "meeting-room-2-jam"
+// Paket reservasi yang tersedia.
+const (
+	// PackageID adalah paket meeting room berbayar (Rp500.000, 2 jam).
+	PackageID = "meeting-room-2-jam"
+	// FNBPackageID adalah paket F&B: belanja menu minimal Rp1.250.000
+	// mendapat meeting room gratis selama 2 jam.
+	FNBPackageID = "meeting-room-fnb-1250"
+	// FNBPackageMinSpend adalah ambang belanja F&B untuk paket gratis ruang.
+	FNBPackageMinSpend int64 = 1_250_000
+)
 
 // Package adalah snapshot paket reservasi beserta revisinya.
 type Package struct {
@@ -18,8 +26,14 @@ type Package struct {
 	MaxGuests        int
 	IncludedDrinks   int
 	IncludedPlatters int
-	Revision         int64
+	// MinSpend > 0 menandai paket F&B: tidak ada harga ruang, tetapi tamu
+	// wajib membeli menu minimal sebesar nilai ini.
+	MinSpend int64
+	Revision int64
 }
+
+// IsFoodPackage melaporkan apakah paket memakai aturan belanja F&B.
+func (p Package) IsFoodPackage() bool { return p.MinSpend > 0 }
 
 // Hours adalah jam buka satu hari ISO (Senin=1 ... Minggu=7).
 type Hours struct {
@@ -55,9 +69,12 @@ func (i Item) HasDeterminatePrice() bool { return i.MaxPrice == nil }
 
 // Config adalah seluruh konfigurasi reservasi yang dibaca dari database.
 type Config struct {
-	Revision       int64
-	Timezone       string
-	Package        Package
+	Revision int64
+	Timezone string
+	// Package adalah paket default untuk kompatibilitas klien lama.
+	Package Package
+	// Packages berisi seluruh paket aktif yang bisa dipilih tamu.
+	Packages       map[string]Package
 	OpeningHours   []Hours
 	Options        map[string][]Option
 	Items          map[string]Item
@@ -67,6 +84,38 @@ type Config struct {
 	ResourceID     string
 	ResourceLabel  string
 	Location       *time.Location
+}
+
+// PackageByID memilih paket berdasarkan id. ID kosong berarti paket default.
+func (c Config) PackageByID(id string) (Package, bool) {
+	if id == "" {
+		if c.Package.ID == "" {
+			return Package{}, false
+		}
+		return c.Package, true
+	}
+	if pkg, ok := c.Packages[id]; ok {
+		return pkg, true
+	}
+	return Package{}, false
+}
+
+// SortedPackages mengembalikan paket dengan paket default lebih dulu.
+func (c Config) SortedPackages() []Package {
+	out := make([]Package, 0, len(c.Packages))
+	for _, pkg := range c.Packages {
+		out = append(out, pkg)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].ID == PackageID {
+			return true
+		}
+		if out[j].ID == PackageID {
+			return false
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
 }
 
 // OptionByID mencari pilihan berdasarkan jenis dan id.
@@ -101,6 +150,11 @@ type Slot struct {
 // selesai paling lambat saat tutup. Reservasi bersambung (10:00-12:00 lalu
 // 12:00-14:00) sah karena akhir satu slot sama dengan awal slot berikutnya.
 func (c Config) ValidateSlot(date time.Time, startHour int, now time.Time) (Slot, error) {
+	return c.ValidateSlotFor(c.Package, date, startHour, now)
+}
+
+// ValidateSlotFor memeriksa slot memakai durasi paket tertentu.
+func (c Config) ValidateSlotFor(pkg Package, date time.Time, startHour int, now time.Time) (Slot, error) {
 	loc := c.Location
 	if loc == nil {
 		var err error
@@ -132,13 +186,13 @@ func (c Config) ValidateSlot(date time.Time, startHour int, now time.Time) (Slot
 	start := time.Date(day.Year(), day.Month(), day.Day(), startHour, 0, 0, 0, loc)
 	opensAt := time.Date(day.Year(), day.Month(), day.Day(), openHour, openMinute, 0, 0, loc)
 	closesAt := time.Date(day.Year(), day.Month(), day.Day(), closeHour, closeMinute, 0, 0, loc)
-	end := start.Add(time.Duration(c.Package.DurationMinutes) * time.Minute)
+	end := start.Add(time.Duration(pkg.DurationMinutes) * time.Minute)
 
 	if start.Before(opensAt) {
 		return Slot{}, fmt.Errorf("jam mulai paling awal %s", hours.Open)
 	}
 	if end.After(closesAt) {
-		return Slot{}, fmt.Errorf("reservasi %d menit harus selesai paling lambat %s", c.Package.DurationMinutes, hours.Close)
+		return Slot{}, fmt.Errorf("reservasi %d menit harus selesai paling lambat %s", pkg.DurationMinutes, hours.Close)
 	}
 	return Slot{Start: start, End: end}, nil
 }

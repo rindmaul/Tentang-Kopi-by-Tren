@@ -26,6 +26,16 @@ type packageDTO struct {
 	MaxGuests        int    `json:"maxGuests"`
 	IncludedDrinks   int    `json:"includedDrinks"`
 	IncludedPlatters int    `json:"includedPlatters"`
+	MinSpend         int64  `json:"minSpend"`
+}
+
+func packageToDTO(p reservation.Package) packageDTO {
+	return packageDTO{
+		ID: p.ID, Price: p.Price, Currency: p.Currency,
+		DurationMinutes: p.DurationMinutes, MaxGuests: p.MaxGuests,
+		IncludedDrinks: p.IncludedDrinks, IncludedPlatters: p.IncludedPlatters,
+		MinSpend: p.MinSpend,
+	}
 }
 
 type choiceGroupDTO struct {
@@ -44,6 +54,7 @@ type reservationConfigResponse struct {
 	Revision        int64               `json:"revision"`
 	Timezone        string              `json:"timezone"`
 	Package         packageDTO          `json:"package"`
+	Packages        []packageDTO        `json:"packages"`
 	OpeningHours    []hoursDTO          `json:"openingHours"`
 	RoomPreferences []choiceGroupDTO    `json:"roomPreferences"`
 	TableLayouts    []choiceGroupDTO    `json:"tableLayouts"`
@@ -80,6 +91,7 @@ type selectionDTO struct {
 }
 
 type quoteRequestDTO struct {
+	PackageID       string         `json:"packageId,omitempty"`
 	Date            string         `json:"date"`
 	StartHour       int            `json:"startHour"`
 	RoomPreference  string         `json:"roomPreference"`
@@ -234,7 +246,8 @@ func (h *Handler) writeReservationError(w http.ResponseWriter, r *http.Request, 
 
 func (d quoteRequestDTO) toDomain() reservation.Request {
 	req := reservation.Request{
-		Date: d.Date, StartHour: d.StartHour, RoomPreference: d.RoomPreference,
+		PackageID: d.PackageID,
+		Date:      d.Date, StartHour: d.StartHour, RoomPreference: d.RoomPreference,
 		GuestCount: d.GuestCount, TableLayout: d.TableLayout, Purpose: d.Purpose,
 		Notes: d.Notes, PlatterQuantity: d.PlatterQuantity,
 		Customer: reservation.Customer{
@@ -257,12 +270,8 @@ func quoteToDTO(q reservation.Quote) quoteResponse {
 		ConfigurationRevision: q.ConfigRevision,
 		Resource:              resourceDTO{ID: q.ResourceID, Label: q.ResourceLabel},
 		StartAt:               q.Start.UTC().Format(time.RFC3339), EndAt: q.End.UTC().Format(time.RFC3339),
-		Package: packageDTO{
-			ID: q.Package.ID, Price: q.Package.Price, Currency: q.Package.Currency,
-			DurationMinutes: q.Package.DurationMinutes, MaxGuests: q.Package.MaxGuests,
-			IncludedDrinks: q.Package.IncludedDrinks, IncludedPlatters: q.Package.IncludedPlatters,
-		},
-		Items: make([]quoteItemDTO, 0, len(q.Lines)), Total: q.Total, Currency: q.Currency,
+		Package: packageToDTO(q.Package),
+		Items:   make([]quoteItemDTO, 0, len(q.Lines)), Total: q.Total, Currency: q.Currency,
 	}
 	for _, l := range q.Lines {
 		out.Items = append(out.Items, quoteItemDTO{
@@ -277,11 +286,7 @@ func quoteToDTO(q reservation.Quote) quoteResponse {
 func configResponse(cfg reservation.Config) reservationConfigResponse {
 	resp := reservationConfigResponse{
 		Revision: cfg.Revision, Timezone: cfg.Timezone,
-		Package: packageDTO{
-			ID: cfg.Package.ID, Price: cfg.Package.Price, Currency: cfg.Package.Currency,
-			DurationMinutes: cfg.Package.DurationMinutes, MaxGuests: cfg.Package.MaxGuests,
-			IncludedDrinks: cfg.Package.IncludedDrinks, IncludedPlatters: cfg.Package.IncludedPlatters,
-		},
+		Package:         packageToDTO(cfg.Package),
 		RoomPreferences: optionGroups(cfg, "room_preference"),
 		TableLayouts:    optionGroups(cfg, "table_layout"),
 		Purposes:        optionGroups(cfg, "purpose"),
@@ -302,6 +307,11 @@ func configResponse(cfg reservation.Config) reservationConfigResponse {
 	}
 	if resp.OpeningHours == nil {
 		resp.OpeningHours = []hoursDTO{}
+	}
+	packages := cfg.SortedPackages()
+	resp.Packages = make([]packageDTO, 0, len(packages))
+	for _, pkg := range packages {
+		resp.Packages = append(resp.Packages, packageToDTO(pkg))
 	}
 	return resp
 }

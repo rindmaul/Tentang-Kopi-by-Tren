@@ -245,28 +245,25 @@ Alur ada di `src/app/meeting-room/reservasi/`:
 
 | File | Tanggung jawab |
 |---|---|
-| `page.tsx` | Shell halaman, metadata, font Plus Jakarta Sans, `<noscript>` |
-| `ReservationFlow.tsx` | State machine `schedule → details → review → done`, restore tiket via `useSyncExternalStore`, restart, kirim notifikasi setelah bayar |
+| `page.tsx` | Shell halaman, metadata, font Plus Jakarta Sans, `<noscript>`, baca `searchParams.paket` → `initialPackageId` |
+| `ReservationFlow.tsx` | State machine paket-aware: paket default `meeting-room-2-jam` → `schedule → details → review → done`; paket F&B (`?paket=fnb`) → `schedule → details → menu → review → done`; restore tiket via `useSyncExternalStore`, restart, kirim notifikasi setelah bayar |
 | `booking.ts` | Tipe `Draft`/`Booking`, email, token, helper tanggal, harga, validasi, `calendarFile`, localStorage |
-| `StepSchedule.tsx` | Info paket, fasilitas, ketentuan, kalender, pilihan jam |
-| `StepDetails.tsx` | Form data pemesan + email, platter, minuman, menu tambahan, ringkasan |
-| `StepReview.tsx` | Tinjauan, ketentuan, QRIS dummy, timer, simulasi bayar |
+| `StepSchedule.tsx` | Info paket (termasuk kartu F&B: Meeting Room Gratis + min. belanja Rp1.250.000), fasilitas, ketentuan, kalender, pilihan jam, refresh 30 detik, slot cleared bila dibooked |
+| `StepDetails.tsx` | Form data pemesan + layout, opsional platter/minuman/menu tambahan; untuk F&B hanya data pemesan + tombol “Lanjut pilih menu” |
+| `StepMenu.tsx` | BARU: pemilihan menu F&B bebas dari 6 kategori via tabs/picker, subtotal, progress min. belanja, validasi min. Rp1.250.000 |
+| `StepReview.tsx` | Tinjauan, checkbox, quote server dengan `packageId`, QRIS, timer, simulasi bayar, kartu review berisi tanggal & jam |
 | `StepDone.tsx` | E-ticket, QR check-in, status email, kalender, share, unduh PNG, kirim WhatsApp, kontak admin |
 | `parts.tsx` | `Steps`, `Calendar`, `Picker`, `GroupTabs`, `PriceLines` |
 | `reservasi.module.css` | Styling halaman reservasi |
 
-Konfigurasi paket saat ini di `src/content/reservation.ts`:
+Konfigurasi paket saat ini (backend `backend/internal/reservation/config.go` + `seed`):
 
 ```ts
-floor: 3
-price: 500_000
-hours: 2
-platters: 3
-drinks: 5
-maxGuests: 25
-paymentMinutes: 15
-maxExtraPerItem: 20
+meeting-room-2-jam:      { price: 500_000, hours: 2, platters: 3, drinks: 5, maxGuests: 25, minSpend: 0 }
+meeting-room-fnb-1250:   { price: 0,      hours: 2, platters: 0,  drinks: 0,  maxGuests: 25, minSpend: 1_250_000 }
 ```
+
+Backend sekarang mengembalikan `packages[]` + `package` di `/v1/reservation-config`, `packageId` di `POST /v1/reservation-quotes`, `minSpend` di `PackageSnapshot`, dan query `packageId` di `/v1/availability`. Migration `000010_package_min_spend.up.sql` menambah kolom `min_spend` di `reservation_packages`. Seeder (`backend/internal/seed/seed.go`) meng-insert kedua paket. `go test ./...` PASS, `go build ./...` PASS, `tsc --noEmit`, `eslint`, `next build` PASS.
 
 #### Langkah 1 — Jadwal
 
@@ -276,7 +273,7 @@ maxExtraPerItem: 20
 - Ketentuan saat ini:
   - reservasi H-1, maksimal 60 hari,
   - durasi 2 jam untuk maksimal 25 orang,
-  - penambahan 1 jam dikenakan **Rp50.000**,
+  - penambahan 1 jam dikenakan **Rp75.000** dan dibayar di tempat,
   - menu tambahan dihitung sesuai harga menu.
 - Catatan: aturan tambahan jam **baru berupa teks**; belum ada pemilih durasi tambahan atau perhitungan biaya otomatis di total.
 
@@ -289,13 +286,33 @@ maxExtraPerItem: 20
 - Keperluan dari daftar `purposes`.
 - Jumlah tamu 1–25.
 - Susunan meja: Latter U, Boardroom, Parallel, Classroom.
-- Ruang: indoor/outdoor.
-- Platter: maksimal 3 piring; tiap piring berisi 4 camilan.
+- Ruang: indoor/outdoor; tidak dipilih tamu (backend memakai area indoor).
+- Platter: maksimal 3 piring; tiap piring berisi 4 camilan (paket Rp500.000 saja).
 - Makanan berat tidak lagi dipilih terpisah; `riceOptions` dan `riceMin` sudah dihapus.
-- Minuman: **tepat 5** dari Ice Coffee, Hot Drinks, Non Coffee.
-- Menu tambahan opsional dari 6 kategori, maksimal 20 per item.
+- Minuman: **tepat 5** dari Ice Coffee, Hot Drinks, Non Coffee (paket Rp500.000 saja).
+- Menu tambahan opsional dari 6 kategori, maksimal 20 per item (paket F&B).
 - Total = harga paket + seluruh menu tambahan.
-- Validasi dilakukan di `validateDetails` (`booking.ts`).
+- Validasi dilakukan di `validateDetails` (`booking.ts`); untuk paket F&B skip platter/minuman dan validasi min. belanja Rp1.250.000 dilakukan di `StepMenu`.
+
+#### Langkah 3 — Review & bayar
+
+- Kartu tinjauan dengan tombol “Ubah”.
+- Kartu menu pada paket F&B menampilkan subtotal menu + total; tombol “Ubah” kembali ke `menu`/`details`.
+- Pada paket F&B, tanggal & jam **masuk ke kartu tinjauan** (`StepReview`) alih-alih lewat langkah jadwal.
+- Checkbox persetujuan.
+- QRIS dummy 15 menit, kode reservasi format `TK-MMDD-XXX`.
+- Tombol “Saya sudah bayar” mensimulasikan verifikasi 1,2 detik.
+- `paidAt` disimpan ke booking.
+- Setelah bayar, `POST /api/reservasi` dipanggil untuk:
+  - mengirim bukti reservasi ke email pelanggan via Resend (`RESEND_API_KEY`, `RESERVASI_EMAIL_FROM`),
+  - mengirim notifikasi ke WhatsApp admin via Fonnte (`FONNTE_TOKEN`, nomor dari `site.whatsappNumber`).
+- Jika env belum diisi, API mengembalikan `skipped`; UI menampilkan status yang sesuai.
+
+#### Langkah 4 — Reservasi terkonfirmasi
+
+- QR check-in dummy.
+- Kode reservasi.
+- Ringkasan jadwal, tempat, tamu, menu, total. Pada paket F&B: ringkasan paket “Meeting Room Gratis”, subtotal menu, total dibayar menu.
 
 #### Langkah 3 — Review & bayar
 
@@ -411,6 +428,32 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 ---
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
+
+### Perbaikan cepat UI/Tampilan — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
+
+- **Permintaan user:** kerjakan step-by-step mulai no 1.
+- Navbar: “Tentang Kopi” (desktop + dropdown trigger) kini → `/#tentang-kopi`; anchor `id="tentang-kopi"` di `CoffeeJourney` + effect scroll ke ujung pinned section (`#kopi` 430svh) + `scroll-margin-top`.
+- Back button: menu → `/#menu`; meeting-room detail → `/#meeting-room`; galeri → `/#space` (label “Kembali”).
+- Galeri: `TrenBackground` menerima `showGlobe={false}`; intro padding-top 108px (mobile 96).
+- Meeting room: `.heroContent` kini `justify-items:start` + `text-align:left`; back link kuning ditambahkan.
+- Landing: storefront pakai `public/images/ruko-tentang-kopi.png` (1672×941) via `next/image width/height`, CSS tanpa crop (`width:100%; height:auto`), `aspect-ratio: 16/7` dihapus.
+
+### Paket F&B gratis 2 jam + alur pilih menu — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
+
+- **Permintaan user:** paket meeting room **Rp500.000** (2 jam, 5 minuman, 3 platter) tetap; paket baru **F&B**: belanja menu **min. Rp1.250.000** → Meeting Room **gratis 2 jam** lengkap karaoke + Smart TV; menu bebas dipilih, tanpa paket tetap.
+- Backend (`backend/internal/reservation`, `internal/httpapi`, `internal/seed`, `migrations/000010_package_min_spend`):
+  - `Package.MinSpend`, `Config.Packages`, `Config.PackageByID`, `Config.SortedPackages`, `Config.ValidateSlotFor`.
+  - `PackageID = meeting-room-2-jam`, `FNBPackageID = meeting-room-fnb-1250`, `FNBPackageMinSpend = 1_250_000`.
+  - `POST /v1/reservation-quotes` menerima `packageId`; `GET /v1/availability?packageId=`; `GET /v1/reservation-config` mengembalikan `packages[]`.
+  - `Build` memilih paket, untuk F&B tidak menuntut platter/minuman dan memvalidasi `total >= minSpend` (field error `extras`).
+  - Snapshot `package_snapshot` JSON menyertakan `minSpend`.
+- Frontend (`src/app/meeting-room/reservasi`, `src/lib/reservation-client.ts`, `src/lib/api-types.ts` via `npm run api:types`):
+  - `?paket=fnb` → langkah `schedule → details → menu → review → done`; default → `schedule → details → review → done`.
+  - `StepMenu` (BARU): tabs kategori menu + picker (price per item, max 20 per item), subtotal, progress bar menutup 100%, tombol lanjut diblokir sementara (error `showError`).
+  - `StepDetails` untuk F&B hanya form data pemesan + layout + tombol “Lanjut pilih menu”.
+  - `StepReview` kartu menu paket F&B: package row “Meeting Room · 2 jam” Rp0 → “Gratis”; min. belanja Rp1.250.000; total = subtotal menu.
+  - `StepDone`: `packageLine` paket F&B = “Paket F&B · Meeting Room gratis 2 jam”.
+- QA lokal: `go build ./...`, `go test ./...`, `npx tsc --noEmit`, `npx eslint src`, `npm run build` **PASS**.
 
 ### Redesain halaman `/menu` diterapkan — 17 November 2026 (branch `desain/redesain-menu`; di-commit dan di-rebase ke `origin/main` `76faf78` 19 November 2026)
 
@@ -652,6 +695,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 11. Warna teks ilustrasi di `tren-chapter.module.css` dinaikkan kontrasnya (`#6b6252` → `#8a806e`) agar lolos axe color-contrast.
 12. Build produksi sekarang **PASS**; sebelumnya gagal karena native module `lightningcss` belum terbaca di environment ini.
 13. **Redesain beranda bawah (1 Nov 2026)** — lihat 5.1. Label CTA menjadi “Lihat Menu Lengkap” agar test e2e `/^Lihat Menu/` tetap cocok. Semua section baru berlatar gelap; header hanya membaca `data-nav-surface="light"`, jadi tidak perlu atribut tambahan.
+14. **Overtime dinaikkan menjadi Rp75.000 per jam (2 Des 2026)** — dari status lama item 2 (`Rp50.000`), teks ketentuan diperbarui; pembayaran tetap di tempat dan tidak ada pilihan durasi online. Catatan: `StepSchedule` sekarang menampilkan Rp75.000/jam dan `StepDone`/review konsisten.
 
 ---
 
@@ -661,16 +705,15 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 
 ### Tinggi
 
-1. **Belum ada backend penyimpanan / slot tidak diblokir**
-   - Booking hanya di `localStorage`; menghapus storage menghilangkan riwayat.
-   - Slot yang sudah dibayar tidak diblokir, jadi dua orang bisa memesan waktu yang sama.
-   - Email/WhatsApp sekarang dikirim lewat `/api/reservasi`, tetapi jika env belum diisi hasilnya `skipped`.
-   - Saran: integrasi database/backend dan cek ketersediaan slot jika ingin produksi.
+1. **Backend penyimpanan / slot tidak diblokir — SELESAI dikerjakan, belum diverifikasi runtime penuh**
+   - Booking kini memakai backend Go (`meeting-room-2-jam` + paket F&B `meeting-room-fnb-1250`, migration `000010_package_min_spend`, `resource_claims_tanpa_tumpang_tindih`, `BusyIntervals`).
+   - Slot tidak bisa dobel karena claim atomic saat `POST /v1/reservations`; UI refresh availability tiap 30 detik.
+   - Status sesi sebelumnya (localStorage-only) adalah **riwayat** sebelum integrasi backend.
 
-2. **Biaya penambahan jam belum diimplementasikan**
-   - Baru berupa teks ketentuan.
-   - Tidak ada pilihan durasi tambahan, tidak ada penambahan total, tidak ada perubahan `DTEND` kalender.
-   - Saran: tambahkan field `extraHours` di draft/booking, hitung `hours + extraHours`, dan masukkan ke total serta `calendarFile`.
+2. **Biaya penambahan jam (overtime) — kini Rp75.000/jam, masih teks + pembayaran di tempat**
+   - Perubahan user: overtime **Rp75.000 per jam** (dari catatan lama **Rp50.000**), dibayar di tempat, tidak ada online payment.
+   - Implementasi: ditulis di `StepSchedule` ketentuan + teks review/ticket.
+   - Status sesi sebelumnya (teks Rp50.000) adalah **riwayat**.
 
 3. **API notifikasi publik belum punya auth/rate limit**
    - `POST /api/reservasi` memvalidasi payload, tetapi siapa pun bisa memanggilnya berulang kali.
