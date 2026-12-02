@@ -203,6 +203,30 @@ Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
 Prasyarat: Go 1.25.7, Node 24, PostgreSQL lokal (skrip menyediakan kluster
 tanpa root di port 55432).
 
+### Satu perintah (semua OS)
+
+> **Status: eksperimental, belum diuji penuh.**
+> Butuh Go 1.25.7 dan PostgreSQL yang bisa ditemukan script. Jika tool
+> tidak ada di PATH, set `GO_BIN` dan `PGBIN` ke lokasi instalasi.
+> Script memakai kluster PostgreSQL sendiri — Windows:
+> `%LOCALAPPDATA%\kopi-pg`, Linux/macOS: `~/.local/share/kopi-pg` — bukan
+> otomatis memakai kluster PostgreSQL lain yang sudah ada. Gunakan
+> `--external-db` dengan `DATABASE_URL`, atau set `KOPI_PGDATA`, jika ingin
+> memakai database yang sudah berjalan. Pastikan port 55432, 8080, dan 3000
+> bebas; hentikan stack dev lain dulu.
+
+```bash
+npm run dev:all
+```
+
+Skrip `scripts/dev-all.mjs` mendeteksi Windows/macOS/Linux, menemukan Go dan
+PostgreSQL, menyalakan kluster lokal, menjalankan migrasi + seed, lalu
+menjalankan backend API, worker, dan frontend Next.js dengan log berprefiks.
+Opsi: `--skip-db`, `--external-db`, `--skip-migrate`, `--skip-seed`,
+`--skip-frontend`, `--skip-backend`, `--reset-db`, `--stop-db-on-exit`.
+Override lokasi toolchain lewat `GO_BIN`, `PGBIN`, `KOPI_PGDATA`, dll.
+
+
 ```bash
 scripts/dev-db.sh start
 cd backend
