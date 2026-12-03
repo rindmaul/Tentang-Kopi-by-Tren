@@ -451,6 +451,7 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - StepReview: package row F&B → `F&B · Free Meeting Room By TREN ${duration} jam`; StepDone: `Paket F&B · Free Meeting Room By TREN 2 jam`.
 - **Tombol CTA F&B (`src/components/minimum-spend-note.module.css`, `.link`):**
   - `justify-self: start` → `end` (tombol ke sebelah kanan), plus gaya button seperti `.priceCard a` paket Rp500.000: inline-flex, `padding-bottom: 8px`, `border-bottom: 1px solid #d7b35e`, `color: #e1be67`, `font-size: 14px`, `font-weight: 500`.
+- **Bug fix crash paket F&B (3 Des 2026):** error `Uncaught TypeError: Cannot read properties of undefined (reading 'find')` di `selectedPackage` (`src/lib/reservation-client.ts:60`) saat membuka `/meeting-room/reservasi`. Akar: respons `GET /v1/reservation-config` dari backend yang berjalan masih versi lama (belum mengembalikan field `packages[]`). Fix frontend: `config.packages ?? []` + fallback ke `config.package` bila F&B/exact tidak ditemukan. Backend Go sendiri sudah benar (`Packages` + `SortedPackages`, migration `000010_package_min_spend`, seed 2 paket); pastikan backend dijalankan dari build terbaru.
 
 ### Paket F&B gratis 2 jam + alur pilih menu — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
 

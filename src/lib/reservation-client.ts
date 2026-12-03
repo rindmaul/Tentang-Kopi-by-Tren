@@ -56,12 +56,13 @@ export function selectedPackage(
   config: ReservationConfig,
   packageId?: string,
 ): PackageSnapshot {
+  const packages = config.packages ?? [];
   if (packageId === "fnb") {
-    const fnb = config.packages.find((pkg) => pkg.minSpend > 0);
+    const fnb = packages.find((pkg) => pkg.minSpend > 0);
     if (fnb) return fnb;
   }
   if (packageId) {
-    const exact = config.packages.find((pkg) => pkg.id === packageId);
+    const exact = packages.find((pkg) => pkg.id === packageId);
     if (exact) return exact;
   }
   return config.package;
