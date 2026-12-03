@@ -124,18 +124,8 @@ export default async function MeetingRoomPage() {
             <span>Mulai dari</span>
             <strong>Rp500.000</strong>
             <small>untuk 2 jam penggunaan</small>
-            <figure className={s.pricePhoto}>
-              <Image
-                src="/images/meeting-room-platter.jpeg"
-                alt="Platter camilan yang termasuk dalam paket meeting room"
-                width={640}
-                height={480}
-                sizes="(max-width: 767px) 100vw, 320px"
-              />
-              <figcaption>Setiap piring platter berisi 4 camilan.</figcaption>
-            </figure>
             <Link href="/meeting-room/reservasi">
-              Reservasi &amp; bayar via QRIS
+              Reservasi Meeting Room By TREN
             </Link>
           </div>
           <MinimumSpendNote />

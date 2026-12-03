@@ -245,6 +245,24 @@
   border-radius: 20px;
   background: var(--surface);
 }
+.loadNotice {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+  margin: 48px auto;
+  padding: 24px;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.loadNotice h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.15;
+}
+.loadNotice .primary {
+  justify-self: start;
+  text-decoration: none;
+}
 .price {
   display: flex;
   flex-wrap: wrap;
@@ -492,20 +510,6 @@
 .rules li::marker {
   color: var(--gold);
 }
-.packagePhoto {
-  margin: 16px 0 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface-2);
-}
-.packagePhoto img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
 .packagePhotoWide img {
   display: block;
   width: 100%;
@@ -523,12 +527,6 @@
   display: block;
   height: 100%;
   background: var(--gold);
-}
-.packagePhoto figcaption {
-  padding: 10px 12px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
 }
 .slotGrid {
   display: grid;

@@ -122,6 +122,8 @@ type CreateParams struct {
 
 // Availability menghitung slot satu hari dan menandai yang sudah terpakai.
 // packageID kosong berarti paket default; durasi slot mengikuti paket.
+// Slot ditawarkan dalam blok durasi paket (mis. 10.00–12.00, 12.00–14.00)
+// supaya pilihan tidak saling bertabrakan.
 func (s *Service) Availability(ctx context.Context, dateValue, packageID string) (time.Time, []SlotAvailability, error) {
 	cfg, err := s.Config(ctx)
 	if err != nil {
@@ -153,6 +155,10 @@ func (s *Service) Availability(ctx context.Context, dateValue, packageID string)
 	}
 
 	duration := time.Duration(pkg.DurationMinutes) * time.Minute
+	stepHours := (pkg.DurationMinutes + 59) / 60
+	if stepHours < 1 {
+		stepHours = 1
+	}
 	dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, cfg.Location)
 	dayEnd := dayStart.AddDate(0, 0, 1)
 	busy, err := s.Store.BusyIntervals(ctx, cfg.ResourceID, dayStart, dayEnd)
@@ -160,8 +166,8 @@ func (s *Service) Availability(ctx context.Context, dateValue, packageID string)
 		return time.Time{}, nil, err
 	}
 
-	slots := make([]SlotAvailability, 0, closeHour-openHour)
-	for hour := openHour; hour <= closeHour; hour++ {
+	slots := make([]SlotAvailability, 0, (closeHour-openHour)/stepHours+1)
+	for hour := openHour; hour <= closeHour; hour += stepHours {
 		start := time.Date(day.Year(), day.Month(), day.Day(), hour, 0, 0, 0, cfg.Location)
 		end := start.Add(duration)
 		closing := time.Date(day.Year(), day.Month(), day.Day(), closeHour, closeMinute, 0, 0, cfg.Location)

@@ -68,8 +68,8 @@ export function StepMenu({
         <span className={s.rule} aria-hidden="true" />
         <p>
           Menu bersifat bebas — pilih makanan, camilan, minuman, dan tambahan
-          sesuai selera. Belanja minimum {formatIDR(pkg.minSpend)} untuk ruang
-          gratis.
+          sesuai selera. Belanja minimum {formatIDR(pkg.minSpend)} untuk Free
+          Meeting Room By TREN.
         </p>
       </header>
 
@@ -116,7 +116,7 @@ export function StepMenu({
           </p>
           <p className={s.small}>
             {isFnb &&
-              `Min. belanja ${formatIDR(pkg.minSpend)} untuk ruang gratis.`}
+              `Min. belanja ${formatIDR(pkg.minSpend)} untuk Free Meeting Room By TREN.`}
           </p>
           <button type="button" className={s.primary} onClick={onNext}>
             Lanjut ke konfirmasi

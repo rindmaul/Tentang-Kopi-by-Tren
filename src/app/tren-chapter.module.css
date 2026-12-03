@@ -377,31 +377,9 @@
   height: 108px;
   overflow: visible;
   width: min(100%, 118px);
-}
-.globeSphere,
-.globeConnections {
-  fill: none;
-  stroke: #3a2f17;
-  stroke-width: 1.1;
-  transition: stroke 350ms ease;
-}
-.globeConnections {
-  stroke-dasharray: 2 4;
-}
-.globeNodes circle {
-  fill: #0b0a08;
-  stroke: #3a2f17;
-  stroke-width: 1.2;
   transition:
-    fill 300ms ease var(--delay),
-    stroke 300ms ease var(--delay);
-}
-.globeHalo {
-  fill: none;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: opacity 300ms ease var(--delay);
+    transform 350ms ease,
+    filter 350ms ease;
 }
 .calendar {
   border: 1px solid #3a2f17;
@@ -502,24 +480,11 @@
   color: #c9a24b;
   transform: translateY(-5px);
 }
-.benefitCard:hover .globeSphere,
-.benefitCard:focus-visible .globeSphere,
-.benefitCard[data-in-view="true"] .globeSphere,
-.benefitCard:hover .globeConnections,
-.benefitCard:focus-visible .globeConnections,
-.benefitCard[data-in-view="true"] .globeConnections {
-  stroke: #c9a24b;
-}
-.benefitCard:hover .globeNodes circle,
-.benefitCard:focus-visible .globeNodes circle,
-.benefitCard[data-in-view="true"] .globeNodes circle {
-  fill: #c9a24b;
-  stroke: #c9a24b;
-}
-.benefitCard:hover .globeHalo,
-.benefitCard:focus-visible .globeHalo,
-.benefitCard[data-in-view="true"] .globeHalo {
-  opacity: 0.35;
+.benefitCard:hover .communityGlobe,
+.benefitCard:focus-visible .communityGlobe,
+.benefitCard[data-in-view="true"] .communityGlobe {
+  filter: brightness(1.12);
+  transform: scale(1.04);
 }
 .benefitCard:hover .calendar,
 .benefitCard:focus-visible .calendar,

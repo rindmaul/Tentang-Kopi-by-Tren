@@ -60,6 +60,13 @@ export function StepSchedule({
   const duration = pkg.durationMinutes / 60;
   const isFnb = packageKind === "fnb";
   const selectedMissing = showError && draft.start === null;
+  // Backend baru sudah mengirim blok durasi paket. Filter ini menjaga tampilan
+  // tetap rapi bila server lama masih mengirim slot per jam.
+  const blockStep = Math.max(1, Math.round(duration));
+  const firstSlot = slots?.[0]?.startHour ?? 0;
+  const visibleSlots =
+    slots?.filter((slot) => (slot.startHour - firstSlot) % blockStep === 0) ??
+    null;
 
   return (
     <>
@@ -98,7 +105,7 @@ export function StepSchedule({
             <p className={s.info} role="alert">
               {slotsError}
             </p>
-          ) : !slots || slots.length === 0 ? (
+          ) : !visibleSlots || visibleSlots.length === 0 ? (
             <p className={s.info} role="alert">
               Tidak ada jam tersedia pada tanggal ini.
             </p>
@@ -117,7 +124,7 @@ export function StepSchedule({
                 {slotsLoading ? "Memperbarui…" : "Perbarui jadwal"}
               </button>
               <div className={s.slotGrid}>
-                {slots.map((slot) => (
+                {visibleSlots.map((slot) => (
                   <button
                     key={slot.startHour}
                     type="button"
@@ -174,8 +181,8 @@ export function StepSchedule({
             <>
               <p className={s.eyebrow}>PAKET F&amp;B</p>
               <p className={s.grandTotal}>
-                <span>Meeting Room</span>
-                <strong>Gratis</strong>
+                <span>Free Meeting Room</span>
+                <strong>By TREN</strong>
               </p>
               <p className={s.small}>
                 Dengan belanja menu <strong>{formatIDR(pkg.minSpend)}</strong>.
@@ -206,7 +213,7 @@ export function StepSchedule({
                   height={360}
                   sizes="(max-width: 960px) 100vw, 320px"
                 />
-                <figcaption>Konfirmasi minimum Rp1.250.000 untuk ruang gratis.</figcaption>
+                <figcaption>Free Meeting Room By TREN · min. belanja Rp1.250.000.</figcaption>
               </figure>
             </>
           ) : (
@@ -234,16 +241,6 @@ export function StepSchedule({
                   {pkg.includedPlatters} platter
                 </li>
               </ul>
-              <figure className={s.packagePhoto}>
-                <Image
-                  src="/images/meeting-room-platter.jpeg"
-                  alt="Platter camilan yang termasuk dalam paket meeting room"
-                  width={640}
-                  height={480}
-                  sizes="(max-width: 960px) 100vw, 320px"
-                />
-                <figcaption>Setiap piring platter berisi 4 camilan.</figcaption>
-              </figure>
             </>
           )}
           {draft.date && (

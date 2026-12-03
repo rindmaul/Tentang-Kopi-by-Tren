@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
+import { CommunityGlobe } from "@/components/CommunityGlobe";
 import { MeetingRoomTeaser } from "@/components/MeetingRoomTeaser";
 import s from "../app/tren-chapter.module.css";
 const benefits = [
@@ -100,51 +101,6 @@ function RewardIllustration() {
   );
 }
 
-function CommunityIllustration() {
-  return (
-    <svg className={s.communityGlobe} viewBox="0 0 120 120" aria-hidden="true">
-      <g className={s.globeSphere}>
-        <circle cx="60" cy="60" r="34" />
-        <ellipse cx="60" cy="60" rx="12" ry="34" />
-        <ellipse cx="60" cy="60" rx="24" ry="34" />
-        <path d="M28.8 47Q60 54 91.2 47" />
-        <path d="M26 60h68" />
-        <path d="M28.8 73Q60 66 91.2 73" />
-      </g>
-      <g className={s.globeConnections}>
-        <path d="M36 68Q60 38 84 52" />
-        <path d="M36 68Q52 86 72 78" />
-        <path d="M60 30Q44 50 36 68" />
-        <path d="M60 80Q76 92 84 52" />
-        <path d="M34 62Q60 44 86 62" />
-      </g>
-      <g className={s.globeNodes}>
-        {[
-          [60, 30, 4],
-          [36, 68, 3.6],
-          [84, 52, 3.6],
-          [72, 78, 3],
-          [60, 80, 3.8],
-          [34, 62, 3],
-          [86, 62, 3],
-        ].map(([cx, cy, r], index) => (
-          <g
-            key={`${cx}-${cy}`}
-            style={
-              {
-                "--delay": `${index * 220}ms`,
-              } as React.CSSProperties
-            }
-          >
-            <circle className={s.globeHalo} cx={cx} cy={cy} r={r + 5} />
-            <circle cx={cx} cy={cy} r={r} />
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 function CalendarIllustration() {
   const selected = new Set([3, 5, 9, 12, 16, 19, 23]);
   let selectedIndex = 0;
@@ -192,7 +148,7 @@ function BenefitIllustration({ name }: { name: IllustrationName }) {
   if (name === "income") return <IncomeIllustration />;
   if (name === "payment") return <PaymentIllustration />;
   if (name === "reward") return <RewardIllustration />;
-  if (name === "community") return <CommunityIllustration />;
+  if (name === "community") return <CommunityGlobe className={s.communityGlobe} />;
   if (name === "calendar") return <CalendarIllustration />;
   return <SupportIllustration />;
 }

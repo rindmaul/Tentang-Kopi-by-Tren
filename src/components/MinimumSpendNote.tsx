@@ -8,7 +8,7 @@ type MinimumSpendNoteProps = {
 };
 
 export function MinimumSpendNote({
-  href = "/meeting-room/reservasi?paket=fnb",
+  href = "/meeting-room/reservasi-fnb",
   ctaLabel = "Reservasi paket F&B",
   className,
 }: MinimumSpendNoteProps) {
@@ -23,8 +23,8 @@ export function MinimumSpendNote({
         TREN.
       </p>
       <p className={s.copy}>
-        Gratis ruang selama 2 jam lengkap dengan karaoke dan Smart TV untuk
-        presentasi. Menu bebas dipilih sesuai selera.
+        Free Meeting Room By TREN selama 2 jam, lengkap dengan karaoke dan Smart
+        TV untuk presentasi. Menu bebas dipilih sesuai selera.
       </p>
       <Link className={s.link} href={href}>
         {ctaLabel}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   AvailabilitySlot,
   Reservation,
@@ -93,6 +94,8 @@ export function ReservationFlow({
     ? selectedPackage(config, packageId)
     : null;
   const activePackageId = activePackage?.id ?? "";
+  const wantsFnb =
+    packageId === "fnb" || packageId === "meeting-room-fnb-1250";
 
   // Muat konfigurasi, katalog, dan situs dari server; pulihkan draft dan
   // reservasi yang masih berjalan.
@@ -217,7 +220,11 @@ export function ReservationFlow({
     clearDraft();
     clearReservationID();
     try {
-      const query = activePackage && activePackage.minSpend > 0 ? "?paket=fnb" : "";
+      const isFnbRoute = window.location.pathname.includes("/reservasi-fnb");
+      const query =
+        activePackage && activePackage.minSpend > 0 && !isFnbRoute
+          ? "?paket=fnb"
+          : "";
       window.history.replaceState(
         null,
         "",
@@ -240,7 +247,29 @@ export function ReservationFlow({
       </p>
     );
   }
-  if (!config || !catalog || !activePackage) {
+  if (!config || !catalog) {
+    return (
+      <p className={s.info} role="status">
+        Memuat konfigurasi reservasi…
+      </p>
+    );
+  }
+  if (wantsFnb && !(config.packages ?? []).some((pkg) => pkg.minSpend > 0)) {
+    return (
+      <div className={s.loadNotice} role="alert">
+        <p className={s.eyebrow}>PAKET F&amp;B</p>
+        <h1>Paket F&amp;B belum tersedia di server</h1>
+        <p className={s.errorText}>
+          Server reservasi belum mengirim data paket F&amp;B. Pastikan backend
+          sudah diperbarui dan di-restart, lalu muat ulang halaman ini.
+        </p>
+        <Link className={s.primary} href="/meeting-room">
+          Kembali ke Meeting Room
+        </Link>
+      </div>
+    );
+  }
+  if (!activePackage) {
     return (
       <p className={s.info} role="status">
         Memuat konfigurasi reservasi…
