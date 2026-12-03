@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **19 November 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **3 Desember 2026**.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -437,6 +437,20 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 - Galeri: `TrenBackground` menerima `showGlobe={false}`; intro padding-top 108px (mobile 96).
 - Meeting room: `.heroContent` kini `justify-items:start` + `text-align:left`; back link kuning ditambahkan.
 - Landing: storefront pakai `public/images/ruko-tentang-kopi.png` (1672×941) via `next/image width/height`, CSS tanpa crop (`width:100%; height:auto`), `aspect-ratio: 16/7` dihapus.
+
+### Penyesuaian visual globe + teks/tataletak paket F&B — 3 Des 2026 (SELESAI)
+
+- **Permintaan user:** (a) ubah visual globe di section GROW dari “roda berputar” ke jaringan 3D mengitari globe; (b) cek kembali fitur paket Rp1.250.000 + ubah size/tataletak teks “Belanja menu min. Rp1.250.000, Meeting Room gratis.” + ganti teks “Meeting Room gratis” menjadi “Free Meeting Room By TREN”; (c) tata letak tombol link ke halaman baru pada teks “Reservasi paket F&B” → ke sebelah kanan dengan button kuning mengikuti gaya contoh paket Rp500.000.
+- **Visual globe (`src/components/TrenPartnership.tsx`, `src/app/tren-chapter.module.css`):**
+  - Orbit berputar dua (`.globeOrbitA/B` + animasi `globeOrbit`) **dihapus** dari `CommunityIllustration`.
+  - Diperluas jadi **jaringan koneksi 3D mengitari globe**: `globeSphere` (bola + meridian/ekspansi) + `globeConnections` (5 path kurva Q) + `globeNodes` (7 titik dengan `globeHalo`, staggered `--delay` 220ms).
+  - CSS `.globeOrbit*`/`@keyframes globeOrbit` kini tidak dipakai dan sudah dihapus; hover benefit (`stroke: #c9a24b`) kini menarget `globeSphere`/`globeConnections`/`globeNodes`.
+- **Paket F&B teks (`src/components/MinimumSpendNote.tsx`, `src/app/meeting-room/reservasi/StepReview.tsx`, `src/app/meeting-room/reservasi/StepDone.tsx`, `src/components/minimum-spend-note.module.css`):**
+  - Info box: “Belanja menu min. Rp1.250.000, Meeting Room gratis.” → “Belanja menu min. Rp1.250.000, Free Meeting Room By TREN.”
+  - Size `.title` turun dari 15px → 14px + line-height 1.45 (tataletak disesuaikan).
+  - StepReview: package row F&B → `F&B · Free Meeting Room By TREN ${duration} jam`; StepDone: `Paket F&B · Free Meeting Room By TREN 2 jam`.
+- **Tombol CTA F&B (`src/components/minimum-spend-note.module.css`, `.link`):**
+  - `justify-self: start` → `end` (tombol ke sebelah kanan), plus gaya button seperti `.priceCard a` paket Rp500.000: inline-flex, `padding-bottom: 8px`, `border-bottom: 1px solid #d7b35e`, `color: #e1be67`, `font-size: 14px`, `font-weight: 500`.
 
 ### Paket F&B gratis 2 jam + alur pilih menu — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
 

@@ -388,36 +388,6 @@
 .globeConnections {
   stroke-dasharray: 2 4;
 }
-.globeOrbitA,
-.globeOrbitB {
-  fill: none;
-  stroke: #3a2f17;
-  stroke-width: 1;
-  transform-box: view-box;
-  transform-origin: 60px 60px;
-  transition: stroke 350ms ease;
-}
-.globeOrbitA {
-  animation: globeOrbit 26s linear infinite;
-}
-.globeOrbitB {
-  animation: globeOrbit 34s linear infinite reverse;
-}
-.globeOrbitA ellipse,
-.globeOrbitB ellipse {
-  fill: none;
-  stroke: inherit;
-  stroke-dasharray: 2 6;
-}
-.globeOrbitA circle,
-.globeOrbitB circle {
-  fill: #0b0a08;
-  stroke: #3a2f17;
-  stroke-width: 1;
-  transition:
-    fill 300ms ease,
-    stroke 300ms ease;
-}
 .globeNodes circle {
   fill: #0b0a08;
   stroke: #3a2f17;
@@ -432,11 +402,6 @@
   transform-box: fill-box;
   transform-origin: center;
   transition: opacity 300ms ease var(--delay);
-}
-@keyframes globeOrbit {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .calendar {
   border: 1px solid #3a2f17;
@@ -542,22 +507,7 @@
 .benefitCard[data-in-view="true"] .globeSphere,
 .benefitCard:hover .globeConnections,
 .benefitCard:focus-visible .globeConnections,
-.benefitCard[data-in-view="true"] .globeConnections,
-.benefitCard:hover .globeOrbitA,
-.benefitCard:focus-visible .globeOrbitA,
-.benefitCard[data-in-view="true"] .globeOrbitA,
-.benefitCard:hover .globeOrbitB,
-.benefitCard:focus-visible .globeOrbitB,
-.benefitCard[data-in-view="true"] .globeOrbitB {
-  stroke: #c9a24b;
-}
-.benefitCard:hover .globeOrbitA circle,
-.benefitCard:focus-visible .globeOrbitA circle,
-.benefitCard[data-in-view="true"] .globeOrbitA circle,
-.benefitCard:hover .globeOrbitB circle,
-.benefitCard:focus-visible .globeOrbitB circle,
-.benefitCard[data-in-view="true"] .globeOrbitB circle {
-  fill: #c9a24b;
+.benefitCard[data-in-view="true"] .globeConnections {
   stroke: #c9a24b;
 }
 .benefitCard:hover .globeNodes circle,

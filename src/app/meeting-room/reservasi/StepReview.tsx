@@ -345,7 +345,7 @@ export function StepReview({
               [
                 "Paket",
                 isFnb
-                  ? `F&B · Meeting Room gratis ${duration} jam`
+                  ? `F&B · Free Meeting Room By TREN ${duration} jam`
                   : `Area meeting · ${duration} jam`,
               ],
               [

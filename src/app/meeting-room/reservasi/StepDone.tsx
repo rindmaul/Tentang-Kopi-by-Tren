@@ -110,7 +110,7 @@ export function StepDone({
   const packageLine =
     reservation.package.includedDrinks > 0
       ? `${reservation.package.includedDrinks} minuman pilihan · ${reservation.package.includedPlatters} platter`
-      : "Paket F&B · Meeting Room gratis 2 jam";
+      : "Paket F&B · Free Meeting Room By TREN 2 jam";
 
   const adminHref = site?.whatsapp
     ? `${site.whatsapp}?text=${encodeURIComponent(

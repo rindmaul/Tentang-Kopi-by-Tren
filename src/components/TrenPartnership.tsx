@@ -115,20 +115,8 @@ function CommunityIllustration() {
         <path d="M36 68Q60 38 84 52" />
         <path d="M36 68Q52 86 72 78" />
         <path d="M60 30Q44 50 36 68" />
-      </g>
-      <g transform="rotate(-28 60 60)">
-        <g className={s.globeOrbitA}>
-          <ellipse cx="60" cy="60" rx="50" ry="18" />
-          <circle cx="110" cy="60" r="2.8" />
-          <circle cx="10" cy="60" r="2.8" />
-        </g>
-      </g>
-      <g transform="rotate(32 60 60)">
-        <g className={s.globeOrbitB}>
-          <ellipse cx="60" cy="60" rx="46" ry="14" />
-          <circle cx="106" cy="60" r="2.4" />
-          <circle cx="14" cy="60" r="2.4" />
-        </g>
+        <path d="M60 80Q76 92 84 52" />
+        <path d="M34 62Q60 44 86 62" />
       </g>
       <g className={s.globeNodes}>
         {[
@@ -136,6 +124,9 @@ function CommunityIllustration() {
           [36, 68, 3.6],
           [84, 52, 3.6],
           [72, 78, 3],
+          [60, 80, 3.8],
+          [34, 62, 3],
+          [86, 62, 3],
         ].map(([cx, cy, r], index) => (
           <g
             key={`${cx}-${cy}`}

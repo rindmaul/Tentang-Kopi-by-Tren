@@ -19,7 +19,8 @@ export function MinimumSpendNote({
     >
       <p className={s.eyebrow}>PAKET F&amp;B</p>
       <p className={s.title}>
-        Belanja menu <strong>min. Rp1.250.000</strong>, Meeting Room gratis.
+        Belanja menu <strong>min. Rp1.250.000</strong>, Free Meeting Room By
+        TREN.
       </p>
       <p className={s.copy}>
         Gratis ruang selama 2 jam lengkap dengan karaoke dan Smart TV untuk
