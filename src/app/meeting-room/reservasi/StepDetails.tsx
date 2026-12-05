@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
-import type { ReservationConfig } from "@/lib/api-types";
+import type { PackageSnapshot, ReservationConfig } from "@/lib/api-types";
 import {
   configuredGroups,
   formatIDR,
@@ -13,15 +13,18 @@ import {
   total,
   type DetailField,
   type Draft,
+  type PackageKind,
   type Rules,
 } from "@/lib/reservation-draft";
-import { GroupTabs, Picker, SectionTitle, Steps } from "./parts";
+import { GroupTabs, LayoutPicker, Picker, SectionTitle, Steps } from "./parts";
 import s from "./reservasi.module.css";
 
 export function StepDetails({
   draft,
   config,
   catalog,
+  pkg,
+  packageKind,
   rules,
   errors,
   onChange,
@@ -31,6 +34,8 @@ export function StepDetails({
   draft: Draft;
   config: ReservationConfig;
   catalog: Catalog;
+  pkg: PackageSnapshot;
+  packageKind: PackageKind;
   rules: Rules;
   errors: Partial<Record<DetailField, string>>;
   onChange: (patch: Partial<Draft>) => void;
@@ -53,9 +58,15 @@ export function StepDetails({
       [key]: { ...draft[key], [id]: Math.max(0, qty) },
     } as Partial<Draft>);
 
-  const extraPreview = extras
-    .flatMap((group) => group.items)
-    .reduce((sum, item) => sum + (draft.extras[item.id] ?? 0) * item.price, 0);
+  const extraPreview =
+    packageKind === "fnb"
+      ? 0
+      : extras
+          .flatMap((group) => group.items)
+          .reduce(
+            (sum, item) => sum + (draft.extras[item.id] ?? 0) * item.price,
+            0,
+          );
 
   const field = (name: DetailField) =>
     errors[name] ? (
@@ -64,19 +75,25 @@ export function StepDetails({
       </p>
     ) : null;
 
+  const isFnb = packageKind === "fnb";
+
   return (
     <>
-      <Steps current="details" />
+      <Steps current="details" packageKind={packageKind} />
       <button type="button" className={s.back} onClick={onBack}>
         <ArrowLeftIcon size={18} aria-hidden="true" />
         Ubah jadwal
       </button>
       <header className={s.heading}>
         <h1 id="reservasi-step" tabIndex={-1}>
-          Data & menu
+          {isFnb ? "Data pemesan" : "Data & menu"}
         </h1>
         <span className={s.rule} aria-hidden="true" />
-        <p>Lengkapi data pemesan dan pilih menu yang termasuk paket.</p>
+        <p>
+          {isFnb
+            ? "Lengkapi data pemesan. Pemilihan menu tindak lanjut di langkah berikutnya."
+            : "Lengkapi data pemesan dan pilih menu yang termasuk paket."}
+        </p>
       </header>
 
       <div className={s.split}>
@@ -114,7 +131,9 @@ export function StepDetails({
               {field("email")}
             </label>
             <label>
-              Instansi <span className={s.optional}>(opsional)</span>
+              <span className={s.labelRow}>
+                Instansi <span className={s.optional}>(opsional)</span>
+              </span>
               <input
                 value={draft.org}
                 autoComplete="organization"
@@ -126,40 +145,10 @@ export function StepDetails({
               <input
                 type="number"
                 min={1}
-                max={config.package.maxGuests}
+                max={pkg.maxGuests}
                 value={draft.guests}
                 onChange={(e) => onChange({ guests: Number(e.target.value) })}
               />
-            </label>
-            <label>
-              Ruang
-              <select
-                value={draft.room}
-                onChange={(e) => onChange({ room: e.target.value })}
-              >
-                <option value="">Pilih ruang</option>
-                {config.roomPreferences.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.label}
-                  </option>
-                ))}
-              </select>
-              {field("room")}
-            </label>
-            <label>
-              Susunan meja
-              <select
-                value={draft.layout}
-                onChange={(e) => onChange({ layout: e.target.value })}
-              >
-                <option value="">Pilih susunan</option>
-                {config.tableLayouts.map((layout) => (
-                  <option key={layout.id} value={layout.id}>
-                    {layout.label}
-                  </option>
-                ))}
-              </select>
-              {field("layout")}
             </label>
             <label>
               Keperluan
@@ -188,103 +177,140 @@ export function StepDetails({
             </label>
           </div>
 
-          <SectionTitle>Platter</SectionTitle>
-          <div className={s.platterRow}>
-            <span>
-              {PLATTER_ITEM.name}
-              <small>{PLATTER_ITEM.note}</small>
+          <div
+            className={s.layoutField}
+            id="res-layout"
+            tabIndex={-1}
+            aria-labelledby="res-layout-label"
+          >
+            <span id="res-layout-label" className={s.fieldLabel}>
+              Susunan meja
             </span>
-            <div className={s.stepper}>
-              <button
-                type="button"
-                aria-label="Kurangi platter"
-                disabled={draft.platters === 0}
-                onClick={() => onChange({ platters: draft.platters - 1 })}
-              >
-                −
-              </button>
-              <output aria-label="Jumlah platter">{draft.platters}</output>
-              <button
-                type="button"
-                aria-label="Tambah platter"
-                disabled={draft.platters >= rules.platters}
-                onClick={() => onChange({ platters: draft.platters + 1 })}
-              >
-                +
-              </button>
-            </div>
+            <LayoutPicker
+              layouts={config.tableLayouts}
+              value={draft.layout}
+              onChange={(layout) => onChange({ layout })}
+            />
+            {field("layout")}
           </div>
-          {field("platters")}
 
-          <SectionTitle>
-            Minuman <span className={s.optional}>(tepat {rules.drinks})</span>
-          </SectionTitle>
-          <p className={s.small}>
-            Dipilih {total(draft.drinks)} dari {rules.drinks}. Semua termasuk
-            paket.
-          </p>
-          {drinks.length > 0 && (
+          {packageKind === "paid" && (
             <>
-              <GroupTabs
-                groups={drinks}
-                counts={draft.drinks}
-                value={drinkTab}
-                onChange={setDrinkTab}
-              />
-              <Picker
-                items={drinks.find((g) => g.id === drinkTab)?.items ?? []}
-                counts={draft.drinks}
-                limit={rules.drinks}
-                onChange={(id, qty) => setCount("drinks", id, qty)}
-              />
-            </>
-          )}
-          {field("drinks")}
+              <SectionTitle>Platter</SectionTitle>
+              <div className={s.platterRow}>
+                <span>
+                  {PLATTER_ITEM.name}
+                  <small>{PLATTER_ITEM.note}</small>
+                </span>
+                <div className={s.stepper}>
+                  <button
+                    type="button"
+                    aria-label="Kurang platter"
+                    disabled={draft.platters === 0}
+                    onClick={() => onChange({ platters: draft.platters - 1 })}
+                  >
+                    −
+                  </button>
+                  <output aria-label="Jumlah platter">{draft.platters}</output>
+                  <button
+                    type="button"
+                    aria-label="Tambah platter"
+                    disabled={draft.platters >= rules.platters}
+                    onClick={() => onChange({ platters: draft.platters + 1 })}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              {field("platters")}
 
-          <SectionTitle>
-            Menu tambahan <span className={s.optional}>(opsional)</span>
-          </SectionTitle>
-          {extras.length > 0 && (
-            <>
-              <GroupTabs
-                groups={extras}
-                counts={draft.extras}
-                value={extraTab}
-                onChange={setExtraTab}
-              />
-              <Picker
-                items={extras.find((g) => g.id === extraTab)?.items ?? []}
-                counts={draft.extras}
-                maxEach={rules.maxExtrasPerItem}
-                priced
-                onChange={(id, qty) => setCount("extras", id, qty)}
-              />
+              <SectionTitle>
+                Minuman{" "}
+                <span className={s.optional}>(tepat {rules.drinks})</span>
+              </SectionTitle>
+              <p className={s.small}>
+                Dipilih {total(draft.drinks)} dari {rules.drinks}. Semua
+                termasuk paket.
+              </p>
+              {drinks.length > 0 && (
+                <>
+                  <GroupTabs
+                    groups={drinks}
+                    counts={draft.drinks}
+                    value={drinkTab}
+                    onChange={setDrinkTab}
+                  />
+                  <Picker
+                    items={drinks.find((g) => g.id === drinkTab)?.items ?? []}
+                    counts={draft.drinks}
+                    limit={rules.drinks}
+                    onChange={(id, qty) => setCount("drinks", id, qty)}
+                  />
+                </>
+              )}
+              {field("drinks")}
+
+              <SectionTitle>
+                Menu tambahan <span className={s.optional}>(opsional)</span>
+              </SectionTitle>
+              {extras.length > 0 && (
+                <>
+                  <GroupTabs
+                    groups={extras}
+                    counts={draft.extras}
+                    value={extraTab}
+                    onChange={setExtraTab}
+                  />
+                  <Picker
+                    items={extras.find((g) => g.id === extraTab)?.items ?? []}
+                    counts={draft.extras}
+                    maxEach={rules.maxExtrasPerItem}
+                    priced
+                    onChange={(id, qty) => setCount("extras", id, qty)}
+                  />
+                </>
+              )}
             </>
           )}
         </div>
 
         <aside className={s.card} aria-label="Ringkasan sementara">
-          <p className={s.eyebrow}>RINGKASAN SEMENTARA</p>
-          <dl className={s.preview}>
-            <div>
-              <dt>Paket area meeting</dt>
-              <dd>{formatIDR(config.package.price)}</dd>
-            </div>
-            <div>
-              <dt>Menu tambahan</dt>
-              <dd>{formatIDR(extraPreview)}</dd>
-            </div>
-          </dl>
-          <p className={s.grandTotal}>
-            <span>Perkiraan total</span>
-            <strong>{formatIDR(config.package.price + extraPreview)}</strong>
-          </p>
-          <p className={s.small}>
-            Total final dihitung ulang oleh server pada langkah konfirmasi.
-          </p>
-          <button type="button" className={s.primary} onClick={onNext}>
-            Lanjut ke konfirmasi
-          </button>
+          {isFnb ? (
+            <>
+              <p className={s.eyebrow}>PAKET F&amp;B</p>
+              <p className={s.grandTotal}>
+                <span>Meeting Room</span>
+                <strong>Gratis</strong>
+              </p>
+              <p className={s.small}>
+                Dengan belanja menu <strong>{formatIDR(pkg.minSpend)}</strong>.
+              </p>
+              <button type="button" className={s.primary} onClick={onNext}>
+                Lanjut pilih menu
+              </button>
+            </>
+          ) : (
+            <>
+              <p className={s.eyebrow}>RINGKASAN SEMENTARA</p>
+              <dl className={s.preview}>
+                <div>
+                  <dt>Paket area meeting</dt>
+                  <dd>{formatIDR(pkg.price)}</dd>
+                </div>
+                <div>
+                  <dt>Menu tambahan</dt>
+                  <dd>{formatIDR(extraPreview)}</dd>
+                </div>
+              </dl>
+              <p className={s.grandTotal}>
+                <span>Perkiraan total</span>
+                <strong>{formatIDR(pkg.price + extraPreview)}</strong>
+              </p>
+              <button type="button" className={s.primary} onClick={onNext}>
+                Lanjut ke konfirmasi
+              </button>
+            </>
+          )}
         </aside>
       </div>
     </>

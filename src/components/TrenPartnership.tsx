@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
+import { CommunityGlobe } from "@/components/CommunityGlobe";
 import { MeetingRoomTeaser } from "@/components/MeetingRoomTeaser";
 import s from "../app/tren-chapter.module.css";
 const benefits = [
@@ -100,46 +101,6 @@ function RewardIllustration() {
   );
 }
 
-function CommunityIllustration() {
-  return (
-    <svg className={s.communityTree} viewBox="0 0 108 88" aria-hidden="true">
-      <g
-        className={s.treeLines}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        pathLength="1"
-      >
-        <path d="M54 10 27 40M54 10 81 40" />
-        <path d="M27 40 13 72M27 40 41 72M81 40 67 72M81 40 95 72" />
-      </g>
-      <g className={s.treeNodes}>
-        {[
-          [54, 10, 7],
-          [27, 40, 5.5],
-          [81, 40, 5.5],
-          [13, 72, 4.5],
-          [41, 72, 4.5],
-          [67, 72, 4.5],
-          [95, 72, 4.5],
-        ].map(([cx, cy, r], index) => (
-          <circle
-            key={`${cx}-${cy}`}
-            cx={cx}
-            cy={cy}
-            r={r}
-            style={
-              {
-                "--delay": `${index === 0 ? 0 : index < 3 ? 350 : 650}ms`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 function CalendarIllustration() {
   const selected = new Set([3, 5, 9, 12, 16, 19, 23]);
   let selectedIndex = 0;
@@ -187,7 +148,8 @@ function BenefitIllustration({ name }: { name: IllustrationName }) {
   if (name === "income") return <IncomeIllustration />;
   if (name === "payment") return <PaymentIllustration />;
   if (name === "reward") return <RewardIllustration />;
-  if (name === "community") return <CommunityIllustration />;
+  if (name === "community")
+    return <CommunityGlobe className={s.communityGlobe} />;
   if (name === "calendar") return <CalendarIllustration />;
   return <SupportIllustration />;
 }
@@ -257,7 +219,12 @@ export function TrenPartnership() {
       </p>
       <div className={s.benefits} ref={benefitsRef}>
         {benefits.map(({ title, copy, illustration }) => (
-          <div key={title} className={s.benefitCard} tabIndex={0}>
+          <div
+            key={title}
+            className={s.benefitCard}
+            tabIndex={0}
+            data-globe-hover="true"
+          >
             <div className={s.benefitCopy}>
               <h3>{title}</h3>
               <p>{copy}</p>
@@ -268,7 +235,11 @@ export function TrenPartnership() {
           </div>
         ))}
       </div>
-      <section className={s.gallery} aria-labelledby="branch-gallery-title">
+      <section
+        id="galeri-tren"
+        className={s.gallery}
+        aria-labelledby="branch-gallery-title"
+      >
         <div className={s.galleryHeading}>
           <div>
             <p className={s.label}>GALERI TREN</p>

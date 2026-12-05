@@ -10,7 +10,7 @@ const links = [
   { href: "/#beranda", label: "Beranda" },
   { href: "/#produk-tren", label: "Produk" },
   { href: "/#kemitraan", label: "Kemitraan" },
-  { href: "/#kopi", label: "Tentang Kopi" },
+  { href: "/#tentang-kopi", label: "Tentang Kopi" },
   { href: "/menu", label: "Menu" },
   { href: "/#lokasi", label: "Lokasi" },
 ];
@@ -18,7 +18,7 @@ const links = [
 export function Header() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const [lightSurface, setLightSurface] = useState(false);
+  const [surface, setSurface] = useState<"dark" | "light" | "coffee">("dark");
   const [pill, setPill] = useState(false);
   const [hidden, setHidden] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -57,16 +57,21 @@ export function Header() {
     };
   }, []);
   useEffect(() => {
-    const lightSections = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-nav-surface='light']"),
+    const surfaces = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-nav-surface]"),
     );
     const update = () => {
       const y = window.innerWidth > 900 ? 42 : 38;
-      setLightSurface(
-        lightSections.some((section) => {
-          const rect = section.getBoundingClientRect();
-          return rect.top <= y && rect.bottom > y;
-        }),
+      const activeSurface = surfaces.find((section) => {
+        const rect = section.getBoundingClientRect();
+        return rect.top <= y && rect.bottom > y;
+      });
+      setSurface(
+        activeSurface?.dataset.navSurface === "light"
+          ? "light"
+          : activeSurface?.dataset.navSurface === "coffee"
+            ? "coffee"
+            : "dark",
       );
     };
     let observer: IntersectionObserver;
@@ -77,7 +82,7 @@ export function Header() {
       observer = new IntersectionObserver(update, {
         rootMargin: `-${y - 1}px 0px -${Math.max(0, window.innerHeight - y - 1)}px 0px`,
       });
-      lightSections.forEach((section) => observer.observe(section));
+      surfaces.forEach((section) => observer.observe(section));
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
     };
@@ -149,7 +154,7 @@ export function Header() {
   const coffeeNavigation = (
     <div className="nav-dropdown">
       <Link
-        href="/#kopi"
+        href="/#tentang-kopi"
         className="nav-dropdown-trigger"
         onClick={() => setOpen(false)}
       >
@@ -172,8 +177,8 @@ export function Header() {
   return (
     <header
       className="site-header"
-      data-ink={lightSurface && !open && !pill ? "dark" : "light"}
-      data-surface={lightSurface ? "light" : "dark"}
+      data-ink={surface === "light" && !open && !pill ? "dark" : "light"}
+      data-surface={surface}
       data-pill={pill && !open}
       data-hidden={hidden && !open}
       data-open={open}

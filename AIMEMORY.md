@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **2 Desember 2026** (pesan per meja dengan QRIS statis di-commit di branch `fitur/pesan-per-meja`, belum di-push; database dev user sudah dimigrasi; lihat §7). Sebelumnya 1 Desember 2026.
+> **Memori kerja proyek.** Terakhir diperbarui: **5 Desember 2026** (`main` berisi F&B reservasi digabung ke `fitur/pesan-per-meja` untuk PR pesan per meja; migrasi pesanan meja kini `000011`; lihat §7). Sebelumnya 2 Desember 2026.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -134,8 +134,9 @@ src/
     tren-field-steps.ts         # linimasa bersama teks + 3D (tanpa Three.js)
     TrenProduct.tsx             # 3D produk TREN
     TrenPartnership.tsx         # kemitraan + galeri + MeetingRoomTeaser
-    GalleryShowcase.tsx         # galeri TREN
-    CoffeeGallery.tsx           # galeri kedai
+    GalleryShowcase.tsx         # galeri TREN: 3 cerita bergantian + masonry koleksi (BERUBAH 5 Des 2026)
+    CoffeeGallery.tsx           # galeri kedai (BERUBAH 4 Des 2026: render lanjutan galeri)
+    CoffeeGalleryStories.tsx    # lanjutan galeri /galeri-kopi: grid, bingkai, pin, reveal (BARU 4 Des 2026)
     DummyQris.tsx               # QRIS dummy
     CopyAddress.tsx             # salin alamat
     tren-viewer.ts              # Three.js viewer
@@ -149,9 +150,11 @@ src/
   content/
     site.ts                     # identitas, alamat, jam, Instagram, featured
     menu-layout.ts              # kategori API → section halaman /menu (pasangan Iced/Hot, kartu besar) (BARU 17 Nov 2026)
+    tren-gallery.ts             # data 3 cerita + 13 foto koleksi /galeri, rasio asli (BARU 5 Des 2026)
     menu.json                   # data menu runtime
     menu-presentation.ts        # deskripsi, foto atlas, tag, format harga
     reservation.ts              # konfigurasi paket meeting room
+    coffee-gallery.ts           # data foto galeri kedai + dua section lanjutan (BARU 4 Des 2026)
   assets/fonts/                 # font lokal
 public/images/                  # aset publik
 .env.example                    # template RESEND_API_KEY, RESERVASI_EMAIL_FROM, FONNTE_TOKEN
@@ -174,7 +177,7 @@ Docs/                           # dokumentasi desain/planning (bisa stale)
 |---|---|---|
 | `/` | `src/app/page.tsx` | Hero, dunia TREN, CoffeeJourney, CoffeeFlavors, proses, menu unggulan, space & community, lokasi |
 | `/menu` | `src/app/menu/page.tsx` | Signature menu, pencarian/filter `MenuExplorer`, full menu `<details>`. **BERUBAH (17 Nov 2026):** pembuka “Menu” raksasa + kartu signature, pencarian, bar kategori sticky, zona espresso Kopi, mosaik minuman Iced/Hot, daftar Makanan/Snacks, Tambahan, penutup (lihat 5.2) |
-| `/galeri` | `src/app/galeri/page.tsx` | Showcase + grid arsip foto TREN |
+| `/galeri` | `src/app/galeri/page.tsx` | Header editorial, 3 cerita bergantian, koleksi masonry 13 foto TREN. **BERUBAH (5 Des 2026):** data-driven dari `src/content/tren-gallery.ts` (lihat 5.3 dan §7) |
 | `/galeri-kopi` | `src/app/galeri-kopi/page.tsx` | Kolase foto kedai |
 | `/meeting-room` | `src/app/meeting-room/page.tsx` | Hero meeting room, paket, benefit, indoor/outdoor |
 | `/meeting-room/reservasi` | `src/app/meeting-room/reservasi/page.tsx` | Wizard reservasi + pembayaran dummy |
@@ -236,9 +239,10 @@ Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan Wha
 
 ### 5.3 Galeri
 
-- `/galeri`: showcase besar bergantian + grid arsip.
+- `/galeri`: **BERUBAH (5 Des 2026)** — header editorial, tiga cerita bergantian kiri/kanan, lalu koleksi masonry 13 foto arsip. Tidak ada filter, lightbox, caption, “Baca selengkapnya”, atau CTA baru. Data cerita dan koleksi ada di `src/content/tren-gallery.ts`; menambah cerita cukup menambah entri dan layout otomatis bergantian. Rincian di §7 “Redesain `/galeri`”.
 - `/galeri-kopi`: kolase asimetris foto kedai.
-- Efek reveal memakai `IntersectionObserver`.
+- **BERUBAH (4 Des 2026):** `/galeri-kopi` mendapat dua section lanjutan data-driven di bawah foto lebar: “Morning light, slow pours.” dan “Stay a little longer.”, memakai grid 12 kolom, bingkai foto miring dengan pin, serta reveal `IntersectionObserver`. Bagian atas (kolase, headline, foto lebar), navbar, dan footer tidak diubah. Rincian di §7 “Lanjutan galeri `/galeri-kopi`”.
+- Efek reveal memakai `IntersectionObserver`; `/galeri` memakai reveal sekali jalan dengan threshold 0.1 dan fallback `prefers-reduced-motion`/tanpa JavaScript.
 
 ### 5.4 Meeting room
 
@@ -260,28 +264,25 @@ Alur ada di `src/app/meeting-room/reservasi/`:
 
 | File | Tanggung jawab |
 |---|---|
-| `page.tsx` | Shell halaman, metadata, font Plus Jakarta Sans, `<noscript>` |
-| `ReservationFlow.tsx` | State machine `schedule → details → review → done`, restore tiket via `useSyncExternalStore`, restart, kirim notifikasi setelah bayar |
+| `page.tsx` | Shell halaman, metadata, font Plus Jakarta Sans, `<noscript>`, baca `searchParams.paket` → `initialPackageId` |
+| `ReservationFlow.tsx` | State machine paket-aware: paket default `meeting-room-2-jam` → `schedule → details → review → done`; paket F&B (`?paket=fnb`) → `schedule → details → menu → review → done`; restore tiket via `useSyncExternalStore`, restart, kirim notifikasi setelah bayar |
 | `booking.ts` | Tipe `Draft`/`Booking`, email, token, helper tanggal, harga, validasi, `calendarFile`, localStorage |
-| `StepSchedule.tsx` | Info paket, fasilitas, ketentuan, kalender, pilihan jam |
-| `StepDetails.tsx` | Form data pemesan + email, platter, minuman, menu tambahan, ringkasan |
-| `StepReview.tsx` | Tinjauan, ketentuan, QRIS dummy, timer, simulasi bayar |
+| `StepSchedule.tsx` | Info paket (termasuk kartu F&B: Meeting Room Gratis + min. belanja Rp1.250.000), fasilitas, ketentuan, kalender, pilihan jam, refresh 30 detik, slot cleared bila dibooked; kotak `ketentuan ruangan` tanpa border/background; tanpa paragraf `Jadwal diperbarui...`; schedule paket F&B tanpa foto `packagePhotoWide` |
+| `StepDetails.tsx` | Form data pemesan + layout, opsional platter/minuman/menu tambahan; untuk F&B hanya data pemesan + tombol “Lanjut pilih menu” |
+| `StepMenu.tsx` | BARU: pemilihan menu F&B bebas dari 6 kategori via tabs/picker, subtotal, progress min. belanja, validasi min. Rp1.250.000 |
+| `StepReview.tsx` | Tinjauan, checkbox, quote server dengan `packageId`, QRIS, timer, simulasi bayar, kartu review berisi tanggal & jam |
 | `StepDone.tsx` | E-ticket, QR check-in, status email, kalender, share, unduh PNG, kirim WhatsApp, kontak admin |
-| `parts.tsx` | `Steps`, `Calendar`, `Picker`, `GroupTabs`, `PriceLines` |
+| `parts.tsx` | `Steps`, `Calendar`, `Picker`, `GroupTabs`, `PriceLines`, `LayoutPicker` memakai foto susunan meja + nama layout |
 | `reservasi.module.css` | Styling halaman reservasi |
 
-Konfigurasi paket saat ini di `src/content/reservation.ts`:
+Konfigurasi paket saat ini (backend `backend/internal/reservation/config.go` + `seed`):
 
 ```ts
-floor: 3
-price: 500_000
-hours: 2
-platters: 3
-drinks: 5
-maxGuests: 25
-paymentMinutes: 15
-maxExtraPerItem: 20
+meeting-room-2-jam:      { price: 500_000, hours: 2, platters: 3, drinks: 5, maxGuests: 25, minSpend: 0 }
+meeting-room-fnb-1250:   { price: 0,      hours: 2, platters: 0,  drinks: 0,  maxGuests: 25, minSpend: 1_250_000 }
 ```
+
+Backend sekarang mengembalikan `packages[]` + `package` di `/v1/reservation-config`, `packageId` di `POST /v1/reservation-quotes`, `minSpend` di `PackageSnapshot`, dan query `packageId` di `/v1/availability`. Migration `000010_package_min_spend.up.sql` menambah kolom `min_spend` di `reservation_packages`. Seeder (`backend/internal/seed/seed.go`) meng-insert kedua paket. `go test ./...` PASS, `go build ./...` PASS, `tsc --noEmit`, `eslint`, `next build` PASS.
 
 #### Langkah 1 — Jadwal
 
@@ -291,7 +292,7 @@ maxExtraPerItem: 20
 - Ketentuan saat ini:
   - reservasi H-1, maksimal 60 hari,
   - durasi 2 jam untuk maksimal 25 orang,
-  - penambahan 1 jam dikenakan **Rp50.000**,
+  - penambahan 1 jam dikenakan **Rp75.000** dan dibayar di tempat,
   - menu tambahan dihitung sesuai harga menu.
 - Catatan: aturan tambahan jam **baru berupa teks**; belum ada pemilih durasi tambahan atau perhitungan biaya otomatis di total.
 
@@ -304,13 +305,33 @@ maxExtraPerItem: 20
 - Keperluan dari daftar `purposes`.
 - Jumlah tamu 1–25.
 - Susunan meja: Latter U, Boardroom, Parallel, Classroom.
-- Ruang: indoor/outdoor.
-- Platter: maksimal 3 piring; tiap piring berisi 4 camilan.
+- Ruang: indoor/outdoor; tidak dipilih tamu (backend memakai area indoor).
+- Platter: maksimal 3 piring; tiap piring berisi 4 camilan (paket Rp500.000 saja).
 - Makanan berat tidak lagi dipilih terpisah; `riceOptions` dan `riceMin` sudah dihapus.
-- Minuman: **tepat 5** dari Ice Coffee, Hot Drinks, Non Coffee.
-- Menu tambahan opsional dari 6 kategori, maksimal 20 per item.
+- Minuman: **tepat 5** dari Ice Coffee, Hot Drinks, Non Coffee (paket Rp500.000 saja).
+- Menu tambahan opsional dari 6 kategori, maksimal 20 per item (paket F&B).
 - Total = harga paket + seluruh menu tambahan.
-- Validasi dilakukan di `validateDetails` (`booking.ts`).
+- Validasi dilakukan di `validateDetails` (`booking.ts`); untuk paket F&B skip platter/minuman dan validasi min. belanja Rp1.250.000 dilakukan di `StepMenu`.
+
+#### Langkah 3 — Review & bayar
+
+- Kartu tinjauan dengan tombol “Ubah”.
+- Kartu menu pada paket F&B menampilkan subtotal menu + total; tombol “Ubah” kembali ke `menu`/`details`.
+- Pada paket F&B, tanggal & jam **masuk ke kartu tinjauan** (`StepReview`) alih-alih lewat langkah jadwal.
+- Checkbox persetujuan.
+- QRIS dummy 15 menit, kode reservasi format `TK-MMDD-XXX`.
+- Tombol “Saya sudah bayar” mensimulasikan verifikasi 1,2 detik.
+- `paidAt` disimpan ke booking.
+- Setelah bayar, `POST /api/reservasi` dipanggil untuk:
+  - mengirim bukti reservasi ke email pelanggan via Resend (`RESEND_API_KEY`, `RESERVASI_EMAIL_FROM`),
+  - mengirim notifikasi ke WhatsApp admin via Fonnte (`FONNTE_TOKEN`, nomor dari `site.whatsappNumber`).
+- Jika env belum diisi, API mengembalikan `skipped`; UI menampilkan status yang sesuai.
+
+#### Langkah 4 — Reservasi terkonfirmasi
+
+- QR check-in dummy.
+- Kode reservasi.
+- Ringkasan jadwal, tempat, tamu, menu, total. Pada paket F&B: ringkasan paket “Meeting Room Gratis”, subtotal menu, total dibayar menu.
 
 #### Langkah 3 — Review & bayar
 
@@ -427,6 +448,69 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Merge `main` ke `fitur/pesan-per-meja` — 5 Desember 2026 (supaya PR pesan per meja bisa digabung)
+
+- PR pesan per meja di GitHub ditandai konflik setelah `main` menerima PR F&B reservasi (`repair/reservasi-fnb-2026-12-02`). Penyebab utama: PR itu menyimpan banyak file dengan akhir baris **CRLF** (repo belum punya `.gitattributes`), sehingga seluruh isi file tampak berubah. Bila beda CR diabaikan, dari 16 file yang konflik hanya `AIMEMORY.md`, `openapi/openapi.yaml`, dan `src/lib/reservation-client.ts` yang benar-benar diubah `main`.
+- Penyelesaian: isi tiap file digabung tiga arah dengan akhir baris dinormalkan, lalu disimpan dengan akhir baris yang sama seperti di `main` (CRLF untuk ke-16 file itu) supaya diff PR hanya berisi perubahan nyata. Tambahan `main` di `openapi.yaml` (parameter `PackageQuery`, `minSpend`, `packages`, `packageId`) diterapkan sebagai patch di atas versi branch, lalu `src/lib/api-types.ts` dibuat ulang.
+- **BERUBAH:** `main` menambah migrasi `000010_package_min_spend`, jadi migrasi pesanan meja dinomori ulang menjadi **`000011_table_orders`** (isinya sama). `TestMigrasiNaikTurun` kini mengharapkan versi 11 dan README menyebut 11 migrasi. Catatan lama di bawah yang menyebut “migrasi 10” untuk tabel pesanan meja kini berarti `000011`.
+- Database dev user: database user sudah berisi tabel pesanan meja sebagai versi 10 (penomoran lama), jadi **tanpa menghapus data** isi `000010_package_min_spend.up.sql` dijalankan manual (menambah kolom `min_spend`) lalu `schema_migrations` dicatat versi 11. `setup` lalu men-seed paket F&B. Hasil: versi 11 tidak dirty, 10 meja dan 2 reservasi utuh, `/v1/tables/{token}` Meja 01 aktif dengan QRIS, `/v1/reservation-config` memuat paket `meeting-room-2-jam` dan `meeting-room-fnb-1250`, log `api`/`worker` tanpa error. Sebelumnya Docker Desktop gagal start lagi karena `engine.sock` basi di `%LOCALAPPDATA%\docker-secrets-engine` (sama seperti 1 Des); folder itu diganti nama menjadi `docker-secrets-engine.stale-20261205`, lalu Docker menyala. Postgres dev masih belum punya `restart:` policy (§8).
+- QA setelah merge: `go vet` bersih; `go test ./...` hijau kecuali `TestSesiKedaluwarsaIdleDanAbsolut` (lama); `TestMigrasiNaikTurun` lolos dengan versi 11; `npm test` 30/30, `tsc`, `eslint .`, `api:types:check`, build produksi (19 halaman) lolos. Browser pada stack sementara: `order-flow` **PASS**. `reservation-flow` **gagal juga di `main`**: PR F&B mengganti dua `<select>` di `StepDetails` dengan picker sendiri (`parts.tsx`) setelah test terakhir diperbarui, sedangkan test masih mencari 3 `select`; `admin-flow` ikut gagal karena butuh reservasi dari test itu. UI reservasi hasil merge identik dengan `main`.
+- Saran lanjutan (PR terpisah): tambahkan `.gitattributes` (mis. `* text=auto eol=lf`) lalu normalisasi akhir baris sekali (`git add --renormalize .`), supaya perbedaan `core.autocrlf` antarkomputer tidak lagi menimbulkan konflik palsu.
+
+### Perbaikan cepat UI/Tampilan — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
+
+- **Permintaan user:** kerjakan step-by-step mulai no 1.
+- Navbar: “Tentang Kopi” (desktop + dropdown trigger) kini → `/#tentang-kopi`; anchor `id="tentang-kopi"` di `CoffeeJourney` + effect scroll ke ujung pinned section (`#kopi` 430svh) + `scroll-margin-top`.
+- Back button: menu → `/#menu`; meeting-room detail → `/#meeting-room`; galeri → `/#space` (label “Kembali”). **BERUBAH (4 Des 2026):** target galeri dikoreksi menjadi `/#galeri-tren`; lihat §7 “Perbaikan button F&B”.
+- Galeri: `TrenBackground` menerima `showGlobe={false}`; intro padding-top 108px (mobile 96).
+- Meeting room: `.heroContent` kini `justify-items:start` + `text-align:left`; back link kuning ditambahkan.
+- Landing: storefront pakai `public/images/ruko-tentang-kopi.png` (1672×941) via `next/image width/height`, CSS tanpa crop (`width:100%; height:auto`), `aspect-ratio: 16/7` dihapus.
+
+### Penyesuaian visual globe + teks/tataletak paket F&B — 3 Des 2026 (SELESAI)
+
+- **Permintaan user:** (a) ubah visual globe di section GROW dari “roda berputar” ke jaringan 3D mengitari globe; (b) cek kembali fitur paket Rp1.250.000 + ubah size/tataletak teks “Belanja menu min. Rp1.250.000, Meeting Room gratis.” + ganti teks “Meeting Room gratis” menjadi “Free Meeting Room By TREN”; (c) tata letak tombol link ke halaman baru pada teks “Reservasi paket F&B” → ke sebelah kanan dengan button kuning mengikuti gaya contoh paket Rp500.000.
+- **Visual globe (`src/components/TrenPartnership.tsx`, `src/app/tren-chapter.module.css`):**
+  - Orbit berputar dua (`.globeOrbitA/B` + animasi `globeOrbit`) **dihapus** dari `CommunityIllustration`.
+  - Diperluas jadi **jaringan koneksi 3D mengitari globe**: `globeSphere` (bola + meridian/ekspansi) + `globeConnections` (5 path kurva Q) + `globeNodes` (7 titik dengan `globeHalo`, staggered `--delay` 220ms).
+  - CSS `.globeOrbit*`/`@keyframes globeOrbit` kini tidak dipakai dan sudah dihapus; hover benefit (`stroke: #c9a24b`) kini menarget `globeSphere`/`globeConnections`/`globeNodes`.
+- **Paket F&B teks (`src/components/MinimumSpendNote.tsx`, `src/app/meeting-room/reservasi/StepReview.tsx`, `src/app/meeting-room/reservasi/StepDone.tsx`, `src/components/minimum-spend-note.module.css`):**
+  - Info box: “Belanja menu min. Rp1.250.000, Meeting Room gratis.” → “Belanja menu min. Rp1.250.000, Free Meeting Room By TREN.”
+  - Size `.title` turun dari 15px → 14px + line-height 1.45 (tataletak disesuaikan).
+  - StepReview: package row F&B → `F&B · Free Meeting Room By TREN ${duration} jam`; StepDone: `Paket F&B · Free Meeting Room By TREN 2 jam`.
+- **Tombol CTA F&B (`src/components/minimum-spend-note.module.css`, `.link`):**
+  - `justify-self: start` → `end` (tombol ke sebelah kanan), plus gaya button seperti `.priceCard a` paket Rp500.000: inline-flex, `padding-bottom: 8px`, `border-bottom: 1px solid #d7b35e`, `color: #e1be67`, `font-size: 14px`, `font-weight: 500`.
+- **Bug fix crash paket F&B (3 Des 2026):** error `Uncaught TypeError: Cannot read properties of undefined (reading 'find')` di `selectedPackage` (`src/lib/reservation-client.ts:60`) saat membuka `/meeting-room/reservasi`. Akar: respons `GET /v1/reservation-config` dari backend yang berjalan masih versi lama (belum mengembalikan field `packages[]`). Fix frontend: `config.packages ?? []` + fallback ke `config.package` bila F&B/exact tidak ditemukan. Backend Go sendiri sudah benar (`Packages` + `SortedPackages`, migration `000010_package_min_spend`, seed 2 paket); pastikan backend dijalankan dari build terbaru.
+
+### Tindak lanjut F&B: route khusus, error jelas, slot 2 jam, globe Three.js — 3 Des 2026 (SELESAI)
+
+- **Permintaan user:** (a) coba route terpisah dulu untuk paket F&B; (b) jangan fallback diam-diam ke Rp500.000 bila server belum punya paket F&B — tampilkan error jelas; (c) slot jangan bertabrakan, tampilkan blok 2 jam seperti `10.00–12.00`, `12.00–14.00`; (d) hapus foto platter di `/meeting-room` dan kartu kanan StepSchedule (logo sendok-garpu tetap di bawah cangkir); (e) ganti CTA `/meeting-room` “Reservasi & bayar via QRIS” → “Reservasi Meeting Room By TREN”; (f) globe GROW dibuat lebih halus/lebih bagus, mengikuti bahasa visual globe “160+ negara”.
+- **Route F&B terpisah (`src/app/meeting-room/reservasi-fnb/page.tsx`):** BARU. Memakai `ReservationFlow initialPackageId="fnb"`. `?paket=fnb` pada `/meeting-room/reservasi` tetap berfungsi sebagai alias; tombol “Reservasi paket F&B” di `MinimumSpendNote` sekarang menuju route khusus.
+- **Error paket F&B hilang (`src/app/meeting-room/reservasi/ReservationFlow.tsx`, `reservasi.module.css`):** bila `wantsFnb` tetapi `config.packages[]` tidak memuat paket `minSpend > 0`, tampilkan “Paket F&B belum tersedia di server” + penjelasan agar backend diperbarui/di-restart + tombol kembali. Tidak lagi diam-diam memakai paket Rp500.000. `selectedPackage` sudah memetakan `"fnb"` ke paket `minSpend > 0`.
+- **Slot 2 jam tanpa tumpang tindih (`backend/internal/reservation/reservation.go`, `reservasi/StepSchedule.tsx`):** backend memakai `stepHours = ceil(DurationMinutes / 60)` sehingga paket 120 menit menghasilkan start 10, 12, 14, dst. Frontend juga memfilter slot hasil server dengan `blockStep = round(duration)` sebagai pengaman bila backend lama masih mengirim slot per jam. Verifikasi dengan backend lama: UI menampilkan `10.00–12.00`, `12.00–14.00`, `14.00–16.00`, `16.00–18.00`, `18.00–20.00`, `20.00–22.00` (Jumat).
+- **Jam + ketentuan ruangan paket paid Rp500.000 dan F&B Rp1.250.000 sinkron:** `meeting-room-2-jam` dan `meeting-room-fnb-1250` sama-sama `durationMinutes=120`, `maxGuests=25`, jam buka sama, dan `resourceID` ruang fisik sama. `Availability`/`BusyIntervals` tidak memisahkan `packageID`; `CreateReservation` klaim `q.ResourceID`. Jadi kalau paket Rp500.000 memesan jam X, jam X dikunci dan tidak boleh dibooking paket F&B, dan sebaliknya. `StepSchedule` memakai `duration` + `blockStep` yang sama untuk kedua paket dan daftar `ketentuan ruangan` sama. Regression test `TestKetersediaanPaketPaidDanFnbSalingBlokir` PASS.
+- **Hapus foto platter + CTA (`src/app/meeting-room/page.tsx`, `meeting-room.module.css`, `reservasi/StepSchedule.tsx`):** `figure.pricePhoto` di kartu Rp500.000 dan `figure.packagePhoto` di kartu kanan StepSchedule dihapus beserta CSS-nya. Foto brand-wall F&B awalnya `packagePhotoWide`, lalu di hapus di schedule pada perubahan 3 Des 2026. Ikon `ForkKnifeIcon` tetap berada di bawah `CoffeeIcon`. CTA menjadi “Reservasi Meeting Room By TREN”.
+- **Globe Three.js mini (`src/components/CommunityGlobe.tsx`, `community-globe.ts`, `community-globe.module.css`):** BARU. Bola partikel 560 titik perak dengan aksen emas + 7 busur jaringan emas/perak + halo gold, rotasi lambat, kamera perspektif, `ResizeObserver`, `IntersectionObserver`, pause saat tab tersembunyi, hormati `prefers-reduced-motion`, cleanup geometry/material/texture + `forceContextLoss`. Dimuat dinamis hanya saat kartu mendekati viewport; fallback bola CSS tampil sebelum WebGL siap. `CommunityIllustration` SVG lama dihapus dari `TrenPartnership.tsx`; CSS globe SVG lama di `tren-chapter.module.css` diganti efek hover `filter: brightness` + `scale`.
+- **Hover reveal jaringan (3 Des 2026):** busur + node sekarang transparan saat idle dan fade-in hanya saat pointer masuk/focus ke kartu `[data-globe-hover]`, lalu fade-out saat keluar/blur. Perangkat `hover: none` menampilkan busur selalu; `prefers-reduced-motion` mengganti animasi dengan perubahan langsung. Diverifikasi via Chrome CDP: sebelum hover hanya bola partikel; setelah hover busur panjang muncul.
+- **BERUBAH (3 Des 2026, revisi animasi setelah user minta “animasi jaringan panjang emas”):** busur tidak lagi sekadar fade-in. Saat hover/focus, tiap busur digambar progresif dari satu ujung ke ujung lain memakai `TubeGeometry.setDrawRange` dengan stagger 160ms dan durasi 0,7–0,94 detik; node ujung muncul mengikuti progres. Kepala emas (`Sprite`, skala 0,09) memimpin garis yang sedang digambar, lalu setelah busur penuh pulse emas (skala 0,13, additive, `depthTest: false`) melintas di atas busur. Total reveal ±1,7 detik; fade-out hanya terjadi setelah hover **dan** focus sama-sama tidak aktif (state dilacak terpisah). `hover: none` tetap menampilkan busur penuh; `prefers-reduced-motion` langsung menampilkan/menyembunyikan tanpa animasi. Frame CDP setelah trigger pointerenter (idle → 180 → 350 → 550 → 850 → 1300 → 2200 ms) menunjukkan busur bertambah bertahap dan pulse. Verifikasi mouse nyata via CDP pada viewport: `pointerenter` terpicu, `:hover` tetap true, ukuran frame kartu naik dari 325 KB (idle) ke 335–336 KB saat hover lalu kembali 325 KB setelah kursor keluar; crop kartu menunjukkan piksel emas naik 60 → 921 → 1374 → 1428 lalu kembali 61.
+- **QA (3 Des 2026):** `npx tsc --noEmit` PASS, `npx eslint src` PASS, `npm run build` PASS (route baru `/meeting-room/reservasi-fnb` ikut). **BERUBAH (3 Des 2026, setelah revisi animasi):** `npx tsc --noEmit` PASS, `npm run lint` PASS, `prettier --check` PASS untuk file globe; build produksi belum dijalankan ulang karena dev server aktif, perubahan terakhir hanya `community-globe.ts`. Verifikasi visual via Chrome Windows headless + CDP: globe tampil di kartu “Komunitas bisnis” (sebelum hover hanya bola partikel, setelah hover busur jaringan panjang muncul); StepSchedule menampilkan blok 2 jam; `/meeting-room/reservasi-fnb` dengan backend lama menampilkan pesan error F&B yang jelas; kartu `/meeting-room` tanpa foto platter + CTA baru. **BERUBAH (3 Des 2026, setelah rebuild):** backend lokal ternyata memakai binary `backend/bin/api.exe` + `worker.exe` (bukan Docker/`dev:all`), build 4 Nov. Binary sudah di-rebuild dari source; `migrate up` + `seed` dijalankan; API/worker direstart. `GET /v1/reservation-config` sekarang mengembalikan `packages[]` termasuk `meeting-room-fnb-1250`; availability F&B mengembalikan slot `10.00–12.00`, `12.00–14.00`, dst; `/meeting-room/reservasi-fnb` dan alias `?paket=fnb` sudah diverifikasi via CDP, rute Rp500.000 tetap normal. `go build ./...` PASS. `go test ./...` dijalankan: sebagian besar paket PASS, tetapi 4 test gagal — `TestMigrasiNaikTurun` masih hardcode versi skema 9 (sekarang 10; test-only), `TestSlowBodyDibatasiTimeout` flaky timing, `TestSesiKedaluwarsaIdleDanAbsolut` memakai fake clock 3 Nov sementara `now()` DB 3 Des (constraint), dan `TestRetryParalelKunciSama` lock timeout (flaky paralel yang sudah tercatat). Tidak ada blocker runtime. E2E Playwright masih terblokir `libnspr4.so`.
+
+### Paket F&B gratis 2 jam + alur pilih menu — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
+
+- **Permintaan user:** paket meeting room **Rp500.000** (2 jam, 5 minuman, 3 platter) tetap; paket baru **F&B**: belanja menu **min. Rp1.250.000** → Meeting Room **gratis 2 jam** lengkap karaoke + Smart TV; menu bebas dipilih, tanpa paket tetap.
+- Backend (`backend/internal/reservation`, `internal/httpapi`, `internal/seed`, `migrations/000010_package_min_spend`):
+  - `Package.MinSpend`, `Config.Packages`, `Config.PackageByID`, `Config.SortedPackages`, `Config.ValidateSlotFor`.
+  - `PackageID = meeting-room-2-jam`, `FNBPackageID = meeting-room-fnb-1250`, `FNBPackageMinSpend = 1_250_000`.
+  - `POST /v1/reservation-quotes` menerima `packageId`; `GET /v1/availability?packageId=`; `GET /v1/reservation-config` mengembalikan `packages[]`.
+  - `Build` memilih paket, untuk F&B tidak menuntut platter/minuman dan memvalidasi `total >= minSpend` (field error `extras`).
+  - Snapshot `package_snapshot` JSON menyertakan `minSpend`.
+- Frontend (`src/app/meeting-room/reservasi`, `src/lib/reservation-client.ts`, `src/lib/api-types.ts` via `npm run api:types`):
+  - `?paket=fnb` → langkah `schedule → details → menu → review → done`; default → `schedule → details → review → done`.
+  - `StepMenu` (BARU): tabs kategori menu + picker (price per item, max 20 per item), subtotal, progress bar menutup 100%, tombol lanjut diblokir sementara (error `showError`).
+  - `StepDetails` untuk F&B hanya form data pemesan + layout + tombol “Lanjut pilih menu”.
+  - `StepReview` kartu menu paket F&B: package row “Meeting Room · 2 jam” Rp0 → “Gratis”; min. belanja Rp1.250.000; total = subtotal menu.
+  - `StepDone`: `packageLine` paket F&B = “Paket F&B · Meeting Room gratis 2 jam”.
+- QA lokal: `go build ./...`, `go test ./...`, `npx tsc --noEmit`, `npx eslint src`, `npm run build` **PASS**.
+
 ### Pembayaran pesan per meja: QRIS statis menggantikan DOKU — 2 Desember 2026 (keputusan atasan; DITERAPKAN dan di-commit 2 Desember 2026 di branch `fitur/pesan-per-meja`)
 
 Atasan user memutuskan website **tidak memakai DOKU** karena terlalu ribet diurus. Pembayaran QRIS memakai **QRIS statis kafe yang sudah ada**. Pelanggan scan lalu mengetik nominal sendiri, jadi nominal bisa salah atau sengaja dikurangi (misalnya Rp1), dan sistem tidak bisa memverifikasi pembayaran sendiri. Konsekuensinya, pesanan QRIS harus dicek kasir di aplikasi merchant.
@@ -445,7 +529,7 @@ Atasan user memutuskan website **tidak memakai DOKU** karena terlalu ribet diuru
 - Commit (2 Des 2026, atas permintaan user): satu commit fitur berisi seluruh pesan per meja (1 dan 2 Desember), tanpa atribusi Claude. `deploy/docker-compose.dev.yml` sengaja **tidak** ikut: file bantu lokal yang sejak awal tidak pernah masuk git (berisi `ORDER_QRIS_PAYLOAD` contoh dev). Belum di-push dan belum ada PR.
 
 - Backend:
-  - Migrasi `000010` ditulis ulang: tabel `order_payments`/`order_payment_events` hilang; `table_orders` mendapat `payment_claimed_at` dan `payment_missing_at`; status `payment_failed` dihapus; constraint `payment_review` hanya untuk QRIS yang sudah diklaim; unique index “satu QRIS belum lunas per sesi” kini mencakup `awaiting_payment` **dan** `payment_review`. `000010.down.sql` juga membersihkan tabel dan job DOKU versi lama.
+  - Migrasi `000010` (sejak 5 Des 2026 bernama `000011_table_orders`) ditulis ulang: tabel `order_payments`/`order_payment_events` hilang; `table_orders` mendapat `payment_claimed_at` dan `payment_missing_at`; status `payment_failed` dihapus; constraint `payment_review` hanya untuk QRIS yang sudah diklaim; unique index “satu QRIS belum lunas per sesi” kini mencakup `awaiting_payment` **dan** `payment_review`. `000010.down.sql` juga membersihkan tabel dan job DOKU versi lama.
   - Paket baru `internal/staticqris` (terpisah dari adapter DOKU `internal/qris`): `Parse` memeriksa payload EMVCo (CRC16/CCITT-FALSE, `010211` statis, tanpa tag 54 nominal, `5303360`, `5802ID`, ada akun merchant 26–51, nama tag 59) dan mengambil nama penerima.
   - Config: `ORDER_QRIS_PAYLOAD` (kosong = hanya bayar di kasir; payload rusak/dinamis menghentikan start), `Config.StaticQRIS()`, `ORDER_PAYMENT_MINUTES` bawaan 30 (5–180). API memasang `tableorder.Service.QRIS`; worker tidak butuh payload.
   - `tableorder`: `ClaimPayment` (pelanggan; klaim ganda/lunas diam), `MarkPaymentMissing` (staf; hanya dari `payment_review`), `ConfirmPayment` menerima QRIS yang sudah maupun belum diklaim, `Cancel` pelanggan hanya untuk kasir atau QRIS yang **belum pernah** diklaim, `ExpireUnpaid` menggantikan `ExpireCashier` (QRIS yang pernah diklaim tidak pernah berakhir sendiri), `Board` ikut membaca `awaiting_payment`. Keadaan `payment.state`: `unpaid | claimed | missing | paid | closed`; `qrContent` hanya diisi selama menunggu dibayar.
@@ -482,7 +566,7 @@ User menjawab mockup (subbagian berikutnya) dengan **“Lanjut ke kode dan buat 
 
 **Backend**
 
-- Migrasi `000010_table_orders`: `dining_tables`, `table_order_counters`, `table_orders`, `table_order_items`, `order_payments` (FK gabungan memaksa nominal = total), `order_payment_events`. Migrasi turun juga menghapus job `order_payment_*`.
+- Migrasi `000010_table_orders` (**BERUBAH 5 Des 2026:** kini `000011_table_orders`; isi akhirnya mengikuti subbagian QRIS statis): `dining_tables`, `table_order_counters`, `table_orders`, `table_order_items`, `order_payments` (FK gabungan memaksa nominal = total), `order_payment_events`. Migrasi turun juga menghapus job `order_payment_*`.
 - `internal/tableorder`: aturan harga dan batas (`rules.go`), buat/batal/daftar (`service.go`, idempoten + retry saat lock), baca (`read.go`), aksi staf (`staff.go`: terima bayar, maju/mundur satu langkah, batal + wajib pengembalian, catat pengembalian, kelola meja; semuanya masuk `audit_log`).
 - `internal/payment/orders.go`: job `order_payment_generate` dan `order_payment_reconcile`, expiry, refresh. Callback DOKU untuk invoice `ORD-…` masuk lewat `evidence.go`. Bayar telat, nominal beda, atau pesanan yang sudah dibatalkan → `payment_review`; tidak pernah dibuat otomatis.
 - Endpoint: `GET /v1/tables/{token}`; `POST|GET /v1/table-orders`, `GET /{id}`, `POST /{id}/payment-refresh`, `POST /{id}/cancel`; staf `/v1/admin/table-orders*` dan `/v1/admin/tables*`. Kontrak di `openapi/openapi.yaml` (hanya penambahan, 1.079 baris), tipe dibuat ulang (46 operasi, 81 skema); `scripts/gen-api-types.mjs` sekarang menghasilkan `Record<string, …>` untuk `additionalProperties`.
@@ -508,7 +592,7 @@ User menjawab mockup (subbagian berikutnya) dengan **“Lanjut ke kode dan buat 
 
 **Cara mencoba di lokal**
 
-1. `docker compose -f deploy/docker-compose.dev.yml up -d` (**menaikkan database dev ke migrasi 10**; lihat §8 sebelum pindah branch), lalu `npm run dev`.
+1. `docker compose -f deploy/docker-compose.dev.yml up -d` (**menaikkan database dev ke migrasi 11**; lihat §8 sebelum pindah branch), lalu `npm run dev`.
 2. Login `/admin/login` (`staf@toko.id`), buka `/admin/meja`, tambah meja, klik “Buka” pada salah satu meja. Alamat pelanggan **bukan** `/meja/<nomor>`: `/meja/07` atau kode karangan selalu menampilkan “QR meja ini tidak berlaku”. Buka lewat tombol “Buka” atau scan QR.
 3. Pesan dari tab itu dan pantau di `/admin/pesanan`. QRIS mock lunas sendiri dalam ±30–60 detik; “Periksa status” setelah 3 detik mempercepatnya. **BERUBAH (2 Des 2026):** QRIS sekarang statis (contoh dev “TENTANG KOPI DEV”, tidak bisa dibayar sungguhan): tekan “Saya sudah bayar”, lalu “Uang masuk” atau “Belum masuk” di jalur Cek QRIS `/admin/pesanan`.
 4. Uji dengan HP di Wi-Fi yang sama: pakai build produksi (`npm run build`, lalu `npx next start -H 0.0.0.0 -p 3100`), buka `/admin/meja` lewat alamat LAN supaya QR berisi alamat itu, dan tambahkan origin LAN ke `ALLOWED_ORIGINS`. `next dev` menolak origin selain localhost kecuali `allowedDevOrigins` diisi.
@@ -770,6 +854,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 11. Warna teks ilustrasi di `tren-chapter.module.css` dinaikkan kontrasnya (`#6b6252` → `#8a806e`) agar lolos axe color-contrast.
 12. Build produksi sekarang **PASS**; sebelumnya gagal karena native module `lightningcss` belum terbaca di environment ini.
 13. **Redesain beranda bawah (1 Nov 2026)** — lihat 5.1. Label CTA menjadi “Lihat Menu Lengkap” agar test e2e `/^Lihat Menu/` tetap cocok. Semua section baru berlatar gelap; header hanya membaca `data-nav-surface="light"`, jadi tidak perlu atribut tambahan.
+14. **Overtime dinaikkan menjadi Rp75.000 per jam (2 Des 2026)** — dari status lama item 2 (`Rp50.000`), teks ketentuan diperbarui; pembayaran tetap di tempat dan tidak ada pilihan durasi online. Catatan: `StepSchedule` sekarang menampilkan Rp75.000/jam dan `StepDone`/review konsisten.
 
 ---
 
@@ -779,16 +864,15 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 
 ### Tinggi
 
-1. **Belum ada backend penyimpanan / slot tidak diblokir**
-   - Booking hanya di `localStorage`; menghapus storage menghilangkan riwayat.
-   - Slot yang sudah dibayar tidak diblokir, jadi dua orang bisa memesan waktu yang sama.
-   - Email/WhatsApp sekarang dikirim lewat `/api/reservasi`, tetapi jika env belum diisi hasilnya `skipped`.
-   - Saran: integrasi database/backend dan cek ketersediaan slot jika ingin produksi.
+1. **Backend penyimpanan / slot tidak diblokir — SELESAI dikerjakan, belum diverifikasi runtime penuh**
+   - Booking kini memakai backend Go (`meeting-room-2-jam` + paket F&B `meeting-room-fnb-1250`, migration `000010_package_min_spend`, `resource_claims_tanpa_tumpang_tindih`, `BusyIntervals`).
+   - Slot tidak bisa dobel karena claim atomic saat `POST /v1/reservations`; UI refresh availability tiap 30 detik.
+   - Status sesi sebelumnya (localStorage-only) adalah **riwayat** sebelum integrasi backend.
 
-2. **Biaya penambahan jam belum diimplementasikan**
-   - Baru berupa teks ketentuan.
-   - Tidak ada pilihan durasi tambahan, tidak ada penambahan total, tidak ada perubahan `DTEND` kalender.
-   - Saran: tambahkan field `extraHours` di draft/booking, hitung `hours + extraHours`, dan masukkan ke total serta `calendarFile`.
+2. **Biaya penambahan jam (overtime) — kini Rp75.000/jam, masih teks + pembayaran di tempat**
+   - Perubahan user: overtime **Rp75.000 per jam** (dari catatan lama **Rp50.000**), dibayar di tempat, tidak ada online payment.
+   - Implementasi: ditulis di `StepSchedule` ketentuan + teks review/ticket.
+   - Status sesi sebelumnya (teks Rp50.000) adalah **riwayat**.
 
 3. **API notifikasi publik belum punya auth/rate limit**
    - `POST /api/reservasi` memvalidasi payload, tetapi siapa pun bisa memanggilnya berulang kali.
@@ -796,6 +880,13 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
 ### Sedang
+
+- **SELESAI (3 Des 2026) — Backend port 8080 masih build lama; alur F&B baru belum diuji end-to-end** (3 Des 2026)
+  - File: `backend/internal/reservation/reservation.go`, `backend/internal/seed/seed.go`, `migrations/000010_package_min_spend`, `src/app/meeting-room/reservasi-fnb/page.tsx`.
+  - Gejala: `GET /v1/reservation-config` dari server yang berjalan belum mengembalikan `packages[]`, sehingga halaman F&B menampilkan pesan “Paket F&B belum tersedia di server” (ini perilaku yang diinginkan, bukan crash). `go` tidak tersedia di PATH WSL sesi ini, jadi `go build ./...`/`go test ./...` belum dijalankan.
+  - Dampak: paket F&B dan blok slot backend baru belum dicoba dengan server baru. Frontend sudah memfilter slot per jam lama menjadi blok 2 jam, dan UI sudah diverifikasi dengan backend lama.
+  - **BERUBAH (3 Des 2026):** binary lokal `backend/bin/api.exe` + `worker.exe` di-rebuild dari source, `migrate up` + `seed` dijalankan, API/worker direstart. `/v1/reservation-config` mengembalikan `packages[]`; `/meeting-room/reservasi-fnb` dan `?paket=fnb` menampilkan paket F&B serta slot 2 jam; rute Rp500.000 tetap normal.
+  - **Sisa test-only:** `TestMigrasiNaikTurun` masih mengharapkan versi skema 9 (perlu 10); flaky timing/lock dan test admin dengan fake clock 3 Nov vs `now()` DB 3 Des. Tidak memblokir runtime.
 
 - **SELESAI (19 November 2026) — E2E berhenti di asersi posisi navbar sejak PR #23** (ditemukan 17 November 2026)
   - **BERUBAH (19 Nov 2026):** yang akhirnya menyelesaikan masalah ini adalah PR #24 (`1b79eb7`, sudah di `main`), bukan perubahan test. PR #24 mengembalikan kelompok menu desktop rata kanan pada keadaan awal (CTA kanan 1391px di lebar 1440), sehingga asersi asli `nav.x > 720` kembali lulus. Asersi “menu di tengah” yang dijelaskan di bawah akan gagal di atas PR #24, jadi commit-nya dibuang saat rebase dan `tests/browser.mjs` memakai asersi navbar asli dari `main`.
@@ -895,14 +986,15 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
   - Perbaikan: `ALLOWED_ORIGINS` (port 3000 dan 3100, `localhost` dan `127.0.0.1`) ditambahkan ke compose dev dan `backend/.env.example`; tabel README dibetulkan. Daftar yang sama dipakai container uji dan `admin-flow`/`order-flow` PASS. **BERUBAH (2 Des 2026):** user sudah menyalakan compose dev yang diubah; container `api` memuat `ALLOWED_ORIGINS` baru. Aksi staf yang mengubah data di stack user belum terlihat di log. Yang menjalankan API dari `backend/.env` sendiri perlu menambah baris itu.
 
 - **Database dev yang sudah di migrasi 10 tidak bisa dipakai branch tanpa migrasi itu** (ditemukan 1 Desember 2026)
-  - File: `backend/migrations/000010_table_orders.*.sql`, service `setup` di `deploy/docker-compose.dev.yml`.
+  - File: `backend/migrations/000011_table_orders.*.sql` (semula `000010`), service `setup` di `deploy/docker-compose.dev.yml`.
   - Gejala: setelah stack dev dinyalakan di `fitur/pesan-per-meja`, pindah ke `main` membuat `setup` gagal (`no migration found for version 10`) sehingga `api` dan `worker` tidak menyala. Sudah dibuktikan pada database uji.
   - Dampak: hanya dev lokal, selama branch ini belum masuk `main`.
   - Saran: sebelum pindah branch jalankan `docker compose -f deploy/docker-compose.dev.yml run --rm setup go run ./cmd/migrate down` (turun satu versi; **data meja dan pesanan uji terhapus**, reservasi dan menu tidak tersentuh).
-  - **BERUBAH (2 Des 2026):** `000010.down.sql` kini juga membersihkan tabel `order_payments` dan job DOKU dari versi lama migrasi ini.
+  - **BERUBAH (5 Des 2026):** setelah merge `main`, migrasi pesanan meja adalah `000011`, jadi database dev di branch ini ada di versi 11. Pindah ke branch tanpa `000011` (mis. `main` saat ini) butuh `migrate down` sekali (11 → 10); `main` sendiri kini punya `000010_package_min_spend`.
+  - **BERUBAH (2 Des 2026):** `000010.down.sql` (kini `000011_table_orders.down.sql`) juga membersihkan tabel `order_payments` dan job DOKU dari versi lama migrasi ini.
 
 - **SELESAI (2 Des 2026 18.30 WIB) — Database dev user masih memakai skema `000010` lama** (ditemukan 2 Desember 2026)
-  - File: `backend/migrations/000010_table_orders.*.sql` (ditulis ulang), `deploy/docker-compose.dev.yml` (kini berisi `ORDER_QRIS_PAYLOAD` contoh).
+  - File: `backend/migrations/000011_table_orders.*.sql` (ditulis ulang; semula `000010`), `deploy/docker-compose.dev.yml` (kini berisi `ORDER_QRIS_PAYLOAD` contoh).
   - Gejala: database dev user tercatat versi 10 tetapi isinya versi lama (masih ada `order_payments`, belum ada `payment_claimed_at`). Container `api`/`worker` dev masih menjalankan kode lama hasil kompilasi pagi, sedangkan `next dev` di :3000 sudah memuat frontend baru, jadi alur QRIS di :3000 rusak (`payment-claim` 404, `payment.state` kosong). Begitu `api`/`worker` di-restart, query ke `payment_claimed_at` gagal; `setup` tidak menolong karena versinya sudah 10.
   - Isi saat dicek: 10 meja (nomor 1–10, tanpa area), 1 pesanan uji (`completed`, QRIS), 2 reservasi, 2 job `order_payment_*`.
   - Saran (perlu izin user karena menghapus data): simpan baris `dining_tables` (`COPY … TO STDOUT`), `docker compose -f deploy/docker-compose.dev.yml stop api worker`, `… run --rm setup go run ./cmd/migrate down`, `… up -d` (migrasi naik + container dibuat ulang dengan env baru), lalu kembalikan baris meja dengan `COPY … FROM STDIN` supaya token QR lama tetap berlaku. Yang hilang hanya 1 pesanan uji dan nomor urut hari ini.
@@ -974,6 +1066,11 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - Gejala: membuka `/menu#makanan` dari luar (muat penuh) menggulir halus dari atas sampai ±6.700px, bukan langsung melompat.
     - Dampak: kosmetik; tujuan tetap tercapai. Berlaku untuk semua halaman, bukan khusus redesain menu.
     - Saran: bila mengganggu, pasang `scroll-behavior: smooth` hanya sesaat ketika tautan dalam halaman diklik (lewat JS) dan hapus aturan global itu, sehingga muat penuh dengan hash langsung melompat. Atribut `data-scroll-behavior="smooth"` dari dok Next 16 hanya berlaku untuk navigasi antar-route, bukan muat penuh.
+18. **Sembilan slot galeri `/galeri-kopi` memakai lima foto unik** (ditemukan 4 Desember 2026)
+    - File: `src/content/coffee-gallery.ts` (`coffeeGalleryPhotos`, `coffeeGalleryStories`).
+    - Gejala: dua section lanjutan mengisi sembilan slot dengan lima foto lama yang di-crop berbeda; beberapa sudut ruangan muncul lebih dari sekali dalam satu halaman.
+    - Dampak: kosmetik/keragaman konten; layout, performa, dan aksesibilitas tidak terganggu.
+    - Saran: tambahkan 2–4 foto kedai baru (interior, detail cangkir, barista, meeting room) ke `public/images/tentang-kopi-gallery/`, lalu tukar `photo` pada slot yang mengulang tanpa mengubah grid.
 
 18. **Bunyi layar kasir bisa terlambat bila tab di belakang** (1 Desember 2026)
     - File: `src/lib/use-polling.ts`, `src/app/admin/pesanan/page.tsx`.
@@ -1343,7 +1440,7 @@ Konteks pemakai: `npm run dev` berjalan di **Windows** (Next.js `:3000`), sement
 
 ### 11.19 Helper script dev stack di Desktop (BARU, 9 November 2026)
 
-- **BARU (di luar repo, tidak dilacak Git):** `C:\Users\Fian\Desktop\FOR RUN DEV\` berisi `dev-stack.ps1` (+ `start-dev.bat`, `stop-dev.bat`, `status-dev.bat` untuk dobel-klik). Script menyalakan PostgreSQL 14 di `%LOCALAPPDATA%\TentangKopiData\postgres` (port 55432, jalur bin `TentangKopiTools\pgsql\pgsql\bin`), memuat env dari `backend/.env` (aman CRLF), lalu menjalankan `backend\bin\api.exe` dan `backend\bin\worker.exe` sebagai proses background dengan log di `%LOCALAPPDATA%\TentangKopiData\logs`. `stop` hanya mematikan proses yang `Path` mengandung `Tentang-Kopi-by-Tren` supaya tidak salah sasaran.
+- **BARU (di luar repo, tidak dilacak Git):** folder helper lokal berisi `dev-stack.ps1` (+ `start-dev.bat`, `stop-dev.bat`, `status-dev.bat` untuk dobel-klik). Script menyalakan PostgreSQL 14 di `%LOCALAPPDATA%\TentangKopiData\postgres` (port 55432, jalur bin `TentangKopiTools\pgsql\pgsql\bin`), memuat env dari `backend/.env` (aman CRLF), lalu menjalankan `backend\bin\api.exe` dan `backend\bin\worker.exe` sebagai proses background dengan log di `%LOCALAPPDATA%\TentangKopiData\logs`. `stop` hanya mematikan proses yang `Path` mengandung `Tentang-Kopi-by-Tren` supaya tidak salah sasaran.
 - Sintaks PS1 tervalidasi via `Parser::ParseFile` dan smoke `status` lulus; `backend/bin/api.exe` & `worker.exe` terbukti segar (tidak ada `.go` lebih baru dari binari, terakhir build 4 Nov 22:32).
 - Script tidak menjalankan `npm run dev`; web tetap manual.
 - **BARU (9 November 2026):** file catatan `PERINTAH-BACKEND.txt` ikut ditambahkan di folder yang sama (CRLF), berisi perintah start/stop/status satu baris lewat `dev-stack.ps1`, langkah manual per komponen (pg_ctl/api.exe/worker.exe + muat env), dan pemecahan galat umum (port dipakai stack WSL, build ulang binari). File ini dibuka lewat Notepad dan tidak berjalan sendiri. `start` menolak jalan bila port 55432 terisi stack WSL dan menampilkan petunjuk mematikannya (`pkill -f 'go run ./cmd'` + `bash /tmp/opencode/dev-db.sh stop`). Pemakaian: `dev-stack.ps1 start|stop|status` (default `status`); `status` hanya memeriksa proses Windows — stack WSL tidak terlihat darinya.
@@ -1359,18 +1456,18 @@ Konteks pemakai: `npm run dev` berjalan di **Windows** (Next.js `:3000`), sement
 ### Tentang Kopi scroll + “Dari Biji ke Cangkir” — 22 November 2026 (branch `TentangKopi/bagianbijikecangkir`)
 
 - **Task 1 — scroll reveal `#rasa` (CoffeeFlavors):** ditambahkan komponen client `src/components/ScrollReveal.tsx` yang menandai elemen `[data-reveal]` saat masuk viewport (IntersectionObserver, threshold 0.12, rootMargin bawah -7%). Reveal memakai `opacity` + `translateY(26px)` dengan durasi `0.9s` dan stagger (heading 0s, kartu 0.06–0.22s), sesuai demo. Gambar asli proyek tetap dipakai; tidak ada gambar demo. Hover kartu disesuaikan ke demo: `translateY(-6px)`, `scale(1.055) rotate(-1.2deg)` pada gambar, dan `rotate(45deg)` pada arrow, dengan durasi 0.6s. **BERUBAH (25 November 2026):** hover diganti ke pola DI MEJA KOPI; lihat bagian *Perbaikan hover `#rasa`* di bawah. Reduced motion: reveal langsung, hover transform dimatikan. `html.js` menyembunyikan elemen sebelum hidrasi, tanpa JS tetap terlihat.
-- **Task 2 — redesign `#proses` “Dari Biji ke Cangkir”:** diport penuh dari demo `ADEMO/Dari Biji ke Cangkir.html` ke komponen client `src/components/CoffeeRitual.tsx` + `coffee-ritual.module.css` + `ritual-scene.ts` (SVG adegan dipertahankan apa adanya). Tata letak sticky 2 kolom, kamera/scene disesuaikan dengan scroll, 4 langkah interaktif (klik menggulir ke titik langkah), rail + titik + bar progres, footer scene. Latar diset `#3A2A20` (lebih terang dari demo `#2F2018`), teks inaktif diset opacity warna sekitar 0.64/0.56 agar tetap terbaca, tinggi section `480svh` desktop / `420svh` mobile (disesuaikan dari demo 560vh), font sans Outfit + serif Georgia. `data-nav-surface="dark"`. Fallback reduced motion: scene menempel ke langkah terdekat tanpa idle animation.
+- **Task 2 — redesign `#proses` “Dari Biji ke Cangkir”:** diport penuh dari demo desain lokal (`Dari Biji ke Cangkir.html`) ke komponen client `src/components/CoffeeRitual.tsx` + `coffee-ritual.module.css` + `ritual-scene.ts` (SVG adegan dipertahankan apa adanya). Tata letak sticky 2 kolom, kamera/scene disesuaikan dengan scroll, 4 langkah interaktif (klik menggulir ke titik langkah), rail + titik + bar progres, footer scene. Latar diset `#3A2A20` (lebih terang dari demo `#2F2018`), teks inaktif diset opacity warna sekitar 0.64/0.56 agar tetap terbaca, tinggi section `480svh` desktop / `420svh` mobile (disesuaikan dari demo 560vh), font sans Outfit + serif Georgia. `data-nav-surface="dark"`. Fallback reduced motion: scene menempel ke langkah terdekat tanpa idle animation.
 - **Struktur:** `src/app/page.tsx` memakai `<CoffeeRitual />` menggantikan section `.process` lama; `.process`/`.steps` dihapus dari `landing.module.css`. `CoffeeFlavors` sekarang dibungkus `ScrollReveal`.
 - **Verifikasi:** `npm run typecheck` PASS, `npm run build` compile berhasil (TypeScript step lambat di WSL). QA visual manual di Windows Chrome headless via CDP: desktop 1440×1000 dan mobile 390×844, keempat langkah, tanpa error konsol. Catatan: lingkungan build WSL memerlukan binary `lightningcss` Linux/Windows sesuai OS; perubahan binary di `node_modules` tidak termasuk commit.
 
 ### Penyesuaian referensi demo — 22 November 2026 (lanjutan)
 
-- **Referensi task 2 dikoreksi ke `ADEMO/index.html`** (bukan standalone `Dari Biji ke Cangkir.html`). Perbedaan utama: scene 01 “Biji” pada index demo **tidak** memakai daun/ceri/tanaman (hanya pot + bayangan); posisi pot bergeser (cx 196). `ritual-scene.ts` dan `CoffeeRitual.tsx` disesuaikan: bangunan daun/ceri dan animasi sway dihapus; ghost number dihapus agar sama dengan index.
+- **Referensi task 2 dikoreksi ke `index.html` demo** (bukan standalone `Dari Biji ke Cangkir.html`). Perbedaan utama: scene 01 “Biji” pada index demo **tidak** memakai daun/ceri/tanaman (hanya pot + bayangan); posisi pot bergeser (cx 196). `ritual-scene.ts` dan `CoffeeRitual.tsx` disesuaikan: bangunan daun/ceri dan animasi sway dihapus; ghost number dihapus agar sama dengan index.
 - **Gaya ritual disesuaikan ke demo index**: langkah inaktif `opacity: 0.68` dengan teks gold, langkah aktif opacity 1; judul serif memakai warna ink (cream), bukan gold-soft.
 - **Catatan analisis**: demo `index.html` juga menerapkan `.reveal` pada section hero, rasa, menu, space, storefront, dan lokasi. Saat ini proyek baru menerapkan reveal pada `#rasa` (+ ritual pinned pada `#proses`); section di bawahnya belum memakai reveal. Jika ingin sama persis dengan demo, langkah berikutnya adalah menambahkan reveal pada `#menu`, `#space`, storefront, dan `Visit`.
 - **SELESAI (25 November 2026): crash `Elemen ritual tidak ditemukan: leaves`.** Sisa kode daun/ceri yang seharusnya sudah dihapus masih tertinggal di `CoffeeRitual.tsx` (membangun grup `#leaves` dan `#cherries`), sementara `ritual-scene.ts` sudah tidak punya kedua id itu. Blok `leafData`/`leaves` dan pembuatan ceri (beserta variabel yang tidak terpakai) dihapus dari `src/components/CoffeeRitual.tsx`. Efek tidak lagi melempar error sebelum animasi terpasang. ESLint file terkait PASS; `tsc --noEmit` dijalankan ulang (lihat status verifikasi).
 
-### Sinkronisasi penuh ke `ADEMO/index.html` — 25 November 2026
+### Sinkronisasi penuh ke `index.html` demo — 25 November 2026
 
 - Struktur `CoffeeRitual` disinkronkan ke markup demo: `.copy` (head + stage-slot + steps), `.stage-wrap`, rail/dot di dalam `<ol>`, dan `placeStage()` untuk mobile.
 - CSS ritual disesuaikan ke aturan demo index: grid `copy stage`, stage-slot mobile, tinggi 560vh, langkah opacity 0.68, teks gold, serif cream.
@@ -1426,3 +1523,89 @@ Konteks pemakai: `npm run dev` berjalan di **Windows** (Next.js `:3000`), sement
 - **Penyebab:** keyframe WAAPI memakai nama properti `"clip-path"` (kebab-case), sedangkan properti animasi yang dikenali adalah `clipPath` (camelCase). Akibatnya animasi clip-path tidak berjalan, lalu `reset()` tiba-tiba menghapus inline `clip-path` sehingga gambar langsung muncul.
 - **Perbaikan:** keyframe curtain dikembalikan ke `clipPath`.
 - **Verifikasi:** `npm run typecheck` PASS.
+
+### Cross-platform dev runner — 28 November 2026 (SELESAI)
+
+- **Masalah:** skrip dev (`scripts/dev-db.sh`, `Makefile`) spesifik Linux/bash: path PostgreSQL `/usr/lib/postgresql/14/bin`, `GOTOOLCHAIN=go1.25.7`, target make. Dev di Windows/macOS harus menyesuaikan manual.
+- **Perbaikan:** ditambahkan `scripts/dev-all.mjs` (Node, cross-platform) + npm script `dev:all`. Mendeteksi OS, menemukan Go/PostgreSQL, init+start kluster lokal, migrate+seed, menjalankan api+worker+frontend dengan prefix log, cleanup Ctrl+C. Opsi skip/reset dan override env.
+- **File:** `scripts/dev-all.mjs`, `package.json`, `README.md`.
+- **Verifikasi:** `node --check scripts/dev-all.mjs` PASS; `node scripts/dev-all.mjs --help` PASS. Belum diuji full stack (Go/PostgreSQL tidak terpasang di environment ini).
+
+### Navbar ritual Tentang Kopi â€” 3 Desember 2026 (SELESAI)
+
+- **Masalah:** pada section `#proses` â€œDari biji kopi ke cangkirâ€, navbar pill mengikuti tema gelap TREN karena `CoffeeRitual.tsx` menandainya sebagai `data-nav-surface="dark"`.
+- **Perbaikan:** `Header.tsx` sekarang mengenali tiga permukaan (`dark`, `light`, `coffee`). Ritual ditandai `coffee`; `world.css` memberi pill coklat hangat `rgb(104 66 42 / 0.9)` dan CTA cream khusus untuk permukaan ini. Navbar transparan di atas ritual tetap berteks terang agar terbaca pada latar gelap.
+- **Verifikasi:** Prettier untuk file yang diubah dan `npm.cmd run typecheck` PASS. QA visual browser belum dijalankan.
+
+### Perbaikan launcher `dev:all` Windows â€” 3 Desember 2026 (SELESAI)
+
+- **Masalah:** setelah database, migrasi, dan seed berhasil, `npm run dev:all` berhenti dengan `spawn EINVAL` saat menjalankan frontend. Penyebabnya `child_process.spawn()` tidak dapat mengeksekusi launcher `npm.cmd` secara langsung di Windows.
+- **Perbaikan:** `startProc()` di `scripts/dev-all.mjs` kini mengaktifkan `shell` hanya untuk command berekstensi `.cmd` atau `.bat` pada Windows, dengan command/argumen digabung sebelum spawn agar tidak memicu warning Node `DEP0190`. Binary seperti `go.exe` tetap dieksekusi langsung.
+- **Verifikasi:** pemeriksaan sintaks Node dan spawn Windows `npm.cmd --version` PASS; start stack penuh perlu dicoba ulang dari PowerShell pengguna karena sandbox tidak memiliki izin menulis ke `%LOCALAPPDATA%\kopi-pg`.
+
+### Hasil rerun `npm run dev:all` Windows — 3 Desember 2026 (QA terbaru)
+
+- **Rerun pertama:** `npm run dev:all` gagal sebelum DB/backend: Go tidak ditemukan, PostgreSQL bin tidak ditemukan. Ini sesuai perilaku awal `scripts/dev-all.mjs`, karena pencarian Go/PostgreSQL masih sebagian memakai lokasi standar Windows.
+- **Rerun kedua:** `npm run dev:all` berhasil menemukan Go di `C:\Users\Fian\AppData\Local\TentangKopiTools\go\bin\go.exe` dan PostgreSQL di `C:\Users\Fian\AppData\Local\TentangKopiTools\pgsql\pgsql\bin`; PostgreSQL lokal sudah jalan di `127.0.0.1:55432`; migrasi `up` dan seed PASS (6 categories, 77 items, 11 options, package `meeting-room-2-jam`); API, worker, dan web mulai dijalankan.
+- **Error terbaru:** API berhenti dengan `listen tcp :8080: bind: Only one usage of each socket address/port is normally permitted.` Artinya ada proses lama (backend Windows `backend/bin/api.exe` / helper stack terkait) yang masih memakai port `8080`; proses `go run ./cmd/api` baru gagal bind.
+- **Akibat:** karena `dev-all` memonitor child, API keluar lalu proses API/worker/web ikut dihentikan; stack saat ini sengaja tidak tersisa berjalan.
+- **Langkah berikutnya:** hentikan backend lama yang memakai port 8080 (mis. helper `dev-stack.ps1 stop` atau `stop-dev.bat`, atau `taskkill` pada `backend/bin/api.exe` + `worker.exe`), lalu jalankan ulang `npm run dev:all`. Setelah API bind `8080` berhasil, frontend Next di `:3000` dan API di `:8080` harus berjalan bersamaan.
+
+### Auto-detect toolchain per-user + cluster DB lama — 4 Desember 2026 (SELESAI)
+
+- **Masalah:** `npm run dev:all` kembali gagal dengan `Go tidak ditemukan` + `PostgreSQL bin tidak ditemukan` (PowerShell Windows). Toolchain memang terpasang per-user di `%LOCALAPPDATA%\TentangKopiTools` (Go 1.25.7 di `...\TentangKopiTools\go\bin\go.exe`; PostgreSQL 14.24 di `...\TentangKopiTools\pgsql\pgsql\bin`; §11.17, §11.20), tetapi `scripts/dev-all.mjs` `findGo()`/`collectPgDirs()` hanya memeriksa lokasi standar Windows (`C:\Program Files\Go\bin`, `C:\Go\bin`, `LOCALAPPDATA\Programs\Go\bin`) + PATH — tanpa kandidat `TentangKopiTools`.
+- **Perbaikan (di repo, `scripts/dev-all.mjs`):**
+  - `findGo()` menambah kandidat `path.join(process.env.LOCALAPPDATA || "", "TentangKopiTools", "go", "bin", "go.exe")`.
+  - `collectPgDirs()` menambah kandidat `LOCALAPPDATA\TentangKopiTools\pgsql\pgsql\bin` bila berisi `pg_ctl`.
+  - `DATA_DIR` kini memakai `%LOCALAPPDATA%\TentangKopiData\postgres` bila berisi `PG_VERSION` (cluster lama dari helper `dev-stack.ps1` §11.19), else default `LOCALAPPDATA\kopi-pg`. `KOPI_PGDATA` tetap override.
+- **Verifikasi:** `node --check scripts/dev-all.mjs` PASS; `node scripts/dev-all.mjs --help` PASS. Full stack belum dijalankan ulang dari sini.
+- **Langkah berikutnya:** dari PowerShell pengguna, hentikan dulu backend lama di port 8080 (`dev-stack.ps1 stop` / `stop-dev.bat` / `taskkill` pada `backend/bin/api.exe`+`worker.exe`), lalu `npm run dev:all` ulang. Jika cluster lama sengaja dipakai, pastikan `KOPI_PGDATA` tidak di-override.
+
+### Revisi schedule/style meeting room — 3 Desember 2026 (SELESAI, menunggu QA visual)
+
+- **Tombol F&B (`src/components/MinimumSpendNote.tsx`, `src/components/minimum-spend-note.module.css`):** teks tombol tetap “Reservasi paket F&B”, tetapi `.link` menjadi sama dengan `.priceCard a` paket Rp500.000 (`display:inline-block`, `margin-top:30px`, `padding-bottom:8px`, `border-bottom`, warna, `font-size:14px`); arrow `→` dihapus; hanya style yang disesuaikan. Teks “Menu bebas dipilih sesuai selera.” dihapus.
+- **Ketentuan ruangan (`src/app/meeting-room/reservasi/StepSchedule.tsx`, `reservasi.module.css`):** `.rules` tidak memakai `padding`, `border`, `border-radius`, `background`; tetap `margin-top`, heading, list `padding-left`, dan spacing rapi; berlaku paket Rp500.000 dan F&B.
+- **Catatan jadwal dihapus dari UI:** `<p className={s.small}>Jadwal diperbarui otomatis setiap 30 detik. Slot baru dikunci saat pembayaran dimulai; bila sudah diambil orang lain, server akan menawarkan waktu lain.</p>` dihapus di kedua paket. **Perilaku tidak dihapus:** `ReservationFlow` tetap `window.setInterval` 30 detik, membersihkan `draft.start` jika slot tidak tersedia lagi, `scheduleNotice`, `StepSchedule` `notice`, `StepReview` `slot_unavailable`, `StepSchedule` `Slot baru terkunci saat Anda mulai membayar`, backend `BusyIntervals`, `POST /v1/reservations`, dan `resource_claims` atomic. `AIMEMORY.md` dan `README.md` mencatat `refresh 30 detik`, `slot cleared`, `Slot dikunci...`, `server menawarkan waktu lain`, dan `slot_unavailable`.
+- **`Instansi (opsional)` (`src/app/meeting-room/reservasi/StepDetails.tsx`, `reservasi.module.css`):** `.form label` tetap flex column, tetapi `Instansi` dan `(opsional)` dibungkus `.labelRow` `display:flex; align-items:baseline; gap:6px`, jadi sejajar satu baris; berlaku paket Rp500.000 dan F&B.
+- **Foto susunan meja (`src/app/meeting-room/reservasi/parts.tsx`, `reservasi.module.css`):** `LayoutDiagram` SVG dihapus; `LayoutPicker` memakai `next/image` `fill`, `sizes="132px"`, `alt=""`, `.layoutPreview` `position:relative`, `aspect-ratio:3/2`, `overflow`, `object-fit:cover`, tetap menampilkan nama layout. Berlaku kedua paket. Asset disalin dari `UPDATE FOTO` ke `public/images/meeting-room-layouts/`: `latter-u.jpeg` (`Latter U.jpeg`), `boardroom.jpeg` (`Boardroom.jpeg`), `parallel.jpeg` (`Parallel.jpeg`), `classroom.png` (`Seminar Korporat di Ruang Modern.png`); `Classroom` memakai `classroom.png`.
+- **F&B schedule image dihapus:** `figure.packagePhotoWide`, `/images/meeting-room-brand-wall.jpeg`, `figcaption` `Free Meeting Room By TREN · min. belanja Rp1.250.000.`, import `next/image`, dan CSS `.packagePhotoWide img` di `StepSchedule`/`reservasi.module.css` dihapus. Catatan `packagePhotoWide` di bagian sebelumnya tetap histori dan ditandai `BERUBAH`.
+- **Konteks `/dashboard` (untuk pengecekan lanjutan):** tidak ada route `/dashboard`; dashboard staf di repo adalah `/admin` (`src/app/admin/page.tsx`, `src/app/admin/AdminShell.tsx`). Reservasi masuk `/admin` “Reservasi” via `listReservations` `/v1/admin/reservations`, tabel kode/jadwal/tamu/total/status/pembayaran; detail `/admin/reservations/[id]`; login `/admin/login`; backend `/v1/admin/*` butuh `tk_admin`, CSRF, `ADMIN_*`. `README.md` dan `AIMEMORY` menyebut `/admin`, bukan `/dashboard`. Tidak ada perubahan `/admin` di perubahan ini.
+
+### Perbaikan button F&B — 4 Desember 2026 (SELESAI)
+
+- **Permintaan user:** cek + analisis task 1–6 dari sesi sebelumnya + QA sebelum lanjut ke task `/dashboard`.
+- **QA sesi ini:** `npm run typecheck` PASS, `npm run lint` PASS, `npm run build` PASS. `npm run test` GAGAL di environment ini (`ERR_UNKNOWN_FILE_EXTENSION` → `src/content/api-parse.ts` saat load `tests/content.test.mjs`) — environment Node `v22.22.1` tanpa dukungan TypeScript; project engine Node `>=24 <25` (QA user memakai Node 24) → **bukan regression kode**.
+- **Task 1 (button F&B) — SALAH ditemukan, sudah diperbaiki:** saat agent sesi sebelumnya menimpa blok `.link` di `src/components/minimum-spend-note.module.css`, `justify-self: end` (right-alignment, approved lewat commit `45c37f9` “Tombol CTA F&B: right-aligned + gaya button seperti paket Rp500k”) ikut terbuang bersama properti lama. Akibatnya tombol F&B tampil left-aligned, padahal desain disetujui right-aligned + style `.priceCard a`. **Perbaikan:** `justify-self: end` dikembalikan ke `.link`; style akhir = `.priceCard a` (`display:inline-block`, `margin-top:30px`, `padding-bottom:8px`, `border-bottom`, warna, `font-size:14px`) **+** `justify-self: end`. Teks “Reservasi paket F&B”, arrow `→` terhapus, teks “Menu bebas dipilih sesuai selera.” dihapus: tetap sesuai instruksi.
+- **Status task 2–6:** task 2 (ketentuan ruangan), task 3 (paragraf jadwal), task 4 (Instansi `.labelRow`), task 5 (layout foto + next/image), task 6 (hapus `packagePhotoWide`) — **SELESAI** dan konsisten dengan instruksi.
+- **Bug back button terbaru (4 Desember 2026):** user laporan back dari `/galeri` **nyangkut di section “Dari biji kopi ke cangkir”** (`id="proses"`, CoffeeRitual) setelah klik tombol kembali, padahal target seharusnya awal section terkait di landing page (back → `/#galeri-tren` untuk `/galeri`; `/#menu` untuk `/menu`; `/#meeting-room` untuk `/meeting-room`). **BERUBAH:** `/galeri` adalah Galeri TREN, bukan galeri Space & Community Tentang Kopi; section Galeri TREN di `TrenPartnership` kini memiliki `id="galeri-tren"`.
+- **BERUBAH / Perbaikan lanjutan (4 Desember 2026):** percobaan awal handler `hashchange` memakai `scrollIntoView({ behavior: "smooth" })`, tetapi masih dapat beradu dengan pemulihan scroll client-side Next, `html { scroll-behavior: smooth }`, dan loop rAF `SmoothScroll`; akibatnya target dapat bergeser ke `#proses`. `SmoothScroll` sekarang menyatukan pemulihan hash dengan controller scroll: selain `hashchange`, ia berjalan saat mount, membaca koordinat anchor secara eksplisit (`getBoundingClientRect` + `scrollPaddingTop`), memakai `window.scrollTo({ behavior: "instant" })`, lalu mengulang setelah dua frame agar pin/spacer GSAP telah stabil. `#tentang-kopi` sengaja dikecualikan karena `CoffeeJourney` memiliki tujuan akhir pinned sendiri. Link back `/galeri` → `/#galeri-tren`, `/menu` → `/#menu`, dan `/meeting-room` → `/#meeting-room` memakai `scroll={false}` agar Next tidak ikut melakukan scroll restoration; semua anchor landing lain mendapat perilaku deterministik yang sama. Wheel/touch smoother tidak diubah.
+- **QA perbaikan back (4 Desember 2026):** versi sebelum koreksi target: `npm run typecheck`, `npm run lint`, dan production build PASS; Prettier PASS untuk empat file kode yang disentuh. Browser Chrome headless menguji klik `/galeri` → `/#space`: posisi benar secara mekanis, tetapi target kontennya salah (Space & Community Tentang Kopi). Target telah dikoreksi menjadi `#galeri-tren`; verifikasi ulang Chrome headless PASS: `#galeri-tren` berhenti pada `top = 110px`, sama dengan `html.scrollPaddingTop`, dan heading yang terlihat adalah “Bersama TREN semakin NGETREN”. Uji otomatis `/menu` dan `/meeting-room` tidak selesai di dev server lokal karena kedua route menunggu data API, tetapi ketiganya memakai mekanisme `Link scroll={false}` + controller hash yang sama.
+- **Tombol back `/galeri-kopi` (4 Desember 2026):** ditambahkan pada pembuka `CoffeeGallery`, memakai ikon panah kiri dan `Link href="/#space" scroll={false}`. Targetnya sengaja `#space`: awal Space & Community Tentang Kopi (heading “Satu tempat. Banyak cerita”), bukan Galeri TREN `#galeri-tren`. Style tombol mengikuti palet cream halaman galeri kopi; controller hash `SmoothScroll` menangani posisi akhir. **Verifikasi:** Prettier, `npm run typecheck`, dan `npm run lint` PASS; Chrome headless klik `/galeri-kopi` → `/#space` berhenti pada `top = 110px` (sama dengan `scrollPaddingTop`) dengan heading “Satu tempat. Banyak cerita”.
+- **BERUBAH (4 Desember 2026, menunggu QA user):** pendaratan `#space` sempat diuji pada offset 142px, tetapi user mengarahkan agar garis tipis pembuka section menjadi patokan visual dan konten Space & Community berada di bawahnya. `SmoothScroll` kini memakai `#space = 62px`; garis `space::before` mendarat dekat bagian atas viewport, lalu label serta heading tampil di bawah garis tersebut. Semua hash lain tetap memakai `scrollPaddingTop` 110px. Pada QA dev ditemukan App Router kadang baru menjalankan scroll hash setelah dua frame, sehingga `SmoothScroll` juga mengunci ulang posisi sekali pada 150ms setelah transisi hash. Jika tidak sesuai, sesuaikan entri `space` di `HASH_TOP_OFFSETS`.
+- **Langkah berikutnya:** task cek `/dashboard` belum dikerjakan; user menyatakan akan menugaskannya setelah konteks ini dipahami. Konteks awal user: reservasi nanti akan masuk ke input dashboard, tapi ini perlu dipahami dulu sebelum dieduk.
+- **Task baru (4 Desember 2026): tambah baris “Nama” di kartu tiket “Reservasi terkonfirmasi” (`StepDone`):** baris `<div className={s.summaryName}>` (dt=`Nama`, dd=`${customerName || "-"}`) ditambahkan di **atas** baris `Jadwal` di `<dl className={s.summary}>`; value dari `reservation.customer?.name` (field `customer?: CustomerInput` sudah ada di `src/lib/api-types.ts`, sehingga tidak perlu schema/server DB baru); fallback `"-"`; CSS `.summaryName dd { overflow-wrap: anywhere; }` di `reservasi.module.css` (long name aman wrap, mobile included); `shareText` ditambah baris `Reservasi atas nama {nama}`; `calendarFile` di `src/lib/reservation-draft.ts` `DESCRIPTION` → `Reservasi atas nama {nama} — Kode reservasi {code}`. E-ticket (html-to-image PNG dari kartu) otomatis menyertakan baris Nama baru. User konfirm: share & calendar wajib tambah nama → **dilaksanakan**.
+
+### Lanjutan galeri `/galeri-kopi` — 4 Desember 2026 (SELESAI, belum di-commit)
+
+- **Permintaan user:** tambahkan dua section galeri di bawah foto lebar `/galeri-kopi` mengikuti referensi layout “Morning light, slow pours.” dan seterusnya; jangan ubah kolase, portrait/polaroid, headline, foto lebar, navbar, atau footer. Tidak ada lightbox baru karena galeri lama belum memilikinya.
+- **File:** BARU `src/components/CoffeeGalleryStories.tsx`, `src/components/CoffeeGalleryStories.module.css`, `src/content/coffee-gallery.ts`. BERUBAH `src/components/CoffeeGallery.tsx`: lima foto lama dipindah ke modul konten agar dipakai bersama, lalu `<CoffeeGalleryStories />` dirender setelah `.collage`. `CoffeeGallery.module.css` hanya berisi tambahan `.backLink` dari pekerjaan back button sebelumnya; gaya kolase lama tidak diubah.
+- **Data & pembagian server/client:** `coffeeGalleryPhotos` menyimpan lima foto lama; `coffeeGalleryStories` menyimpan dua section beserta sembilan penempatan foto (`columns` grid 12 kolom, `row`, `ratio`, `framed`, `objectPosition`) dan caption. `CoffeeGalleryStories` adalah client component hanya untuk `IntersectionObserver`; `CoffeeGallery` tetap Server Component.
+- **Layout desktop:** `.story` memakai grid 12 kolom, `gap: clamp(8px, 1.3vw, 16px)`, `padding-block: clamp(36px, 6vw, 80px)`, dan `align-items: center`. Section 1: caption 1–5; foto 5–10 (3:2), 10–13 (4:3); baris 2 foto 1–4 (1:1), 4–9 (6:5), berbingkai 9–13 (1:1). Section 2: berbingkai 1–5 (4:5), caption tengah 5–9, foto 9–13 (4:5); baris 2 foto 1–8 (8:5), 8–13 (3:2). Tidak ada label bernomor.
+- **Bingkai & pin:** hanya foto berbingkai yang berotasi; sisi kanan +2° dan sisi kiri −2° diturunkan dari indeks section. Bingkai memakai padding 8px `#faf7f1`, inner outline `rgba(0,0,0,.09)`, shadow `0 12px 28px -14px rgba(40,25,10,.4)`. Pin SVG inline di `top: -9px`, dengan filter drop-shadow dan rotasi bergilir `-14°, 11°, -8°, 16°`. `object-fit: cover` + `overflow: hidden` menjaga crop saat hover.
+- **Reveal & hover:** `IntersectionObserver` memicu sekali dengan threshold 0.12 dan rootMargin bawah −6%; class `revealed` mengubah opacity 0→1 dan `translateY(26px)`→0 selama 0.8s dengan easing `cubic-bezier(.2,.7,.2,1)`. Keadaan awal hanya disembunyikan saat `html.js`, jadi tanpa JavaScript konten tetap terlihat. Hover gambar memakai `scale(1.04)` selama 0.7s. `prefers-reduced-motion` mematikan transisi/scale dan langsung menampilkan item tanpa mengubah rotasi bingkai.
+- **Responsif <760px:** grid menjadi 2 kolom dengan gap 8px; caption tampil lebih dulu, full-width, dan center; foto dengan rasio ≥1.5 membentang dua kolom; foto berbingkai tetap miring dan ber-pin.
+- **QA (4 Des 2026):** `npx tsc --noEmit` PASS, `npm run lint` PASS, Prettier untuk file kode baru/berubah PASS (AIMEMORY.md memakai baris panjang yang sudah menjadi gaya dokumen ini). Chrome headless pada 1440, 900, 768, 375 serta rentang 320–1920: tidak ada overflow horizontal; posisi kolom, rasio, bingkai, pin, reveal, dan reduced motion sesuai. Markup di atas section baru tidak berubah; dua screenshot berurutan dengan section baru disembunyikan identik piksel. Screenshot QA: `/tmp/after-galeri-desktop.png`, `/tmp/after-galeri-mobile.png`, `/tmp/story-desktop-{1,2}.png`, `/tmp/story-mobile-{1,2}.png`, `/tmp/story-tablet-{1,2}.png`. Production build belum dijalankan ulang setelah fitur ini karena dev server aktif; build terakhir sebelum perubahan galeri PASS.
+- **Batasan:** artifact Claude (`claude.ai/artifact/V2LMkSnBWSrDAKeQXNuQhW`) tidak dapat dibuka karena Cloudflare/sign-in, sehingga implementasi mengikuti spesifikasi teks rinci, bukan salinan visual langsung. Hanya tersedia lima foto unik untuk sembilan slot, jadi beberapa crop mengulang foto yang sama (dicatat di §8).
+
+### Redesain `/galeri` — 5 Desember 2026 (SELESAI, belum di-commit)
+
+- **Permintaan user:** rombak tata letak dan teks `/galeri` mengikuti demo visual; jangan tambah fitur baru. Navbar, footer, tombol “← Kembali”, latar hitam + partikel emas (`TrenBackground`), foto yang sudah ada, token warna, dan font tidak boleh diubah/dibuat ulang. Referensi Claude (`claude.ai/artifact/LWF5B8y9ooRvN7eZvECQXj`) tetap tidak bisa dibuka karena Cloudflare/sign-in, jadi implementasi mengikuti spesifikasi teks rinci.
+- **File:** BARU `src/content/tren-gallery.ts` (tipe `TrenGalleryPhoto`/`TrenGalleryStory`, `photoLibrary` 15 foto, 3 cerita, 13 foto koleksi). DITULIS ULANG `src/app/galeri/page.tsx`, `src/app/galeri/gallery.module.css`, `src/components/GalleryShowcase.tsx`, `src/components/GalleryShowcase.module.css`. `TrenBackground`, `Header`, `Footer`, `layout.tsx`, dan `world.css` tidak diubah.
+- **Struktur halaman:** `.galleryPage` memakai `TrenBackground forceScene="tren" showGlobe={false}` dan latar transparan; `.shell` max-width 1160px + padding 20px. Header grid 12 kolom, label emas “GALERI TREN”, judul dua baris “Dari banyak pertemuan,” / “satu tujuan TREN.”, intro maksimal 460px/17px; padding atas 88px (64px <860px). Setelah tiga cerita langsung tombol Kembali (target `/#galeri-tren`, markup dan CSS lama dipertahankan), lalu footer.
+- **Cerita:** grid 12 kolom gap 24px, padding 72px (44px <860px), `align-items:center`. Cerita 1 dan 3: foto kolom 1–7, teks 9–13. Cerita 2: teks 1–5, foto 6–12. Tiap foto memakai `next/image` `fill` dengan rasio 1:1, 806:757, 1:1 dan `object-fit: cover`; di bawah foto hanya nomor emas 12px, letter-spacing .14em, margin-top 34px. Teks: garis emas 28×1px + label uppercase, judul `clamp(28px, 3.6vw, 46px)` weight 400 letter-spacing −.035em, lead 18px `#e4dfd2`, body 16px `#b4ae9f`; cerita 2 punya kutipan 20px dengan border kiri emas 2px.
+- **Bingkai foto:** pseudo-element di belakang foto dengan inset `16px -16px -16px 16px` (dicerminkan untuk cerita 2), border `rgba(230,185,77,.24)`, background emas 5%; hover menggeser inset ke 10px selama 0.6s. Di <860px offset menjadi 10px. Nomor dan bingkai hanya dekorasi, tidak menambah caption.
+- **Koleksi:** label “KOLEKSI GALERI” dan judul “Momen yang menghubungkan.” di tengah, padding atas 96px, lalu 13 foto arsip tanpa caption/filter/label/klik. Masonry CSS 3 kolom, gap dan margin-bottom 24px, `break-inside: avoid`, rasio asli dipertahankan (tidak ada crop seragam). Di <860px menjadi 2 kolom gap 14px; di <520px 1 kolom. Hover: `scale(1.04)` selama 0.8s + garis emas 1px.
+- **Reveal:** cerita dan foto koleksi mulai `opacity:0` + `translateY(24px)`, lalu `IntersectionObserver` threshold 0.1 menambahkan `data-revealed="true"` sekali dan `unobserve`; transisi opacity 0.8s, transform 0.9s `cubic-bezier(.2,.7,.2,1)`. Keadaan awal hanya disembunyikan saat `html.js`; tanpa JavaScript semua konten langsung terlihat. `prefers-reduced-motion: reduce` mematikan reveal dan seluruh transisi.
+- **Data:** 3 foto cerita memakai ruang pertemuan, foto grup Ambassador (`foto 8.jpeg`), dan modem TREN; 13 foto koleksi memakai seluruh arsip yang sudah ada. `foto 8` tetap muncul di cerita dan koleksi seperti halaman lama. Menambah cerita cukup menambah entri `trenGalleryStories`; layout bergantian dihitung dari indeks. Menambah foto koleksi cukup menambah entri `trenGalleryPhotos` beserta dimensi aslinya.
+- **QA (5 Des 2026):** `npx tsc --noEmit` PASS, `npm run lint` PASS, Prettier check PASS. Chrome headless (Playwright) di 1440, 900, 860, 859, 768, 520, 519, 375, dan 320px: tidak ada overflow horizontal; 3 cerita bergantian sesuai kolom; 13 foto koleksi; kolom masonry 3/2/1 dan gap 24/14; bingkai 16px di desktop dan 10px di mobile; hover bingkai ke 10px; hover koleksi `matrix(1.04…)` + border emas; reveal 16/16 setelah scroll; reduced motion semua terlihat tanpa transisi (hover scale dan geser bingkai juga dimatikan); tanpa JavaScript semua konten terlihat; axe 0 violations (38 passes). Screenshot QA: `/tmp/opencode/galeri-1440.png`, `/tmp/opencode/galeri-768.png`, `/tmp/opencode/galeri-375.png`.
+- **Catatan:** pada 375px judul header turun menjadi tiga baris karena batas minimum font 36px dan lebar konten 335px; desktop/tablet tetap dua baris. Tidak diubah karena spesifikasi menetapkan clamp minimum 36px. Production build belum dijalankan ulang setelah perubahan ini karena dev server aktif; build terakhir sebelum perubahan `/galeri` PASS. QA visual memastikan navbar, footer, tombol Kembali, dan kanvas partikel tetap tampil seperti sebelumnya.

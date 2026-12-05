@@ -1,4 +1,5 @@
--- 000010: pesanan dari meja (scan QR).
+-- 000011: pesanan dari meja (scan QR). Semula 000010; dinomori ulang karena main
+-- memakai 000010_package_min_spend.
 --
 -- Pembayaran QRIS memakai QRIS statis kafe: pelanggan mengetik nominal sendiri,
 -- jadi tidak ada data gateway yang bisa dicocokkan otomatis. Uang dinyatakan

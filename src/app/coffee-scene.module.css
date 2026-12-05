@@ -132,6 +132,11 @@
   right: 7%;
   top: 28%;
 }
+.anchor {
+  display: block;
+  height: 0;
+  scroll-margin-top: 112px;
+}
 .copy h2 {
   font-size: clamp(43px, 5vw, 74px);
   line-height: 1.1;

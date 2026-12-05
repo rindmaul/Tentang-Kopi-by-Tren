@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MinimumSpendNote } from "@/components/MinimumSpendNote";
 import s from "../app/tren-chapter.module.css";
 
 const roomPhotos = [
@@ -152,6 +153,7 @@ export function MeetingRoomTeaser() {
             <ArrowRightIcon size={18} aria-hidden="true" />
           </Link>
         </div>
+        <MinimumSpendNote className={s.meetingTeaserFnb} />
         <Link href="/meeting-room" className={s.meetingTeaserLink}>
           Lihat detail Meeting Room{" "}
           <ArrowRightIcon size={16} aria-hidden="true" />

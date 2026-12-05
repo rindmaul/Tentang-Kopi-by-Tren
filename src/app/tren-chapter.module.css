@@ -373,28 +373,13 @@
   height: 41px;
   width: 41px;
 }
-.communityTree {
-  height: 88px;
+.communityGlobe {
+  height: 108px;
   overflow: visible;
-  width: min(100%, 108px);
-}
-.treeLines path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+  width: min(100%, 118px);
   transition:
-    stroke-dashoffset 400ms ease,
-    color 300ms ease;
-}
-.treeLines path:nth-child(2) {
-  transition-delay: 400ms;
-}
-.treeNodes circle {
-  fill: #0b0a08;
-  stroke: #3a2f17;
-  stroke-width: 1.5;
-  transition:
-    fill 260ms ease var(--delay),
-    stroke 260ms ease var(--delay);
+    transform 350ms ease,
+    filter 350ms ease;
 }
 .calendar {
   border: 1px solid #3a2f17;
@@ -495,17 +480,11 @@
   color: #c9a24b;
   transform: translateY(-5px);
 }
-.benefitCard:hover .treeLines path,
-.benefitCard:focus-visible .treeLines path,
-.benefitCard[data-in-view="true"] .treeLines path {
-  color: #c9a24b;
-  stroke-dashoffset: 0;
-}
-.benefitCard:hover .treeNodes circle,
-.benefitCard:focus-visible .treeNodes circle,
-.benefitCard[data-in-view="true"] .treeNodes circle {
-  fill: #c9a24b;
-  stroke: #c9a24b;
+.benefitCard:hover .communityGlobe,
+.benefitCard:focus-visible .communityGlobe,
+.benefitCard[data-in-view="true"] .communityGlobe {
+  filter: brightness(1.12);
+  transform: scale(1.04);
 }
 .benefitCard:hover .calendar,
 .benefitCard:focus-visible .calendar,
@@ -543,6 +522,7 @@
   .benefitCard,
   .benefitCard *,
   .benefitCard::before {
+    animation: none !important;
     transition-duration: 0ms !important;
   }
   .benefitCard:hover,
@@ -744,6 +724,9 @@
   border: 1px solid #c9a24a66;
   background: #100f0df2;
   box-shadow: 0 16px 50px #0006;
+}
+.meetingTeaserFnb {
+  margin-top: 14px;
 }
 .meetingTeaserButton {
   display: inline-flex;

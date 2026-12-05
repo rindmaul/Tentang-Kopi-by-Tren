@@ -48,6 +48,8 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 - Satu sesi tamu hanya boleh punya satu reservasi belum dibayar (constraint DB).
 - Slot dikunci dengan constraint eksklusif PostgreSQL; 50 permintaan bersamaan
   pada satu slot menghasilkan tepat satu pemenang.
+- Jadwal diperbarui otomatis setiap 30 detik. Slot baru dikunci saat pembayaran
+  dimulai; bila sudah diambil orang lain, server menawarkan waktu lain.
 - Batas pembayaran **15 menit** (+2 menit grace); worker menandai reservasi
   kedaluwarsa dan melepas klaim.
 - Tiket berisi kode, jadwal, status, dan QR; halaman memantau status dan dapat
@@ -139,7 +141,7 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 
 ### Operasional
 
-- Migrasi SQL berversi (10 migrasi) dan seed idempoten.
+- Migrasi SQL berversi (11 migrasi) dan seed idempoten.
 - API dan worker terpisah; worker menangani pembuatan QR, inbox webhook,
   rekonsiliasi, expiry, dan email dengan lease/heartbeat.
 - Graceful shutdown, konfigurasi tervalidasi saat start, dan mode eksplisit.
@@ -234,6 +236,30 @@ Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
 Prasyarat: Go 1.25.7, Node 24, PostgreSQL lokal (skrip menyediakan kluster
 tanpa root di port 55432).
 
+### Satu perintah (semua OS)
+
+> **Status: eksperimental, belum diuji penuh.**
+> Butuh Go 1.25.7 dan PostgreSQL yang bisa ditemukan script. Jika tool
+> tidak ada di PATH, set `GO_BIN` dan `PGBIN` ke lokasi instalasi.
+> Script memakai kluster PostgreSQL sendiri — Windows:
+> `%LOCALAPPDATA%\kopi-pg`, Linux/macOS: `~/.local/share/kopi-pg` — bukan
+> otomatis memakai kluster PostgreSQL lain yang sudah ada. Gunakan
+> `--external-db` dengan `DATABASE_URL`, atau set `KOPI_PGDATA`, jika ingin
+> memakai database yang sudah berjalan. Pastikan port 55432, 8080, dan 3000
+> bebas; hentikan stack dev lain dulu.
+
+```bash
+npm run dev:all
+```
+
+Skrip `scripts/dev-all.mjs` mendeteksi Windows/macOS/Linux, menemukan Go dan
+PostgreSQL, menyalakan kluster lokal, menjalankan migrasi + seed, lalu
+menjalankan backend API, worker, dan frontend Next.js dengan log berprefiks.
+Opsi: `--skip-db`, `--external-db`, `--skip-migrate`, `--skip-seed`,
+`--skip-frontend`, `--skip-backend`, `--reset-db`, `--stop-db-on-exit`.
+Override lokasi toolchain lewat `GO_BIN`, `PGBIN`, `KOPI_PGDATA`, dll.
+
+
 ```bash
 scripts/dev-db.sh start
 cd backend
@@ -314,7 +340,7 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 - `backend/cmd` — `api`, `worker`, `migrate`, `seed`, `admin`, `loadtest`.
 - `backend/internal` — catalog, reservation, tableorder, payment, qris, email,
   admin, jobs, worker, httpapi, session.
-- `backend/migrations` — 10 migrasi SQL.
+- `backend/migrations` — 11 migrasi SQL.
 - `deploy` — Compose, Caddy, backup/restore, smoke, alert.
 - `tests` — e2e Playwright reservasi, pesan dari meja, dan dashboard staf.
 - `openapi` — kontrak API dan skrip generator tipe.

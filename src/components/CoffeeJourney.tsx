@@ -179,6 +179,35 @@ export function CoffeeJourney() {
     );
     return () => mm.revert();
   }, []);
+
+  // "Tentang Kopi" di navbar harus mendarat di bagian copy "Rasa yang
+  // menggerakkan cerita", bukan di awal animasi pinned. Pada mode animasi,
+  // copy baru terlihat di ujung rentang scroll, jadi kita lompat ke sana.
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const jump = () => {
+      if (window.location.hash !== "#tentang-kopi") return;
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      if (reduced) {
+        document
+          .getElementById("tentang-kopi")
+          ?.scrollIntoView({ block: "start" });
+        return;
+      }
+      const top = node.offsetTop + node.offsetHeight - window.innerHeight;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+    };
+    const timer = window.setTimeout(jump, 80);
+    window.addEventListener("hashchange", jump);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", jump);
+    };
+  }, []);
+
   return (
     <section
       ref={root}
@@ -261,6 +290,7 @@ export function CoffeeJourney() {
             ))}
           </div>
           <div className={s.copy} data-copy>
+            <span id="tentang-kopi" className={s.anchor} aria-hidden="true" />
             <p className={s.label}>TENTANG KOPI</p>
             <h2 id="coffee-title">
               Rasa yang

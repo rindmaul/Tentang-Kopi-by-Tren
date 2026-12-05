@@ -205,11 +205,17 @@ body,
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-/* Di area Tentang Kopi (section terang), pill memakai coklat kopi yang tidak
-   terlalu gelap supaya menyatu dengan palet cream; teks menu tetap terang. */
+/* Di area Tentang Kopi yang terang, pill memakai coklat kopi yang menyatu
+   dengan palet cream; teks menu tetap terang. */
 .site-header[data-pill="true"][data-surface="light"] .header-grid {
   border-color: rgb(211 191 164 / 0.24);
   background: rgb(92 58 36 / 0.82);
+}
+/* Ritual "Dari biji kopi ke cangkir" berlatar gelap, tetapi tetap bagian dari
+   Tentang Kopi. Gunakan coklat hangat tersendiri, bukan pill hitam TREN. */
+.site-header[data-pill="true"][data-surface="coffee"] .header-grid {
+  border-color: rgb(241 221 190 / 0.28);
+  background: rgb(104 66 42 / 0.9);
 }
 .brand-lockup {
   grid-column: 1;
@@ -331,6 +337,13 @@ body,
   color: #2b1a10;
 }
 .site-header[data-pill="true"][data-surface="light"] .header-cta:hover {
+  background: #e0cdb2;
+}
+.site-header[data-pill="true"][data-surface="coffee"] .header-cta {
+  background: #f2ece2;
+  color: #2b1a10;
+}
+.site-header[data-pill="true"][data-surface="coffee"] .header-cta:hover {
   background: #e0cdb2;
 }
 .header-cta:active {

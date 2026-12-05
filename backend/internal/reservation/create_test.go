@@ -314,7 +314,7 @@ func TestKetersediaanMenandaiSlotTerpakai(t *testing.T) {
 	ctx := context.Background()
 	session := f.session(t)
 
-	day, slots, err := f.svc.Availability(ctx, "2026-11-10")
+	day, slots, err := f.svc.Availability(ctx, "2026-11-10", "")
 	if err != nil {
 		t.Fatalf("availability: %v", err)
 	}
@@ -335,13 +335,54 @@ func TestKetersediaanMenandaiSlotTerpakai(t *testing.T) {
 		t.Fatalf("reservasi: %v", err)
 	}
 
-	_, after, err := f.svc.Availability(ctx, "2026-11-10")
+	_, after, err := f.svc.Availability(ctx, "2026-11-10", "")
 	if err != nil {
 		t.Fatalf("availability kedua: %v", err)
 	}
 	for _, s := range after {
 		if s.StartHour == 10 && s.Available {
 			t.Fatal("slot 10:00 harus sudah terpakai")
+		}
+	}
+}
+
+func TestKetersediaanPaketPaidDanFnbSalingBlokir(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	session := f.session(t)
+
+	_, paidSlots, err := f.svc.Availability(ctx, "2026-11-10", reservation.PackageID)
+	if err != nil {
+		t.Fatalf("availability paket paid: %v", err)
+	}
+	_, fnbSlots, err := f.svc.Availability(ctx, "2026-11-10", reservation.FNBPackageID)
+	if err != nil {
+		t.Fatalf("availability paket F&B: %v", err)
+	}
+	if len(paidSlots) != len(fnbSlots) {
+		t.Fatalf("slot paket paid dan F&B harus sama, dapat %d vs %d", len(paidSlots), len(fnbSlots))
+	}
+	for i := range paidSlots {
+		if paidSlots[i].StartHour != fnbSlots[i].StartHour ||
+			!paidSlots[i].Start.Equal(fnbSlots[i].Start) ||
+			!paidSlots[i].End.Equal(fnbSlots[i].End) ||
+			paidSlots[i].Available != fnbSlots[i].Available {
+			t.Fatalf("slot %d berbeda antara paket paid dan F&B: paid=%+v fnb=%+v", i, paidSlots[i], fnbSlots[i])
+		}
+	}
+
+	q := f.quote(t, session, 10)
+	if _, err := f.svc.CreateReservation(ctx, session, q.ID, "key-cross-package"); err != nil {
+		t.Fatalf("reservasi paket paid: %v", err)
+	}
+
+	_, after, err := f.svc.Availability(ctx, "2026-11-10", reservation.FNBPackageID)
+	if err != nil {
+		t.Fatalf("availability kedua: %v", err)
+	}
+	for _, s := range after {
+		if s.StartHour == 10 && s.Available {
+			t.Fatal("slot 10:00 paket paid harus terkunci dan tidak boleh tersedia untuk paket F&B")
 		}
 	}
 }
