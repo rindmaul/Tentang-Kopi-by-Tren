@@ -80,7 +80,7 @@ export default async function MeetingRoomPage() {
         />
         <div className={s.heroShade} />
         <div className={`container ${s.heroContent}`}>
-          <Link href="/#meeting-room" className={s.backLink}>
+          <Link href="/#meeting-room" scroll={false} className={s.backLink}>
             <ArrowLeftIcon size={14} weight="bold" aria-hidden="true" />
             Kembali
           </Link>

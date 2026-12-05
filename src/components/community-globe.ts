@@ -139,7 +139,7 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
       color: GOLD,
       toneMapped: false,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0,
     }),
   );
   const silverArcMaterial = own(
@@ -147,16 +147,73 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
       color: SILVER,
       toneMapped: false,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0,
     }),
   );
   const nodeGeometry = own(new T.SphereGeometry(0.027, 8, 6));
   const goldNodeMaterial = own(
-    new T.MeshBasicMaterial({ color: GOLD, toneMapped: false }),
+    new T.MeshBasicMaterial({
+      color: GOLD,
+      toneMapped: false,
+      transparent: true,
+      opacity: 0,
+    }),
   );
   const silverNodeMaterial = own(
-    new T.MeshBasicMaterial({ color: SILVER, toneMapped: false }),
+    new T.MeshBasicMaterial({
+      color: SILVER,
+      toneMapped: false,
+      transparent: true,
+      opacity: 0,
+    }),
   );
+
+  const pulseMaterial = own(
+    new T.SpriteMaterial({
+      map: dotSprite,
+      color: GOLD,
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  );
+
+  type ArcData = {
+    geometry: T.TubeGeometry;
+    indexCount: number;
+    delay: number;
+    duration: number;
+    startNode: T.Mesh;
+    endNode: T.Mesh;
+    head: T.Sprite | null;
+    drawn: boolean;
+    curve: T.CatmullRomCurve3;
+  };
+  const arcsData: ArcData[] = [];
+  const pulses: Array<{
+    sprite: T.Sprite;
+    curve: T.CatmullRomCurve3;
+    offset: number;
+    speed: number;
+    arc: ArcData;
+  }> = [];
+
+  // Busur jaringan adalah aksen hover: bola partikel tetap menjadi dasar,
+  // busur digambar berurutan saat kartu di-hover/focus, lalu memudar.
+  let arcReveal = 0;
+  let arcTarget = 0;
+  let hovering = false;
+  let arcStart = 0;
+  const applyArcReveal = () => {
+    goldArcMaterial.opacity = 0.82 * arcReveal;
+    silverArcMaterial.opacity = 0.3 * arcReveal;
+    goldNodeMaterial.opacity = arcReveal;
+    silverNodeMaterial.opacity = arcReveal;
+    pulseMaterial.opacity = arcReveal;
+  };
+  applyArcReveal();
 
   let seed = 41;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -183,25 +240,69 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
         .multiplyScalar(Math.sin((1 - f) * angle) / Math.sin(angle))
         .add(to.clone().multiplyScalar(Math.sin(f * angle) / Math.sin(angle)));
       path.push(
-        point.multiplyScalar(
-          GLOBE_RADIUS * (1 + 0.16 * Math.sin(Math.PI * f)),
-        ),
+        point.multiplyScalar(GLOBE_RADIUS * (1 + 0.16 * Math.sin(Math.PI * f))),
       );
     }
     const curve = new T.CatmullRomCurve3(path);
     const geometry = own(new T.TubeGeometry(curve, 48, 0.016, 4, false));
+    const indexCount = geometry.index?.count ?? 0;
+    geometry.setDrawRange(0, 0);
     const isSilver = built % 3 === 2;
     arcs.add(
       new T.Mesh(geometry, isSilver ? silverArcMaterial : goldArcMaterial),
     );
-    for (const endpoint of [from, to]) {
-      const node = new T.Mesh(
-        nodeGeometry,
-        isSilver ? silverNodeMaterial : goldNodeMaterial,
-      );
-      node.position.copy(endpoint).multiplyScalar(GLOBE_RADIUS);
-      arcs.add(node);
+
+    const startNode = new T.Mesh(
+      nodeGeometry,
+      isSilver ? silverNodeMaterial : goldNodeMaterial,
+    );
+    startNode.position.copy(from).multiplyScalar(GLOBE_RADIUS);
+    startNode.visible = false;
+    arcs.add(startNode);
+
+    const endNode = new T.Mesh(
+      nodeGeometry,
+      isSilver ? silverNodeMaterial : goldNodeMaterial,
+    );
+    endNode.position.copy(to).multiplyScalar(GLOBE_RADIUS);
+    endNode.visible = false;
+    arcs.add(endNode);
+
+    let head: T.Sprite | null = null;
+    if (!isSilver) {
+      head = new T.Sprite(pulseMaterial);
+      head.scale.set(0.09, 0.09, 1);
+      head.visible = false;
+      arcs.add(head);
     }
+
+    const arc: ArcData = {
+      geometry,
+      indexCount,
+      delay: built * 0.16,
+      duration: 0.7 + (built % 3) * 0.12,
+      startNode,
+      endNode,
+      head,
+      drawn: false,
+      curve,
+    };
+    arcsData.push(arc);
+
+    if (!isSilver) {
+      const pulse = new T.Sprite(pulseMaterial);
+      pulse.scale.set(0.13, 0.13, 1);
+      pulse.visible = false;
+      arcs.add(pulse);
+      pulses.push({
+        sprite: pulse,
+        curve,
+        offset: random(),
+        speed: 0.22 + random() * 0.16,
+        arc,
+      });
+    }
+
     built += 1;
   }
 
@@ -223,12 +324,53 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
 
   const clock = new T.Clock();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const touchMode = window.matchMedia("(hover: none)").matches;
+  const card = host.closest("[data-globe-hover]") as HTMLElement | null;
+  const alwaysShow = !card || touchMode;
   let frame = 0;
   let running = false;
   let visible = true;
 
   const draw = () => {
     const time = reduced ? 0.9 : clock.getElapsedTime();
+    arcReveal += (arcTarget - arcReveal) * (reduced ? 1 : 0.1);
+    if (Math.abs(arcTarget - arcReveal) < 0.001) arcReveal = arcTarget;
+    applyArcReveal();
+
+    if (hovering && !reduced && !alwaysShow) {
+      const elapsed = time - arcStart;
+      for (const arc of arcsData) {
+        const raw = Math.max(
+          0,
+          Math.min(1, (elapsed - arc.delay) / arc.duration),
+        );
+        const eased = 1 - Math.pow(1 - raw, 3);
+        arc.geometry.setDrawRange(0, Math.floor(arc.indexCount * eased));
+        arc.startNode.visible = eased > 0.02;
+        arc.endNode.visible = eased > 0.96;
+        arc.drawn = eased >= 1;
+        if (arc.head) {
+          arc.head.visible = eased > 0.02 && eased < 0.995;
+          if (arc.head.visible) {
+            arc.head.position
+              .copy(arc.curve.getPointAt(eased))
+              .multiplyScalar(1.02);
+          }
+        }
+      }
+    }
+
+    for (const pulse of pulses) {
+      const active = hovering && !reduced && !alwaysShow && pulse.arc.drawn;
+      pulse.sprite.visible = active;
+      if (active) {
+        const t = (time * pulse.speed + pulse.offset) % 1;
+        pulse.sprite.position
+          .copy(pulse.curve.getPointAt(t))
+          .multiplyScalar(1.02);
+      }
+    }
+
     globe.rotation.y = 0.35 + time * 0.16;
     globe.rotation.x = -0.16 + Math.sin(time * 0.35) * 0.03;
     globe.position.y = Math.sin(time * 0.6) * 0.018;
@@ -270,6 +412,72 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
     if (reduced) draw();
   };
 
+  const showArcs = () => {
+    if (hovering) return;
+    hovering = true;
+    arcTarget = 1;
+    arcStart = clock.getElapsedTime();
+    const full = alwaysShow || reduced;
+    arcReveal = full ? 1 : 0;
+
+    for (const arc of arcsData) {
+      arc.geometry.setDrawRange(0, full ? arc.indexCount : 0);
+      arc.startNode.visible = full;
+      arc.endNode.visible = full;
+      arc.drawn = full;
+      if (arc.head) arc.head.visible = false;
+    }
+
+    if (reduced) draw();
+  };
+
+  const hideArcs = () => {
+    hovering = false;
+    arcTarget = 0;
+    for (const arc of arcsData) {
+      if (arc.head) arc.head.visible = false;
+    }
+    if (reduced) {
+      arcReveal = 0;
+      draw();
+    }
+  };
+
+  let pointerActive = false;
+  let focusActive = false;
+  const syncArcs = () => {
+    if (pointerActive || focusActive) showArcs();
+    else hideArcs();
+  };
+  const onPointerEnter = () => {
+    pointerActive = true;
+    syncArcs();
+  };
+  const onPointerLeave = () => {
+    pointerActive = false;
+    syncArcs();
+  };
+  const onFocusIn = () => {
+    focusActive = true;
+    syncArcs();
+  };
+  const onFocusOut = () => {
+    focusActive = false;
+    syncArcs();
+  };
+
+  if (alwaysShow) {
+    showArcs();
+  } else if (card) {
+    pointerActive = card.matches(":hover");
+    focusActive = card.matches(":focus-within");
+    syncArcs();
+    card.addEventListener("pointerenter", onPointerEnter);
+    card.addEventListener("pointerleave", onPointerLeave);
+    card.addEventListener("focusin", onFocusIn);
+    card.addEventListener("focusout", onFocusOut);
+  }
+
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(host);
   resize();
@@ -296,6 +504,12 @@ export function createCommunityGlobe(host: HTMLElement): (() => void) | null {
     resizeObserver.disconnect();
     intersection.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
+    if (card && !alwaysShow) {
+      card.removeEventListener("pointerenter", onPointerEnter);
+      card.removeEventListener("pointerleave", onPointerLeave);
+      card.removeEventListener("focusin", onFocusIn);
+      card.removeEventListener("focusout", onFocusOut);
+    }
     owned.forEach((item) => item.dispose());
     renderer.forceContextLoss();
     renderer.dispose();

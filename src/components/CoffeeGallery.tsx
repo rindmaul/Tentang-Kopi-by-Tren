@@ -1,28 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr";
+import { coffeeGalleryPhotos as photos } from "@/content/coffee-gallery";
+import { CoffeeGalleryStories } from "./CoffeeGalleryStories";
 import s from "./CoffeeGallery.module.css";
-
-const photos = {
-  corner: {
-    src: "/images/tentang-kopi-gallery/sudut-sofa.jpeg",
-    alt: "Sudut sofa biru dan kursi rotan di bawah logo Tentang Kopi pada dinding kayu",
-  },
-  space: {
-    src: "/images/tentang-kopi-gallery/area-kedai.jpeg",
-    alt: "Meja dan kursi kayu di area duduk Tentang Kopi dengan bar kopi di belakangnya",
-  },
-  coffee: {
-    src: "/images/tentang-kopi-gallery/bar-kopi.jpeg",
-    alt: "Mesin espresso dan penggiling biji kopi di balik meja bar kayu",
-  },
-  conversation: {
-    src: "/images/tentang-kopi-gallery/ruang-bertemu.jpeg",
-    alt: "Sofa biru, kursi rotan, dan meja bundar kecil untuk berbincang di kedai",
-  },
-  wide: {
-    src: "/images/tentang-kopi-gallery/suasana-kedai.jpeg",
-    alt: "Area duduk Tentang Kopi dengan sofa, kursi rotan, meja kayu, dan logo kedai pada dinding",
-  },
-};
 
 export function CoffeeGallery() {
   return (
@@ -30,6 +11,10 @@ export function CoffeeGallery() {
       <div className={s.container}>
         <header className={s.intro}>
           <div>
+            <Link href="/#space" scroll={false} className={s.backLink}>
+              <ArrowLeftIcon size={14} weight="bold" aria-hidden="true" />
+              Kembali
+            </Link>
             <p className={s.eyebrow}>GALERI TENTANG KOPI</p>
             <h1 lang="en">Our Space</h1>
             <p className={s.subtitle}>Ada cerita di setiap sudutnya.</p>
@@ -93,6 +78,8 @@ export function CoffeeGallery() {
             />
           </figure>
         </section>
+
+        <CoffeeGalleryStories />
       </div>
     </main>
   );

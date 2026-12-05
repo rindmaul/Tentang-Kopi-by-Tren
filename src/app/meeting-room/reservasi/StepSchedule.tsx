@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   ClockIcon,
   UsersIcon,
@@ -149,21 +148,13 @@ export function StepSchedule({
               Pilih jam mulai dulu.
             </p>
           )}
-          <p className={s.small}>
-            Jadwal diperbarui otomatis setiap 30 detik. Slot baru dikunci saat
-            pembayaran dimulai; bila sudah diambil orang lain, server akan
-            menawarkan waktu lain.
-          </p>
-
           <div className={s.rules}>
             <h3>Ketentuan ruangan</h3>
             <ul>
               <li>
                 Perubahan jadwal maksimal 2 kali dan harus dikonfirmasi admin.
               </li>
-              <li>
-                Pembatalan paling lambat H-5 sebelum tanggal reservasi.
-              </li>
+              <li>Pembatalan paling lambat H-5 sebelum tanggal reservasi.</li>
               <li>
                 Kerusakan barang di dalam ruang meeting wajib diganti sesuai
                 nilai barang.
@@ -205,16 +196,6 @@ export function StepSchedule({
                   Min. belanja {formatIDR(pkg.minSpend)}
                 </li>
               </ul>
-              <figure className={s.packagePhotoWide}>
-                <Image
-                  src="/images/meeting-room-brand-wall.jpeg"
-                  alt="Ruang meeting TREN dengan karaoke dan Smart TV"
-                  width={640}
-                  height={360}
-                  sizes="(max-width: 960px) 100vw, 320px"
-                />
-                <figcaption>Free Meeting Room By TREN · min. belanja Rp1.250.000.</figcaption>
-              </figure>
             </>
           ) : (
             <>

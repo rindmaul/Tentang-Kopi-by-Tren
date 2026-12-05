@@ -148,7 +148,8 @@ function BenefitIllustration({ name }: { name: IllustrationName }) {
   if (name === "income") return <IncomeIllustration />;
   if (name === "payment") return <PaymentIllustration />;
   if (name === "reward") return <RewardIllustration />;
-  if (name === "community") return <CommunityGlobe className={s.communityGlobe} />;
+  if (name === "community")
+    return <CommunityGlobe className={s.communityGlobe} />;
   if (name === "calendar") return <CalendarIllustration />;
   return <SupportIllustration />;
 }
@@ -218,7 +219,12 @@ export function TrenPartnership() {
       </p>
       <div className={s.benefits} ref={benefitsRef}>
         {benefits.map(({ title, copy, illustration }) => (
-          <div key={title} className={s.benefitCard} tabIndex={0}>
+          <div
+            key={title}
+            className={s.benefitCard}
+            tabIndex={0}
+            data-globe-hover="true"
+          >
             <div className={s.benefitCopy}>
               <h3>{title}</h3>
               <p>{copy}</p>
@@ -229,7 +235,11 @@ export function TrenPartnership() {
           </div>
         ))}
       </div>
-      <section className={s.gallery} aria-labelledby="branch-gallery-title">
+      <section
+        id="galeri-tren"
+        className={s.gallery}
+        aria-labelledby="branch-gallery-title"
+      >
         <div className={s.galleryHeading}>
           <div>
             <p className={s.label}>GALERI TREN</p>

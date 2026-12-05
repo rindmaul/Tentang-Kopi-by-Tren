@@ -8,6 +8,10 @@ import { useEffect } from "react";
  */
 const TAU = 0.13;
 
+// `#space` harus menempatkan garis pembukanya di atas konten, seperti komposisi
+// Space & Community. Setelah garis ini, label dan heading tampil di bawahnya.
+const HASH_TOP_OFFSETS: Record<string, number> = { space: 62 };
+
 /** Elemen yang bisa digulir sendiri (mis. drawer menu) dibiarkan native. */
 function insideScroller(target: EventTarget | null, dy: number) {
   let el = target instanceof Element ? target : null;
@@ -41,6 +45,7 @@ export function SmoothScroll() {
     let frame = 0;
     let last = 0;
     let ours = false;
+    let hashSettleTimer = 0;
 
     const max = () =>
       document.documentElement.scrollHeight - window.innerHeight;
@@ -105,18 +110,75 @@ export function SmoothScroll() {
       }
     };
 
+    // Next dapat memulihkan posisi scroll sendiri saat navigasi client-side,
+    // sedangkan browser/CSS dapat mulai smooth-scroll untuk hash. Untuk anchor
+    // landing, gunakan satu posisi eksplisit setelah layout dan ScrollTrigger
+    // selesai memasang spacer-nya. `instant` penting agar tidak beradu dengan
+    // animasi rAF wheel/touch di atas.
+    const scrollToHash = () => {
+      window.clearTimeout(hashSettleTimer);
+      const hash = window.location.hash;
+      // CoffeeJourney punya tujuan hash khusus di akhir section pinned-nya.
+      if (!hash || hash === "#" || hash === "#tentang-kopi") return;
+
+      let id: string;
+      try {
+        id = decodeURIComponent(hash.slice(1));
+      } catch {
+        return;
+      }
+
+      const placeAnchor = () => {
+        const anchor = document.getElementById(id);
+        if (!anchor) return;
+
+        stop();
+        const scrollPadding = Number.parseFloat(
+          getComputedStyle(document.documentElement).scrollPaddingTop,
+        );
+        const targetOffset =
+          HASH_TOP_OFFSETS[id] ??
+          (Number.isFinite(scrollPadding) ? scrollPadding : 0);
+        const top = Math.max(
+          0,
+          Math.min(
+            max(),
+            window.scrollY + anchor.getBoundingClientRect().top - targetOffset,
+          ),
+        );
+        target = current = top;
+        ours = true;
+        window.scrollTo({ top, behavior: "instant" });
+      };
+
+      placeAnchor();
+      // Komponen GSAP memasang pin/spacer pada effect dan dapat menggeser
+      // section sesudah navigasi. Dua frame berikut mengunci posisi final
+      // tanpa menunggu atau mengubah input pengguna.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(placeAnchor);
+      });
+      // App Router dapat menerapkan scroll hash-nya setelah effect/dua frame
+      // pertama. Kunci sekali lagi setelah transisi itu usai.
+      hashSettleTimer = window.setTimeout(placeAnchor, 150);
+    };
+
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointerdown", interrupt);
     window.addEventListener("keydown", interrupt);
     window.addEventListener("touchstart", interrupt, { passive: true });
+    scrollToHash();
+    window.addEventListener("hashchange", scrollToHash);
     return () => {
       stop();
+      window.clearTimeout(hashSettleTimer);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointerdown", interrupt);
       window.removeEventListener("keydown", interrupt);
       window.removeEventListener("touchstart", interrupt);
+      window.removeEventListener("hashchange", scrollToHash);
     };
   }, []);
   return null;

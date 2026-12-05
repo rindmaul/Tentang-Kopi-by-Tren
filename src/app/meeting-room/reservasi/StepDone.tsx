@@ -21,6 +21,7 @@ import { Steps } from "./parts";
 import s from "./reservasi.module.css";
 
 function shareText(reservation: Reservation) {
+  const customerName = reservation.customer?.name?.trim() || "";
   return [
     `Reservasi Tentang Kopi by TREN — ${reservation.code}`,
     `${shortDate(jakartaDateISO(reservation.startAt))} · ${jakartaTime(
@@ -29,7 +30,10 @@ function shareText(reservation: Reservation) {
     )} WIB`,
     `${reservation.guestCount} tamu · ${reservation.tableLayout}`,
     `Total ${formatIDR(reservation.total)}`,
-  ].join("\n");
+    customerName ? `Reservasi atas nama ${customerName}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function StepDone({
@@ -111,6 +115,7 @@ export function StepDone({
     reservation.package.includedDrinks > 0
       ? `${reservation.package.includedDrinks} minuman pilihan · ${reservation.package.includedPlatters} platter`
       : "Paket F&B · Free Meeting Room By TREN 2 jam";
+  const customerName = reservation.customer?.name?.trim() || "";
 
   const adminHref = site?.whatsapp
     ? `${site.whatsapp}?text=${encodeURIComponent(
@@ -159,6 +164,10 @@ export function StepDone({
               </div>
             </div>
             <dl className={s.summary}>
+              <div className={s.summaryName}>
+                <dt>Nama</dt>
+                <dd>{customerName || "-"}</dd>
+              </div>
               <div>
                 <dt>Jadwal</dt>
                 <dd>{schedule}</dd>

@@ -60,6 +60,7 @@ function findGo() {
   if (isWin) {
     candidates.push("C:\\Program Files\\Go\\bin\\go.exe", "C:\\Go\\bin\\go.exe",
       path.join(process.env.LOCALAPPDATA || "", "Programs", "Go", "bin", "go.exe"),
+      path.join(process.env.LOCALAPPDATA || "", "TentangKopiTools", "go", "bin", "go.exe"),
       path.join(os.homedir(), "go", "bin", "go.exe"));
   } else if (isMac) {
     candidates.push("/opt/homebrew/bin/go", "/usr/local/go/bin/go", "/usr/local/bin/go", path.join(os.homedir(), "go", "bin", "go"));
@@ -88,6 +89,8 @@ function collectPgDirs() {
       const b = path.join(base, e, "bin");
       if (exists(path.join(b, binName("pg_ctl")))) dirs.add(b);
     }
+    const userPg = path.join(process.env.LOCALAPPDATA || "", "TentangKopiTools", "pgsql", "pgsql", "bin");
+    if (exists(path.join(userPg, binName("pg_ctl")))) dirs.add(userPg);
   } else if (isMac) {
     for (const base of ["/opt/homebrew/opt", "/usr/local/opt"]) {
       if (exists(base)) for (const e of safeReaddir(base)) {
@@ -130,9 +133,10 @@ const PG_DIRS = collectPgDirs();
 const PG_BIN = (process.env.PGBIN && exists(process.env.PGBIN)) ? process.env.PGBIN : pickPgDir(PG_DIRS);
 const GO_BIN = findGo();
 
-const DATA_DIR = process.env.KOPI_PGDATA || (isWin
-  ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "kopi-pg")
-  : path.join(os.homedir(), ".local", "share", "kopi-pg"));
+const WIN_BASE = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+const DEFAULT_PG_DATA = isWin ? path.join(WIN_BASE, "kopi-pg") : path.join(os.homedir(), ".local", "share", "kopi-pg");
+const LEGACY_PG_DATA = isWin ? path.join(WIN_BASE, "TentangKopiData", "postgres") : null;
+const DATA_DIR = process.env.KOPI_PGDATA || (LEGACY_PG_DATA && fs.existsSync(path.join(LEGACY_PG_DATA, "PG_VERSION")) ? LEGACY_PG_DATA : DEFAULT_PG_DATA);
 const SOCK_DIR = isWin ? null : (process.env.KOPI_PGSOCKET || "/tmp/kopi-pg");
 const PG_PORT = process.env.KOPI_PGPORT || "55432";
 const DB_USER = "kopi";
@@ -255,11 +259,17 @@ function prefixStream(stream, name, target) {
 }
 
 function startProc(name, cmd, args, opts = {}) {
-  const child = spawn(cmd, args, {
+  // Di Windows, Node tidak dapat mengeksekusi launcher npm berbentuk .cmd
+  // secara langsung. Binary (mis. go.exe) tetap tidak memakai shell.
+  const needsWindowsShell = isWin && /\.(?:cmd|bat)$/i.test(cmd);
+  const command = needsWindowsShell ? [cmd, ...args].join(" ") : cmd;
+  const commandArgs = needsWindowsShell ? [] : args;
+  const child = spawn(command, commandArgs, {
     cwd: opts.cwd || ROOT,
     env: opts.env || process.env,
     stdio: ["ignore", "pipe", "pipe"],
     detached: !isWin,
+    shell: needsWindowsShell,
   });
   prefixStream(child.stdout, name, process.stdout);
   prefixStream(child.stderr, name, process.stderr);

@@ -47,6 +47,8 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 - Satu sesi tamu hanya boleh punya satu reservasi belum dibayar (constraint DB).
 - Slot dikunci dengan constraint eksklusif PostgreSQL; 50 permintaan bersamaan
   pada satu slot menghasilkan tepat satu pemenang.
+- Jadwal diperbarui otomatis setiap 30 detik. Slot baru dikunci saat pembayaran
+  dimulai; bila sudah diambil orang lain, server menawarkan waktu lain.
 - Batas pembayaran **15 menit** (+2 menit grace); worker menandai reservasi
   kedaluwarsa dan melepas klaim.
 - Tiket berisi kode, jadwal, status, dan QR; halaman memantau status dan dapat

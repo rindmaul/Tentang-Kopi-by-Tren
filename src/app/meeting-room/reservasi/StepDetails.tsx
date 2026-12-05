@@ -16,13 +16,7 @@ import {
   type PackageKind,
   type Rules,
 } from "@/lib/reservation-draft";
-import {
-  GroupTabs,
-  LayoutPicker,
-  Picker,
-  SectionTitle,
-  Steps,
-} from "./parts";
+import { GroupTabs, LayoutPicker, Picker, SectionTitle, Steps } from "./parts";
 import s from "./reservasi.module.css";
 
 export function StepDetails({
@@ -67,10 +61,12 @@ export function StepDetails({
   const extraPreview =
     packageKind === "fnb"
       ? 0
-      : extras.flatMap((group) => group.items).reduce(
-          (sum, item) => sum + (draft.extras[item.id] ?? 0) * item.price,
-          0,
-        );
+      : extras
+          .flatMap((group) => group.items)
+          .reduce(
+            (sum, item) => sum + (draft.extras[item.id] ?? 0) * item.price,
+            0,
+          );
 
   const field = (name: DetailField) =>
     errors[name] ? (
@@ -135,7 +131,9 @@ export function StepDetails({
               {field("email")}
             </label>
             <label>
-              Instansi <span className={s.optional}>(opsional)</span>
+              <span className={s.labelRow}>
+                Instansi <span className={s.optional}>(opsional)</span>
+              </span>
               <input
                 value={draft.org}
                 autoComplete="organization"
@@ -227,11 +225,12 @@ export function StepDetails({
               {field("platters")}
 
               <SectionTitle>
-                Minuman <span className={s.optional}>(tepat {rules.drinks})</span>
+                Minuman{" "}
+                <span className={s.optional}>(tepat {rules.drinks})</span>
               </SectionTitle>
               <p className={s.small}>
-                Dipilih {total(draft.drinks)} dari {rules.drinks}. Semua termasuk
-                paket.
+                Dipilih {total(draft.drinks)} dari {rules.drinks}. Semua
+                termasuk paket.
               </p>
               {drinks.length > 0 && (
                 <>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -164,78 +165,22 @@ export function Calendar({
   );
 }
 
-function LayoutDiagram({ id }: { id: string }) {
-  const line = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.4,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  const chair = (cx: number, cy: number, key: string) => (
-    <rect
-      key={key}
-      x={cx - 3}
-      y={cy - 2.5}
-      width="6"
-      height="5"
-      rx="1.4"
-      fill="currentColor"
-      opacity="0.55"
-    />
-  );
-
-  if (id === "Boardroom") {
-    return (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <rect x="28" y="26" width="64" height="28" rx="7" {...line} />
-        {[38, 54, 70, 86].map((x) => chair(x, 18, `t${x}`))}
-        {[38, 54, 70, 86].map((x) => chair(x, 62, `b${x}`))}
-        {[32, 48].map((y) => chair(19, y, `l${y}`))}
-        {[32, 48].map((y) => chair(101, y, `r${y}`))}
-      </svg>
-    );
+function layoutImageSrc(id: string) {
+  switch (id) {
+    case "Boardroom":
+      return "/images/meeting-room-layouts/boardroom.jpeg";
+    case "Parallel":
+      return "/images/meeting-room-layouts/parallel.jpeg";
+    case "Classroom":
+      return "/images/meeting-room-layouts/classroom.png";
+    case "Latter U":
+    default:
+      return "/images/meeting-room-layouts/latter-u.jpeg";
   }
-  if (id === "Parallel") {
-    return (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <rect x="22" y="16" width="28" height="48" rx="5" {...line} />
-        <rect x="70" y="16" width="28" height="48" rx="5" {...line} />
-        {[26, 40, 54].map((y) => chair(14, y, `l${y}`))}
-        {[26, 40, 54].map((y) => chair(106, y, `r${y}`))}
-        {[30, 46, 62].map((y) => chair(60, y, `m${y}`))}
-      </svg>
-    );
-  }
-  if (id === "Classroom") {
-    return (
-      <svg viewBox="0 0 120 80" aria-hidden="true">
-        <rect x="42" y="9" width="36" height="6" rx="2" {...line} />
-        {[26, 44, 62].map((y) =>
-          [24, 52, 80].map((x) => (
-            <g key={`${x}-${y}`}>
-              <rect x={x} y={y} width="18" height="7" rx="2" {...line} />
-              {chair(x + 9, y + 13, `c${x}-${y}`)}
-            </g>
-          )),
-        )}
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 120 80" aria-hidden="true">
-      <path d="M30 18v34a7 7 0 0 0 7 7h46a7 7 0 0 0 7-7V18" {...line} />
-      {chair(30, 11, "tl")}
-      {chair(90, 11, "tr")}
-      {[30, 46].map((y) => chair(18, y, `l${y}`))}
-      {[30, 46].map((y) => chair(102, y, `r${y}`))}
-      {[42, 60, 78].map((x) => chair(x, 68, `b${x}`))}
-    </svg>
-  );
 }
 
-// LayoutPicker memakai tombol radio visual supaya denah susunan meja terlihat
-// sebelum dipilih, sesuatu yang tidak bisa dilakukan <select> bawaan.
+// LayoutPicker memakai tombol radio visual dengan foto susunan meja dan nama
+// layout, sesuatu yang tidak bisa dilakukan <select> bawaan.
 export function LayoutPicker({
   layouts,
   value,
@@ -246,11 +191,7 @@ export function LayoutPicker({
   onChange: (id: string) => void;
 }) {
   return (
-    <div
-      className={s.layoutGrid}
-      role="radiogroup"
-      aria-label="Susunan meja"
-    >
+    <div className={s.layoutGrid} role="radiogroup" aria-label="Susunan meja">
       {layouts.map((layout) => (
         <button
           key={layout.id}
@@ -261,7 +202,7 @@ export function LayoutPicker({
           onClick={() => onChange(layout.id)}
         >
           <span className={s.layoutPreview}>
-            <LayoutDiagram id={layout.id} />
+            <Image src={layoutImageSrc(layout.id)} alt="" fill sizes="132px" />
           </span>
           <span>{layout.label}</span>
         </button>

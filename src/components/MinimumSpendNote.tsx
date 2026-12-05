@@ -24,11 +24,10 @@ export function MinimumSpendNote({
       </p>
       <p className={s.copy}>
         Free Meeting Room By TREN selama 2 jam, lengkap dengan karaoke dan Smart
-        TV untuk presentasi. Menu bebas dipilih sesuai selera.
+        TV untuk presentasi.
       </p>
       <Link className={s.link} href={href}>
         {ctaLabel}
-        <span aria-hidden="true">→</span>
       </Link>
     </aside>
   );

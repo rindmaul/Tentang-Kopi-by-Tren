@@ -230,6 +230,7 @@ export function idempotencyKeyFor(quoteId: string): string {
 
 // File kalender .ics memakai waktu server (RFC3339), bukan hitungan klien.
 export function calendarFile(reservation: Reservation, address: string) {
+  const customerName = reservation.customer?.name?.trim() || "";
   const utc = (iso: string) =>
     new Date(iso)
       .toISOString()
@@ -245,7 +246,9 @@ export function calendarFile(reservation: Reservation, address: string) {
     `DTSTART:${utc(reservation.startAt)}`,
     `DTEND:${utc(reservation.endAt)}`,
     `SUMMARY:Meeting Area · Tentang Kopi by TREN`,
-    `DESCRIPTION:Kode reservasi ${reservation.code}`,
+    customerName
+      ? `Reservasi atas nama ${customerName} — Kode reservasi ${reservation.code}`
+      : `Kode reservasi ${reservation.code}`,
     `LOCATION:${address.replace(/,/g, "\\,")}`,
     "END:VEVENT",
     "END:VCALENDAR",

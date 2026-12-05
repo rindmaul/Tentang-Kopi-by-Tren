@@ -215,10 +215,6 @@ export default async function Home() {
               />
             </div>
           </div>
-          <figcaption data-reveal="fade-up" data-reveal-delay="0.15">
-            Cari kanopi hijau dan papan Tentang Kopi by TREN di deretan Ruko
-            Allerton Lane.
-          </figcaption>
         </figure>
       </ScrollReveal>
       <ScrollReveal>
