@@ -95,7 +95,8 @@ func (h *Handler) Availability(w http.ResponseWriter, r *http.Request) {
 	_ = guest
 
 	dateValue := r.URL.Query().Get("date")
-	day, slots, err := h.Reservations.Availability(r.Context(), dateValue)
+	packageID := r.URL.Query().Get("packageId")
+	day, slots, err := h.Reservations.Availability(r.Context(), dateValue, packageID)
 	if err != nil {
 		writeAPIError(w, r, apierr.Invalid(err.Error()).WithField("date", "tanggal tidak bisa dipakai"))
 		return
@@ -250,14 +251,10 @@ func reservationToDTO(res reservation.Reservation) reservationResponse {
 			Name: res.Customer.Name, Email: res.Customer.Email,
 			Phone: res.Customer.Phone, Organization: res.Customer.Organization,
 		},
-		Notes: res.Notes,
-		Items: make([]quoteItemDTO, 0, len(res.Items)),
-		Package: packageDTO{
-			ID: res.Package.ID, Price: res.Package.Price, Currency: res.Package.Currency,
-			DurationMinutes: res.Package.DurationMinutes, MaxGuests: res.Package.MaxGuests,
-			IncludedDrinks: res.Package.IncludedDrinks, IncludedPlatters: res.Package.IncludedPlatters,
-		},
-		Total: res.Total, Currency: res.Currency,
+		Notes:   res.Notes,
+		Items:   make([]quoteItemDTO, 0, len(res.Items)),
+		Package: packageToDTO(res.Package),
+		Total:   res.Total, Currency: res.Currency,
 		Payment: paymentDTO{
 			Status: res.Payment.Status, AttemptID: res.Payment.AttemptID,
 			QRContent: res.Payment.QRContent,

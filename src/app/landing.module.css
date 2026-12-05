@@ -248,13 +248,13 @@
 }
 .storefrontPhoto {
   position: relative;
-  aspect-ratio: 16 / 7;
   overflow: hidden;
   border-radius: 10px;
 }
 .storefrontPhoto img {
-  object-fit: cover;
-  object-position: center 60%;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .storefront figcaption {
   margin-top: 14px;
@@ -389,9 +389,7 @@
     bottom: 16px;
     font-size: 14px;
   }
-  .storefrontPhoto {
-    aspect-ratio: 4 / 3;
-  }
+
   .page :global(.visit) {
     padding: 60px 24px 70px;
   }

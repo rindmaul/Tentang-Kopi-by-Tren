@@ -13,11 +13,17 @@ const jakarta = localFont({
   display: "swap",
 });
 
-export default function ReservationPage() {
+export default async function ReservationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ paket?: string | string[] }>;
+}) {
+  const requested = (await searchParams).paket;
+  const packageId = Array.isArray(requested) ? requested[0] : requested;
   return (
     <main id="main" className={`${s.page} ${jakarta.variable}`}>
       <div className={s.container}>
-        <ReservationFlow />
+        <ReservationFlow initialPackageId={packageId ?? ""} />
         <noscript>
           <p className={s.error}>
             Form reservasi membutuhkan JavaScript. Silakan hubungi admin lewat{" "}

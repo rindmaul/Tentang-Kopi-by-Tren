@@ -59,6 +59,7 @@ type Selection struct {
 
 // Request adalah isi quote yang sudah tervalidasi bentuknya.
 type Request struct {
+	PackageID       string
 	Date            string
 	StartHour       int
 	RoomPreference  string
@@ -141,13 +142,24 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 	_ = loc
 
 	req = sanitize(req)
+	pkg, packageOK := cfg.PackageByID(req.PackageID)
+	if !packageOK {
+		verr.Add("packageId", "paket reservasi tidak dikenal")
+		pkg = cfg.Package
+	}
+	req.PackageID = pkg.ID
+
 	date, dateErr := ParseDate(req.Date, loc)
 	if dateErr != nil {
 		verr.Add("date", dateErr.Error())
 	}
 
-	if req.GuestCount < minGuests || req.GuestCount > maxGuests {
-		verr.Add("guestCount", fmt.Sprintf("jumlah tamu harus antara %d dan %d", minGuests, maxGuests))
+	maxGuestCount := pkg.MaxGuests
+	if maxGuestCount < minGuests {
+		maxGuestCount = maxGuests
+	}
+	if req.GuestCount < minGuests || req.GuestCount > maxGuestCount {
+		verr.Add("guestCount", fmt.Sprintf("jumlah tamu harus antara %d dan %d", minGuests, maxGuestCount))
 	}
 	if _, ok := cfg.OptionByID("room_preference", req.RoomPreference); !ok {
 		verr.Add("roomPreference", "pilihan ruang tidak dikenal")
@@ -158,7 +170,14 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 	if _, ok := cfg.OptionByID("purpose", req.Purpose); !ok {
 		verr.Add("purpose", "keperluan tidak dikenal")
 	}
-	if req.PlatterQuantity < 0 || req.PlatterQuantity > maxPlatters {
+	if pkg.IsFoodPackage() {
+		if req.PlatterQuantity != 0 {
+			verr.Add("platterQuantity", "paket F&B tidak memakai platter paket")
+		}
+		if len(req.Drinks) > 0 {
+			verr.Add("drinks", "paket F&B memilih seluruh menu lewat extras")
+		}
+	} else if req.PlatterQuantity < 0 || req.PlatterQuantity > maxPlatters {
 		verr.Add("platterQuantity", fmt.Sprintf("platter harus antara 0 dan %d", maxPlatters))
 	}
 
@@ -167,9 +186,13 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 		verr.Add("notes", fmt.Sprintf("catatan maksimal %d karakter", maxNotesLength))
 	}
 
-	drinkLines, drinkErr := priceDrinks(cfg, req.Drinks)
-	if drinkErr != nil {
-		verr.Fields = append(verr.Fields, drinkErr...)
+	var drinkLines []Line
+	if !pkg.IsFoodPackage() {
+		var drinkErr []FieldError
+		drinkLines, drinkErr = priceDrinks(cfg, req.Drinks, pkg.IncludedDrinks)
+		if drinkErr != nil {
+			verr.Fields = append(verr.Fields, drinkErr...)
+		}
 	}
 	extraLines, extraErr := priceExtras(cfg, req.Extras)
 	if extraErr != nil {
@@ -180,13 +203,13 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 		return Quote{}, verr
 	}
 
-	slot, err := cfg.ValidateSlot(date, req.StartHour, now)
+	slot, err := cfg.ValidateSlotFor(pkg, date, req.StartHour, now)
 	if err != nil {
 		return Quote{}, &ValidationError{Fields: []FieldError{{Field: "startHour", Message: err.Error()}}}
 	}
 
 	lines := make([]Line, 0, len(drinkLines)+len(extraLines)+1)
-	if req.PlatterQuantity > 0 {
+	if !pkg.IsFoodPackage() && req.PlatterQuantity > 0 {
 		lines = append(lines, Line{
 			ItemID:           PlatterItemID,
 			Name:             "Platter",
@@ -201,9 +224,16 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 	lines = append(lines, drinkLines...)
 	lines = append(lines, extraLines...)
 
-	total := cfg.Package.Price
+	total := pkg.Price
 	for _, l := range lines {
 		total += l.LineTotal
+	}
+	if pkg.MinSpend > 0 && total < pkg.MinSpend {
+		verr.Add("extras", fmt.Sprintf(
+			"minimum pembelian F&B Rp%d belum tercapai; kurang Rp%d",
+			pkg.MinSpend, pkg.MinSpend-total,
+		))
+		return Quote{}, verr
 	}
 
 	return Quote{
@@ -213,7 +243,7 @@ func Build(cfg Config, req Request, now time.Time) (Quote, error) {
 		ResourceLabel:  cfg.ResourceLabel,
 		Start:          slot.Start,
 		End:            slot.End,
-		Package:        cfg.Package,
+		Package:        pkg,
 		Lines:          lines,
 		Total:          total,
 		Currency:       "IDR",
@@ -280,8 +310,11 @@ func NormalizePhone(raw string) (string, error) {
 	return v, nil
 }
 
-// priceDrinks memastikan tepat lima unit minuman eligible.
-func priceDrinks(cfg Config, selections []Selection) ([]Line, []FieldError) {
+// priceDrinks memastikan jumlah minuman eligible sesuai paket.
+func priceDrinks(cfg Config, selections []Selection, required int) ([]Line, []FieldError) {
+	if required < 0 {
+		required = 0
+	}
 	var errs []FieldError
 	seen := map[string]bool{}
 	totalQty := 0
@@ -299,7 +332,7 @@ func priceDrinks(cfg Config, selections []Selection) ([]Line, []FieldError) {
 			continue
 		}
 		seen[sel.ItemID] = true
-		if sel.Quantity < 1 || sel.Quantity > requiredDrinks {
+		if sel.Quantity < 1 || sel.Quantity > required {
 			errs = append(errs, FieldError{Field: fmt.Sprintf("drinks[%d].quantity", i), Message: "jumlah minuman tidak masuk akal"})
 			continue
 		}
@@ -315,10 +348,10 @@ func priceDrinks(cfg Config, selections []Selection) ([]Line, []FieldError) {
 			LineTotal:        0,
 		})
 	}
-	if totalQty != requiredDrinks {
+	if totalQty != required {
 		errs = append(errs, FieldError{
 			Field:   "drinks",
-			Message: fmt.Sprintf("harus tepat %d minuman, dipilih %d", requiredDrinks, totalQty),
+			Message: fmt.Sprintf("harus tepat %d minuman, dipilih %d", required, totalQty),
 		})
 	}
 	return lines, errs

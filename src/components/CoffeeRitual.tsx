@@ -1030,7 +1030,7 @@ export function CoffeeRitual() {
       ref={root}
       id="proses"
       className={s.ritual}
-      data-nav-surface="dark"
+      data-nav-surface="coffee"
       aria-labelledby="proses-title"
     >
       <div className={s.pin}>

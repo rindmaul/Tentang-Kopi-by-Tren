@@ -1,7 +1,16 @@
 "use client";
 
-import { ClockIcon, UsersIcon, CoffeeIcon } from "@phosphor-icons/react";
-import type { AvailabilitySlot, ReservationConfig } from "@/lib/api-types";
+import {
+  ClockIcon,
+  UsersIcon,
+  CoffeeIcon,
+  ForkKnifeIcon,
+} from "@phosphor-icons/react";
+import type {
+  AvailabilitySlot,
+  PackageSnapshot,
+  ReservationConfig,
+} from "@/lib/api-types";
 import { formatIDR } from "@/lib/reservation-client";
 import {
   addDays,
@@ -10,6 +19,7 @@ import {
   longDate,
   timeRange,
   type Draft,
+  type PackageKind,
 } from "@/lib/reservation-draft";
 import { Calendar, SectionTitle, Steps } from "./parts";
 import s from "./reservasi.module.css";
@@ -17,33 +27,49 @@ import s from "./reservasi.module.css";
 export function StepSchedule({
   draft,
   config,
+  pkg,
+  packageKind,
   slots,
   slotsLoading,
   slotsError,
+  notice,
   showError,
   onChange,
   onDateChange,
+  onRefresh,
   onNext,
 }: {
   draft: Draft;
   config: ReservationConfig;
+  pkg: PackageSnapshot;
+  packageKind: PackageKind;
   slots: AvailabilitySlot[] | null;
   slotsLoading: boolean;
   slotsError: string | null;
+  notice: string | null;
   showError: boolean;
   onChange: (patch: Partial<Draft>) => void;
   onDateChange: (date: string) => void;
+  onRefresh: () => void;
   onNext: () => void;
 }) {
   const today = jakartaDateISO(new Date().toISOString()) || isoDate(new Date());
   const min = addDays(today, config.bookingWindow.minDaysAhead);
   const max = addDays(today, config.bookingWindow.maxDaysAhead);
-  const duration = config.package.durationMinutes / 60;
+  const duration = pkg.durationMinutes / 60;
+  const isFnb = packageKind === "fnb";
   const selectedMissing = showError && draft.start === null;
+  // Backend baru sudah mengirim blok durasi paket. Filter ini menjaga tampilan
+  // tetap rapi bila server lama masih mengirim slot per jam.
+  const blockStep = Math.max(1, Math.round(duration));
+  const firstSlot = slots?.[0]?.startHour ?? 0;
+  const visibleSlots =
+    slots?.filter((slot) => (slot.startHour - firstSlot) % blockStep === 0) ??
+    null;
 
   return (
     <>
-      <Steps current="schedule" />
+      <Steps current="schedule" packageKind={packageKind} />
       <header className={s.heading}>
         <h1 id="reservasi-step" tabIndex={-1}>
           Pilih jadwal
@@ -78,7 +104,7 @@ export function StepSchedule({
             <p className={s.info} role="alert">
               {slotsError}
             </p>
-          ) : !slots || slots.length === 0 ? (
+          ) : !visibleSlots || visibleSlots.length === 0 ? (
             <p className={s.info} role="alert">
               Tidak ada jam tersedia pada tanggal ini.
             </p>
@@ -88,8 +114,16 @@ export function StepSchedule({
                 <h3>Jam tersedia</h3>
                 <span>{longDate(draft.date)}</span>
               </div>
+              <button
+                type="button"
+                className={s.refreshSlots}
+                onClick={onRefresh}
+                disabled={slotsLoading}
+              >
+                {slotsLoading ? "Memperbarui…" : "Perbarui jadwal"}
+              </button>
               <div className={s.slotGrid}>
-                {slots.map((slot) => (
+                {visibleSlots.map((slot) => (
                   <button
                     key={slot.startHour}
                     type="button"
@@ -104,39 +138,92 @@ export function StepSchedule({
               </div>
             </div>
           )}
+          {notice && (
+            <p className={s.notice} role="status">
+              {notice}
+            </p>
+          )}
           {selectedMissing && (
             <p className={s.errorText} role="alert">
               Pilih jam mulai dulu.
             </p>
           )}
-          <p className={s.small}>
-            Ketersediaan di halaman ini bersifat saran. Slot dikunci saat
-            pembayaran dimulai; bila sudah diambil orang lain, server akan
-            menawarkan waktu lain.
-          </p>
+          <div className={s.rules}>
+            <h3>Ketentuan ruangan</h3>
+            <ul>
+              <li>
+                Perubahan jadwal maksimal 2 kali dan harus dikonfirmasi admin.
+              </li>
+              <li>Pembatalan paling lambat H-5 sebelum tanggal reservasi.</li>
+              <li>
+                Kerusakan barang di dalam ruang meeting wajib diganti sesuai
+                nilai barang.
+              </li>
+              <li>
+                Kelebihan waktu dikenakan Rp75.000 per jam dan dibayar di
+                tempat.
+              </li>
+            </ul>
+          </div>
         </div>
 
         <aside className={s.card} aria-label="Ringkasan paket">
-          <p className={s.eyebrow}>PAKET MEETING</p>
-          <p className={s.grandTotal}>
-            <span>Area meeting</span>
-            <strong>{formatIDR(config.package.price)}</strong>
-          </p>
-          <ul className={s.facts}>
-            <li>
-              <ClockIcon size={18} aria-hidden="true" />
-              {duration} jam · selesai paling lambat jam tutup
-            </li>
-            <li>
-              <UsersIcon size={18} aria-hidden="true" />
-              Hingga {config.package.maxGuests} orang
-            </li>
-            <li>
-              <CoffeeIcon size={18} aria-hidden="true" />
-              {config.package.includedDrinks} minuman ·{" "}
-              {config.package.includedPlatters} platter
-            </li>
-          </ul>
+          {isFnb ? (
+            <>
+              <p className={s.eyebrow}>PAKET F&amp;B</p>
+              <p className={s.grandTotal}>
+                <span>Free Meeting Room</span>
+                <strong>By TREN</strong>
+              </p>
+              <p className={s.small}>
+                Dengan belanja menu <strong>{formatIDR(pkg.minSpend)}</strong>.
+              </p>
+              <ul className={s.facts}>
+                <li>
+                  <ClockIcon size={18} aria-hidden="true" />
+                  {duration} jam · selesai paling lambat jam tutup
+                </li>
+                <li>
+                  <UsersIcon size={18} aria-hidden="true" />
+                  Hingga {pkg.maxGuests} orang
+                </li>
+                <li>
+                  <CoffeeIcon size={18} aria-hidden="true" />
+                  Karaoke & Smart TV
+                </li>
+                <li>
+                  <ForkKnifeIcon size={18} aria-hidden="true" />
+                  Min. belanja {formatIDR(pkg.minSpend)}
+                </li>
+              </ul>
+            </>
+          ) : (
+            <>
+              <p className={s.eyebrow}>PAKET MEETING</p>
+              <p className={s.grandTotal}>
+                <span>Area meeting</span>
+                <strong>{formatIDR(pkg.price)}</strong>
+              </p>
+              <ul className={s.facts}>
+                <li>
+                  <ClockIcon size={18} aria-hidden="true" />
+                  {duration} jam · selesai paling lambat jam tutup
+                </li>
+                <li>
+                  <UsersIcon size={18} aria-hidden="true" />
+                  Hingga {pkg.maxGuests} orang
+                </li>
+                <li>
+                  <CoffeeIcon size={18} aria-hidden="true" />
+                  {pkg.includedDrinks} minuman pilihan
+                </li>
+                <li>
+                  <ForkKnifeIcon size={18} aria-hidden="true" />
+                  {pkg.includedPlatters} platter
+                </li>
+              </ul>
+            </>
+          )}
           {draft.date && (
             <p className={s.info}>
               {longDate(draft.date)}
@@ -144,7 +231,7 @@ export function StepSchedule({
             </p>
           )}
           <button type="button" className={s.primary} onClick={onNext}>
-            Lanjut ke data & menu
+            {isFnb ? "Lanjut ke data pemesan" : "Lanjut ke data & menu"}
           </button>
         </aside>
       </div>

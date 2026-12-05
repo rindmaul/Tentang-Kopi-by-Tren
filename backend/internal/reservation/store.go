@@ -20,18 +20,39 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore { return &PostgresStore
 // LoadConfig membaca paket, jam buka, opsi, resource, dan katalog dalam satu
 // snapshot pembacaan.
 func (s *PostgresStore) LoadConfig(ctx context.Context) (Config, error) {
-	cfg := Config{Options: map[string][]Option{}, Items: map[string]Item{}, CategoryLabels: map[string]string{}}
+	cfg := Config{
+		Options:        map[string][]Option{},
+		Items:          map[string]Item{},
+		CategoryLabels: map[string]string{},
+		Packages:       map[string]Package{},
+	}
 
-	if err := s.pool.QueryRow(ctx, `SELECT id, price, currency, duration_minutes, max_guests,
-		       included_drinks, included_platters, revision
-		FROM reservation_packages WHERE id = $1`, PackageID).
-		Scan(&cfg.Package.ID, &cfg.Package.Price, &cfg.Package.Currency,
-			&cfg.Package.DurationMinutes, &cfg.Package.MaxGuests,
-			&cfg.Package.IncludedDrinks, &cfg.Package.IncludedPlatters, &cfg.Package.Revision); err != nil {
-		if err == pgx.ErrNoRows {
-			return Config{}, fmt.Errorf("paket reservasi %q belum di-seed", PackageID)
-		}
+	pkgRows, err := s.pool.Query(ctx, `SELECT id, price, currency, duration_minutes, max_guests,
+		       included_drinks, included_platters, min_spend, revision
+		FROM reservation_packages ORDER BY id`)
+	if err != nil {
 		return Config{}, fmt.Errorf("baca paket: %w", err)
+	}
+	for pkgRows.Next() {
+		var pkg Package
+		if err := pkgRows.Scan(&pkg.ID, &pkg.Price, &pkg.Currency,
+			&pkg.DurationMinutes, &pkg.MaxGuests, &pkg.IncludedDrinks,
+			&pkg.IncludedPlatters, &pkg.MinSpend, &pkg.Revision); err != nil {
+			pkgRows.Close()
+			return Config{}, fmt.Errorf("scan paket: %w", err)
+		}
+		cfg.Packages[pkg.ID] = pkg
+		if pkg.ID == PackageID {
+			cfg.Package = pkg
+		}
+	}
+	if err := pkgRows.Err(); err != nil {
+		pkgRows.Close()
+		return Config{}, fmt.Errorf("iterasi paket: %w", err)
+	}
+	pkgRows.Close()
+	if cfg.Package.ID == "" {
+		return Config{}, fmt.Errorf("paket reservasi %q belum di-seed", PackageID)
 	}
 
 	var hoursRaw []byte
@@ -110,10 +131,10 @@ func (s *PostgresStore) LoadConfig(ctx context.Context) (Config, error) {
 
 	if err := s.pool.QueryRow(ctx, `SELECT GREATEST(
 			(SELECT revision FROM site_settings WHERE id = 1),
-			(SELECT revision FROM reservation_packages WHERE id = $1),
+			(SELECT COALESCE(MAX(revision), 1) FROM reservation_packages),
 			(SELECT COALESCE(MAX(revision), 1) FROM menu_categories),
 			(SELECT COALESCE(MAX(revision), 1) FROM menu_items)
-		)`, PackageID).Scan(&cfg.Revision); err != nil {
+		)`).Scan(&cfg.Revision); err != nil {
 		return Config{}, fmt.Errorf("baca revisi konfigurasi: %w", err)
 	}
 
@@ -155,6 +176,7 @@ type customerDoc struct {
 }
 
 type requestDoc struct {
+	PackageID       string         `json:"packageId,omitempty"`
 	Date            string         `json:"date"`
 	StartHour       int            `json:"startHour"`
 	RoomPreference  string         `json:"roomPreference"`
@@ -187,6 +209,7 @@ type packageDoc struct {
 	MaxGuests        int    `json:"maxGuests"`
 	IncludedDrinks   int    `json:"includedDrinks"`
 	IncludedPlatters int    `json:"includedPlatters"`
+	MinSpend         int64  `json:"minSpend,omitempty"`
 }
 
 type pricingDoc struct {
@@ -198,7 +221,8 @@ type pricingDoc struct {
 
 func quotePayload(q *Quote) (request []byte, pricing []byte, err error) {
 	reqDoc := requestDoc{
-		Date: q.Request.Date, StartHour: q.Request.StartHour,
+		PackageID: q.Request.PackageID,
+		Date:      q.Request.Date, StartHour: q.Request.StartHour,
 		RoomPreference: q.Request.RoomPreference, GuestCount: q.Request.GuestCount,
 		TableLayout: q.Request.TableLayout, Purpose: q.Request.Purpose,
 		Customer: customerDoc{
@@ -246,6 +270,7 @@ func packageToDoc(p Package) packageDoc {
 		ID: p.ID, Price: p.Price, Currency: p.Currency,
 		DurationMinutes: p.DurationMinutes, MaxGuests: p.MaxGuests,
 		IncludedDrinks: p.IncludedDrinks, IncludedPlatters: p.IncludedPlatters,
+		MinSpend: p.MinSpend,
 	}
 }
 
@@ -255,7 +280,8 @@ func decodeRequest(raw []byte) (Request, error) {
 		return Request{}, fmt.Errorf("decode request quote: %w", err)
 	}
 	req := Request{
-		Date: doc.Date, StartHour: doc.StartHour, RoomPreference: doc.RoomPreference,
+		PackageID: doc.PackageID,
+		Date:      doc.Date, StartHour: doc.StartHour, RoomPreference: doc.RoomPreference,
 		GuestCount: doc.GuestCount, TableLayout: doc.TableLayout, Purpose: doc.Purpose,
 		Notes: doc.Notes, PlatterQuantity: doc.PlatterQuantity,
 		Customer: Customer{
@@ -284,6 +310,7 @@ func decodePackage(raw []byte) (Package, error) {
 		ID: doc.ID, Price: doc.Price, Currency: doc.Currency,
 		DurationMinutes: doc.DurationMinutes, MaxGuests: doc.MaxGuests,
 		IncludedDrinks: doc.IncludedDrinks, IncludedPlatters: doc.IncludedPlatters,
+		MinSpend: doc.MinSpend,
 	}, nil
 }
 
@@ -296,6 +323,7 @@ func decodePricing(raw []byte) (Package, []Line, error) {
 		ID: doc.Package.ID, Price: doc.Package.Price, Currency: doc.Package.Currency,
 		DurationMinutes: doc.Package.DurationMinutes, MaxGuests: doc.Package.MaxGuests,
 		IncludedDrinks: doc.Package.IncludedDrinks, IncludedPlatters: doc.Package.IncludedPlatters,
+		MinSpend: doc.Package.MinSpend,
 	}
 	lines := make([]Line, 0, len(doc.Lines))
 	for _, l := range doc.Lines {

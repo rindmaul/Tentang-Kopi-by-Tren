@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArmchairIcon,
+  ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   CoffeeIcon,
@@ -12,6 +13,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { getSite } from "@/content/site";
 import { ContentNotice } from "@/components/ContentNotice";
+import { MinimumSpendNote } from "@/components/MinimumSpendNote";
 import s from "./meeting-room.module.css";
 
 export const metadata: Metadata = { title: "Meeting Room TREN" };
@@ -78,6 +80,10 @@ export default async function MeetingRoomPage() {
         />
         <div className={s.heroShade} />
         <div className={`container ${s.heroContent}`}>
+          <Link href="/#meeting-room" scroll={false} className={s.backLink}>
+            <ArrowLeftIcon size={14} weight="bold" aria-hidden="true" />
+            Kembali
+          </Link>
           <p>MEETING ROOM TREN</p>
           <h1 id="meeting-room-title">
             Satu ruang
@@ -113,11 +119,16 @@ export default async function MeetingRoomPage() {
           <h2 id="package-title">Ruang yang siap menemani agendamu</h2>
           <span>Harga belum termasuk tambahan makanan dan minuman.</span>
         </div>
-        <div className={s.priceCard}>
-          <span>Mulai dari</span>
-          <strong>Rp500.000</strong>
-          <small>untuk 2 jam penggunaan</small>
-          <Link href="/meeting-room/reservasi">Reservasi & bayar via QRIS</Link>
+        <div className={s.packageAside}>
+          <div className={s.priceCard}>
+            <span>Mulai dari</span>
+            <strong>Rp500.000</strong>
+            <small>untuk 2 jam penggunaan</small>
+            <Link href="/meeting-room/reservasi">
+              Reservasi Meeting Room By TREN
+            </Link>
+          </div>
+          <MinimumSpendNote />
         </div>
       </section>
 

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   CalendarPlusIcon,
   CheckIcon,
+  ChatCircleIcon,
   DownloadSimpleIcon,
   ShareNetworkIcon,
 } from "@phosphor-icons/react";
@@ -20,6 +21,7 @@ import { Steps } from "./parts";
 import s from "./reservasi.module.css";
 
 function shareText(reservation: Reservation) {
+  const customerName = reservation.customer?.name?.trim() || "";
   return [
     `Reservasi Tentang Kopi by TREN — ${reservation.code}`,
     `${shortDate(jakartaDateISO(reservation.startAt))} · ${jakartaTime(
@@ -28,7 +30,10 @@ function shareText(reservation: Reservation) {
     )} WIB`,
     `${reservation.guestCount} tamu · ${reservation.tableLayout}`,
     `Total ${formatIDR(reservation.total)}`,
-  ].join("\n");
+    customerName ? `Reservasi atas nama ${customerName}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function StepDone({
@@ -106,9 +111,21 @@ export function StepDone({
     minute: "2-digit",
   })} WIB`;
 
+  const packageLine =
+    reservation.package.includedDrinks > 0
+      ? `${reservation.package.includedDrinks} minuman pilihan · ${reservation.package.includedPlatters} platter`
+      : "Paket F&B · Free Meeting Room By TREN 2 jam";
+  const customerName = reservation.customer?.name?.trim() || "";
+
+  const adminHref = site?.whatsapp
+    ? `${site.whatsapp}?text=${encodeURIComponent(
+        `Halo admin, saya ingin menanyakan reservasi ${reservation.code}.`,
+      )}`
+    : null;
+
   return (
     <div className={s.done}>
-      <Steps current="done" />
+      <Steps current="done" packageKind={reservation.package.minSpend > 0 ? "fnb" : "paid"} />
       <header>
         <span className={s.doneIcon} aria-hidden="true">
           <CheckIcon size={32} weight="bold" />
@@ -118,13 +135,67 @@ export function StepDone({
         </h1>
         <span className={s.rule} aria-hidden="true" />
         <p>
-          Pembayaran sudah diverifikasi server. Tunjukkan kode ini saat datang.
+          Pembayaran sudah diverifikasi server. Simpan tiket ini dan tunjukkan
+          saat datang.
         </p>
       </header>
 
-      <div className={s.split}>
-        <div className={s.main}>
-          <article className={s.ticket} ref={ticket}>
+      <article className={s.ticket} ref={ticket}>
+        <div className={s.ticketTop}>
+          <span className={s.ticketBrand}>
+            TENTANG KOPI <i>by</i> TREN
+          </span>
+          <span className={s.ticketStatus}>
+            <CheckIcon size={13} weight="bold" aria-hidden="true" />
+            Terkonfirmasi
+          </span>
+        </div>
+
+        <div className={s.ticketMain}>
+          <div className={s.ticketBody}>
+            <div className={s.ticketHead}>
+              <div>
+                <p className={s.eyebrow}>KODE RESERVASI</p>
+                <strong className={s.code}>{reservation.code}</strong>
+              </div>
+              <div className={s.ticketTotal}>
+                <span>Total dibayar</span>
+                <strong>{formatIDR(reservation.total)}</strong>
+              </div>
+            </div>
+            <dl className={s.summary}>
+              <div className={s.summaryName}>
+                <dt>Nama</dt>
+                <dd>{customerName || "-"}</dd>
+              </div>
+              <div>
+                <dt>Jadwal</dt>
+                <dd>{schedule}</dd>
+              </div>
+              <div>
+                <dt>Tamu</dt>
+                <dd>
+                  {reservation.guestCount} orang · {reservation.tableLayout}
+                </dd>
+              </div>
+              <div>
+                <dt>Paket</dt>
+                <dd>{packageLine}</dd>
+              </div>
+              <div>
+                <dt>Check-in</dt>
+                <dd>Kasir Tentang Kopi, lalu naik ke lantai meeting</dd>
+              </div>
+              {reservation.notes && (
+                <div>
+                  <dt>Catatan</dt>
+                  <dd>{reservation.notes}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          <div className={s.ticketStub}>
             <div className={s.ticketQr}>
               <div>
                 <QrImage
@@ -133,79 +204,65 @@ export function StepDone({
                   size={200}
                 />
               </div>
-              <span>Tunjukkan ke kasir saat datang</span>
+              <span>Scan untuk check-in</span>
             </div>
-            <div className={s.ticketBody}>
-              <div>
-                <p className={s.eyebrow}>KODE RESERVASI</p>
-                <strong className={s.code}>{reservation.code}</strong>
-              </div>
-              <span className={s.divider} aria-hidden="true" />
-              <dl className={s.summary}>
-                <div>
-                  <dt>Jadwal</dt>
-                  <dd>{schedule}</dd>
-                </div>
-                <div>
-                  <dt>Tamu</dt>
-                  <dd>
-                    {reservation.guestCount} orang · {reservation.tableLayout}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Paket</dt>
-                  <dd>
-                    {reservation.package.includedDrinks} minuman ·{" "}
-                    {reservation.package.includedPlatters} platter
-                  </dd>
-                </div>
-                <div>
-                  <dt>Total dibayar</dt>
-                  <dd>{formatIDR(reservation.total)}</dd>
-                </div>
-              </dl>
-              <p className={s.meta}>
-                Status email: {reservation.notifications.emailStatus}
-              </p>
-            </div>
-          </article>
+          </div>
         </div>
 
-        <aside className={s.card} aria-label="Aksi tiket">
-          <p className={s.eyebrow}>TIKET ANDA</p>
-          <div className={s.ticketActions}>
-            <button
-              type="button"
-              className={s.primary}
-              onClick={downloadCalendar}
-            >
-              <CalendarPlusIcon size={18} aria-hidden="true" /> Simpan ke
-              kalender
-            </button>
-            <button type="button" className={s.ghost} onClick={share}>
-              <ShareNetworkIcon size={18} aria-hidden="true" /> Bagikan ke tamu
-            </button>
-            <button
-              type="button"
-              className={s.ghost}
-              onClick={downloadTicket}
-              disabled={busy}
-            >
-              <DownloadSimpleIcon size={18} aria-hidden="true" /> Unduh e-ticket
-            </button>
-            <button type="button" className={s.ghost} onClick={onRestart}>
-              Buat reservasi baru
-            </button>
-          </div>
-          {notice && (
-            <p className={s.notice} role="status">
-              {notice}
-            </p>
-          )}
-          <p className={s.small}>
-            Masuk lewat kedai Tentang Kopi, lalu naik ke lantai meeting.
-          </p>
-        </aside>
+        <div className={s.ticketFoot}>
+          <span>{packageLine}</span>
+          <span>Status email: {reservation.notifications.emailStatus}</span>
+        </div>
+      </article>
+
+      <div className={s.ticketToolbar} aria-label="Aksi tiket">
+        <button
+          type="button"
+          className={s.primary}
+          onClick={downloadCalendar}
+        >
+          <CalendarPlusIcon size={18} aria-hidden="true" />
+          Simpan ke kalender
+        </button>
+        <button type="button" className={s.ghost} onClick={share}>
+          <ShareNetworkIcon size={18} aria-hidden="true" />
+          Bagikan ke tamu
+        </button>
+        <button
+          type="button"
+          className={s.ghost}
+          onClick={downloadTicket}
+          disabled={busy}
+        >
+          <DownloadSimpleIcon size={18} aria-hidden="true" />
+          {busy ? "Menyiapkan…" : "Unduh e-ticket"}
+        </button>
+        {adminHref && (
+          <a
+            className={s.ghost}
+            href={adminHref}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ChatCircleIcon size={18} aria-hidden="true" />
+            Hubungi admin
+          </a>
+        )}
+      </div>
+
+      {notice && (
+        <p className={s.notice} role="status">
+          {notice}
+        </p>
+      )}
+
+      <div className={s.doneFoot}>
+        <p className={s.small}>
+          Masuk lewat kedai Tentang Kopi, lalu naik ke lantai meeting.
+        </p>
+        <button type="button" className={s.textButton} onClick={onRestart}>
+          Buat reservasi baru
+        </button>
       </div>
     </div>
   );

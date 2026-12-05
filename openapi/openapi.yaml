@@ -143,6 +143,7 @@ paths:
       summary: Jam mulai yang masih tersedia untuk satu tanggal
       parameters:
         - $ref: "#/components/parameters/DateQuery"
+        - $ref: "#/components/parameters/PackageQuery"
       responses:
         "200":
           description: Ketersediaan bersifat saran; klaim slot tetap diputuskan database saat reservasi dibuat
@@ -891,6 +892,13 @@ components:
       schema:
         type: string
         format: date
+    PackageQuery:
+      name: packageId
+      in: query
+      required: false
+      description: Paket reservasi yang dipakai untuk menghitung durasi slot. Kosong berarti paket default.
+      schema:
+        type: string
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -1095,6 +1103,7 @@ components:
           maxGuests,
           includedDrinks,
           includedPlatters,
+          minSpend,
         ]
       properties:
         id:
@@ -1118,6 +1127,11 @@ components:
         includedPlatters:
           type: integer
           minimum: 0
+        minSpend:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Ambang belanja menu untuk paket F&B; 0 untuk paket berbayar.
     ChoiceGroup:
       type: object
       additionalProperties: false
@@ -1177,6 +1191,7 @@ components:
           revision,
           timezone,
           package,
+          packages,
           openingHours,
           roomPreferences,
           tableLayouts,
@@ -1195,6 +1210,10 @@ components:
           enum: [Asia/Jakarta]
         package:
           $ref: "#/components/schemas/PackageSnapshot"
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageSnapshot"
         openingHours:
           type: array
           items:
@@ -1311,6 +1330,9 @@ components:
           extras,
         ]
       properties:
+        packageId:
+          type: string
+          description: Paket reservasi; kosong berarti paket default Rp500.000.
         date:
           type: string
           format: date

@@ -39,7 +39,30 @@
 .heroContent {
   position: relative;
   z-index: 1;
+  width: 100%;
   padding-bottom: clamp(72px, 10vw, 130px);
+  justify-items: start;
+  text-align: left;
+}
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #f2ece266;
+  color: #e1be67;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition:
+    border-color 200ms ease,
+    color 200ms ease;
+}
+.backLink:hover {
+  border-color: #e1be67;
+  color: #f2ece2;
 }
 .heroContent > p,
 .packageIntro > p,
@@ -97,8 +120,12 @@
   color: #aaa39a;
   font-size: 14px;
 }
-.priceCard {
+.packageAside {
+  display: grid;
   align-self: center;
+  gap: 14px;
+}
+.priceCard {
   padding: clamp(30px, 4vw, 48px);
   border: 1px solid #d7b35e73;
   background: linear-gradient(135deg, #d7b35e1b, transparent 50%), #111;

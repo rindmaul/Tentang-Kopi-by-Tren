@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -16,6 +17,7 @@ import {
   parseDate,
   total,
   type Counts,
+  type PackageKind,
   type Step,
 } from "@/lib/reservation-draft";
 import s from "./reservasi.module.css";
@@ -35,13 +37,27 @@ export function SectionTitle({
   );
 }
 
-const stepLabels: [Step, string][] = [
+const paidSteps: [Step, string][] = [
   ["schedule", "Jadwal"],
   ["details", "Data & menu"],
   ["review", "Konfirmasi"],
 ];
 
-export function Steps({ current }: { current: Step }) {
+const fnbSteps: [Step, string][] = [
+  ["schedule", "Jadwal"],
+  ["details", "Data"],
+  ["menu", "Menu"],
+  ["review", "Konfirmasi"],
+];
+
+export function Steps({
+  current,
+  packageKind = "paid",
+}: {
+  current: Step;
+  packageKind?: PackageKind;
+}) {
+  const stepLabels = packageKind === "fnb" ? fnbSteps : paidSteps;
   const index = stepLabels.findIndex(([id]) => id === current);
   return (
     <ol className={s.steps} aria-label="Langkah reservasi">
@@ -149,6 +165,52 @@ export function Calendar({
   );
 }
 
+function layoutImageSrc(id: string) {
+  switch (id) {
+    case "Boardroom":
+      return "/images/meeting-room-layouts/boardroom.jpeg";
+    case "Parallel":
+      return "/images/meeting-room-layouts/parallel.jpeg";
+    case "Classroom":
+      return "/images/meeting-room-layouts/classroom.png";
+    case "Latter U":
+    default:
+      return "/images/meeting-room-layouts/latter-u.jpeg";
+  }
+}
+
+// LayoutPicker memakai tombol radio visual dengan foto susunan meja dan nama
+// layout, sesuatu yang tidak bisa dilakukan <select> bawaan.
+export function LayoutPicker({
+  layouts,
+  value,
+  onChange,
+}: {
+  layouts: { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className={s.layoutGrid} role="radiogroup" aria-label="Susunan meja">
+      {layouts.map((layout) => (
+        <button
+          key={layout.id}
+          type="button"
+          role="radio"
+          aria-checked={value === layout.id}
+          className={s.layoutOption}
+          onClick={() => onChange(layout.id)}
+        >
+          <span className={s.layoutPreview}>
+            <Image src={layoutImageSrc(layout.id)} alt="" fill sizes="132px" />
+          </span>
+          <span>{layout.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type PickerItem = {
   id: string;
   name: string;
@@ -249,14 +311,18 @@ export function GroupTabs({
 export function PriceLines({
   packageLabel,
   packagePrice,
+  packagePriceLabel,
   includedLabel,
+  includedValue = "Termasuk",
   items,
   total,
   totalLabel = "Total",
 }: {
   packageLabel: string;
   packagePrice: number;
+  packagePriceLabel?: string;
   includedLabel: string;
+  includedValue?: string;
   items: QuoteItem[];
   total: number;
   totalLabel?: string;
@@ -266,11 +332,11 @@ export function PriceLines({
       <dl>
         <div>
           <dt>{packageLabel}</dt>
-          <dd>{formatIDR(packagePrice)}</dd>
+          <dd>{packagePriceLabel ?? formatIDR(packagePrice)}</dd>
         </div>
         <div className={s.muted}>
           <dt>{includedLabel}</dt>
-          <dd>Termasuk</dd>
+          <dd>{includedValue}</dd>
         </div>
         {items
           .filter((item) => item.chargedQuantity > 0)

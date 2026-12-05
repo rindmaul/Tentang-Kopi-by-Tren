@@ -207,17 +207,14 @@ export default async function Home() {
           <div data-reveal="rise">
             <div className={s.storefrontPhoto}>
               <Image
-                src="/images/outlet-malam.png"
-                alt="Tampak depan ruko Tentang Kopi by TREN di malam hari dengan kanopi hijau dan lampu dinding yang menyala"
-                fill
+                src="/images/ruko-tentang-kopi.png"
+                alt="Tampak depan ruko Tentang Kopi by TREN dengan kanopi hijau"
+                width={1672}
+                height={941}
                 sizes="(max-width:767px) 100vw, 84vw"
               />
             </div>
           </div>
-          <figcaption data-reveal="fade-up" data-reveal-delay="0.15">
-            Cari kanopi hijau dan papan Tentang Kopi by TREN di deretan Ruko
-            Allerton Lane.
-          </figcaption>
         </figure>
       </ScrollReveal>
       <ScrollReveal>

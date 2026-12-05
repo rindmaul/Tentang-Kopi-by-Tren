@@ -188,6 +188,7 @@ export type PackageSnapshot = {
   maxGuests: number;
   includedDrinks: number;
   includedPlatters: number;
+  minSpend: number;
 };
 
 export type PaymentEvent = {
@@ -242,6 +243,7 @@ export type QuoteItem = {
 };
 
 export type QuoteRequest = {
+  packageId?: string;
   date: string;
   startHour: number;
   roomPreference: string;
@@ -317,6 +319,7 @@ export type ReservationConfig = {
   revision: number;
   timezone: "Asia/Jakarta";
   package: PackageSnapshot;
+  packages: PackageSnapshot[];
   openingHours: WeekdayHours[];
   roomPreferences: ChoiceGroup[];
   tableLayouts: ChoiceGroup[];
