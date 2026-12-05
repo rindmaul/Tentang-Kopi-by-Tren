@@ -23,6 +23,7 @@ import (
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/session"
 	"github.com/tentang-kopi/backend/internal/storage/postgres"
+	"github.com/tentang-kopi/backend/internal/tableorder"
 )
 
 func main() {
@@ -69,6 +70,18 @@ func run() error {
 		return err
 	}
 
+	orders, err := tableorder.New(pool, time.Now)
+	if err != nil {
+		return err
+	}
+	orders.Enabled = cfg.Ordering.Enabled
+	// QRIS pesanan meja adalah QRIS statis kafe, terpisah dari DOKU reservasi.
+	if orders.QRIS, err = cfg.StaticQRIS(); err != nil {
+		return err
+	}
+	orders.PaymentMinutes = cfg.Ordering.PaymentMinutes
+	orders.CashierTTL = time.Duration(cfg.Ordering.CashierTTLMinute) * time.Minute
+
 	adminSvc := admin.New(pool)
 
 	handler := &httpapi.Handler{
@@ -78,6 +91,7 @@ func run() error {
 		Sessions:       session.NewStore(pool),
 		Payments:       paySvc,
 		Admin:          adminSvc,
+		TableOrders:    orders,
 		SecureCookies:  cfg.IsProduction(),
 		AllowedOrigins: cfg.AllowedOrigins,
 		Log:            slog.Default(),

@@ -1,6 +1,21 @@
 // AUTO-GENERATED oleh scripts/gen-api-types.mjs. Jangan diedit manual.
 // Sumber: openapi/openapi.yaml. Regenerate dengan: npm run api:types
 
+export type AdminDiningTable = {
+  id: string;
+  number: number;
+  label: string;
+  area: string;
+  active: boolean;
+  token: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminDiningTableListResponse = {
+  tables: AdminDiningTable[];
+};
+
 export type AdminLoginRequest = {
   email: string;
   password: string;
@@ -27,6 +42,18 @@ export type AdminSession = {
   email: string;
   expiresAt: string;
   csrfToken: string;
+};
+
+export type AdminTableOrder = TableOrder & {
+  refundRequired: boolean;
+  refundedAt?: string;
+  refundReference?: string;
+  paidBy?: string;
+};
+
+export type AdminTableOrderListResponse = {
+  orders: AdminTableOrder[];
+  serverTime: string;
 };
 
 export type AuditEntry = {
@@ -94,11 +121,31 @@ export type CreateReservationRequest = {
   quoteId: string;
 };
 
+export type CreateTableOrderRequest = {
+  tableToken: string;
+  customerName: string;
+  paymentMethod: TablePaymentMethod;
+  expectedTotal: number;
+  lines: TableOrderLineInput[];
+};
+
+export type CreateTablesRequest = {
+  from: number;
+  to?: number;
+  area?: string;
+};
+
 export type CustomerInput = {
   name: string;
   email: string;
   phone: string;
   organization?: string;
+};
+
+export type DiningTable = {
+  number: number;
+  label: string;
+  area: string;
 };
 
 export type EmailFailure = {
@@ -275,7 +322,7 @@ export type QuoteResponse = {
 
 export type ReadinessResponse = {
   status: "ready" | "degraded";
-  checks: Record<string, never>;
+  checks: Record<string, string>;
 };
 
 export type Refund = {
@@ -394,6 +441,135 @@ export type Site = {
   featuredIds: string[];
 };
 
+export type TableHours = {
+  open: string;
+  close: string;
+};
+
+export type TableInfo = {
+  table: DiningTable;
+  orderingEnabled: boolean;
+  isOpen: boolean;
+  hours: TableHours | null;
+  payment: TablePaymentOptions;
+  addOns: Record<string, string[]>;
+  limits: TableOrderLimits;
+  serverTime: string;
+};
+
+export type TableOrder = {
+  id: string;
+  orderNo: number;
+  displayNo: string;
+  businessDate: string;
+  table: DiningTable;
+  customerName: string;
+  paymentMethod: TablePaymentMethod;
+  status: TableOrderStatus;
+  total: number;
+  currency: "IDR";
+  lines: TableOrderLine[];
+  payment: TableOrderPayment | null;
+  timeline: TableOrderTimeline;
+  cancelReason?: string;
+  version: number;
+  createdAt: string;
+  serverTime: string;
+};
+
+export type TableOrderAddOn = {
+  itemId: string;
+  name: string;
+  price: number;
+};
+
+export type TableOrderLimits = {
+  maxLines: number;
+  maxQuantity: number;
+  maxAddOns: number;
+  maxNoteLength: number;
+  maxNameLength: number;
+};
+
+export type TableOrderLine = {
+  itemId: string;
+  name: string;
+  serving?: "iced" | "hot";
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  addOns: TableOrderAddOn[];
+  note?: string;
+};
+
+export type TableOrderLineInput = {
+  itemId: string;
+  quantity: number;
+  addOns: string[];
+  note?: string;
+};
+
+export type TableOrderListResponse = {
+  orders: TableOrder[];
+};
+
+export type TableOrderPayment = {
+  state: "unpaid" | "claimed" | "missing" | "paid" | "closed";
+  qrContent?: string;
+  merchantName?: string;
+  expiresAt?: string;
+  claimedAt?: string;
+  missingAt?: string;
+  paidAt?: string;
+};
+
+export type TableOrderRefundRequest = {
+  reference: string;
+  version: number;
+};
+
+export type TableOrderStatus =
+  | "awaiting_payment"
+  | "awaiting_cashier"
+  | "payment_review"
+  | "queued"
+  | "preparing"
+  | "delivering"
+  | "completed"
+  | "cancelled"
+  | "expired";
+
+export type TableOrderStatusRequest = {
+  status: "queued" | "preparing" | "delivering" | "completed";
+  version: number;
+};
+
+export type TableOrderTimeline = {
+  paidAt?: string;
+  queuedAt?: string;
+  preparingAt?: string;
+  deliveringAt?: string;
+  completedAt?: string;
+  cancelledAt?: string;
+};
+
+export type TableOrderVersionRequest = {
+  version: number;
+};
+
+export type TablePaymentMethod = "qris" | "cashier";
+
+export type TablePaymentOptions = {
+  qris: boolean;
+  cashier: boolean;
+  paymentMinutes: number;
+};
+
+export type UpdateTableRequest = {
+  area?: string;
+  active?: boolean;
+};
+
 export type WebhookAck = {
   status: "ok" | "duplicate" | "quarantined";
 };
@@ -489,6 +665,55 @@ export interface ApiOperations {
       202: PaymentRefreshResponse;
       404: ErrorEnvelope;
       429: ErrorEnvelope;
+    };
+  };
+  "get /v1/tables/{token}": {
+    responses: {
+      200: TableInfo;
+      404: ErrorEnvelope;
+      503: ErrorEnvelope;
+    };
+  };
+  "post /v1/table-orders": {
+    body: CreateTableOrderRequest;
+    responses: {
+      201: TableOrder;
+      400: ErrorEnvelope;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+      422: ErrorEnvelope;
+      429: ErrorEnvelope;
+      503: ErrorEnvelope;
+    };
+  };
+  "get /v1/table-orders": {
+    responses: {
+      200: TableOrderListResponse;
+      401: ErrorEnvelope;
+      404: ErrorEnvelope;
+    };
+  };
+  "get /v1/table-orders/{id}": {
+    responses: {
+      200: TableOrder;
+      404: ErrorEnvelope;
+    };
+  };
+  "post /v1/table-orders/{id}/payment-claim": {
+    responses: {
+      200: TableOrder;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+    };
+  };
+  "post /v1/table-orders/{id}/cancel": {
+    responses: {
+      200: TableOrder;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
     };
   };
   "post /v1/payments/doku/notification": {
@@ -602,6 +827,106 @@ export interface ApiOperations {
   "post /v1/admin/notifications/{notificationId}/retry": {
     responses: {
       202: RetryNotificationResponse;
+      404: ErrorEnvelope;
+    };
+  };
+  "get /v1/admin/table-orders": {
+    responses: {
+      200: AdminTableOrderListResponse;
+      401: ErrorEnvelope;
+      422: ErrorEnvelope;
+    };
+  };
+  "get /v1/admin/table-orders/{id}": {
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      404: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/table-orders/{id}/confirm-payment": {
+    body: TableOrderVersionRequest;
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/table-orders/{id}/payment-missing": {
+    body: TableOrderVersionRequest;
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/table-orders/{id}/status": {
+    body: TableOrderStatusRequest;
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/table-orders/{id}/cancel": {
+    body: CancelRequest;
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+      422: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/table-orders/{id}/refund": {
+    body: TableOrderRefundRequest;
+    responses: {
+      200: AdminTableOrder;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      409: ErrorEnvelope;
+      422: ErrorEnvelope;
+    };
+  };
+  "get /v1/admin/tables": {
+    responses: {
+      200: AdminDiningTableListResponse;
+      401: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/tables": {
+    body: CreateTablesRequest;
+    responses: {
+      201: AdminDiningTableListResponse;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      409: ErrorEnvelope;
+      422: ErrorEnvelope;
+    };
+  };
+  "patch /v1/admin/tables/{id}": {
+    body: UpdateTableRequest;
+    responses: {
+      200: AdminDiningTable;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      422: ErrorEnvelope;
+    };
+  };
+  "post /v1/admin/tables/{id}/rotate-token": {
+    responses: {
+      200: AdminDiningTable;
+      401: ErrorEnvelope;
+      403: ErrorEnvelope;
       404: ErrorEnvelope;
     };
   };

@@ -1,9 +1,10 @@
 # Tentang Kopi by TREN
 
 Situs kedai kopi di Tangerang Selatan sekaligus sistem reservasi meeting room
-berbasis PostgreSQL dan QRIS DOKU (sandbox). Frontend Next.js hanya
-menampilkan data dari backend Go: harga, ketersediaan, status pembayaran, dan
-QR seluruhnya berasal dari server.
+(QRIS DOKU sandbox) dan pemesanan dari meja (scan QR, QRIS statis kafe) berbasis
+PostgreSQL.
+Frontend Next.js hanya menampilkan data dari backend Go: harga, ketersediaan,
+status pembayaran, dan QR seluruhnya berasal dari server.
 
 **Status rilis:** aplikasi siap sandbox. Transaksi QRIS DOKU asli dan deployment
 VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
@@ -54,6 +55,33 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 - Tiket berisi kode, jadwal, status, dan QR; halaman memantau status dan dapat
   meminta refresh QR.
 
+### Pesan dari meja (scan QR)
+
+- Tiap meja punya QR berisi token acak (`/meja/<token>`). Nomor meja tidak ada
+  di tautan; staf bisa mencetak ulang atau mengganti QR kapan saja.
+- Pelanggan memilih menu, sajian, tambahan, dan catatan, lalu membayar dengan
+  QRIS atau di kasir. Barista baru membuat pesanan setelah staf melihat uangnya
+  masuk.
+- QRIS yang dipakai adalah **QRIS statis kafe** dari `ORDER_QRIS_PAYLOAD`,
+  bukan DOKU. Pelanggan mengetik nominal sendiri lalu menekan **Saya sudah
+  bayar**. Kasir mencocokkan nominal dan jam di aplikasi merchant lewat jalur
+  **Cek QRIS**, lalu menekan **Uang masuk** atau **Belum masuk**. Klaim tidak
+  pernah melunasi pesanan, jadi membayar Rp1 tidak membuat pesanan dibuat.
+- Payload QRIS diperiksa saat start (CRC, statis, rupiah, tanpa nominal) dan
+  hanya bisa diganti lewat pengaturan server, bukan dari panel staf.
+- Total dihitung server dari katalog, tanpa pajak atau service charge. Total
+  yang berbeda dari yang dilihat pelanggan ditolak (`price_changed`).
+- Pesanan hanya diterima pada jam buka; paling banyak 3 pesanan belum dibayar
+  per sesi, satu QRIS belum lunas per sesi, dan 12 pesanan per meja per 10
+  menit.
+- QRIS yang tidak pernah diklaim batal sendiri setelah **30 menit**. QRIS yang
+  pernah diklaim hanya bisa diakhiri staf karena uangnya mungkin sudah masuk.
+- Layar staf: `/admin/pesanan` (Cek QRIS, lalu Masuk → Dibuat → Diantar,
+  bunyi, riwayat, pencatatan pengembalian uang) dan `/admin/meja` (tambah meja,
+  cetak QR).
+- Env: `TABLE_ORDERING_ENABLED`, `ORDER_QRIS_PAYLOAD`, `ORDER_PAYMENT_MINUTES`,
+  `ORDER_CASHIER_TTL_MINUTES`.
+
 ### Pembayaran QRIS
 
 - Adapter DOKU non-SNAP: token B2B RSA-SHA256, generate/query QRIS, signature
@@ -93,7 +121,8 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 - Semua mutasi menulis `audit_log` (aktor, alasan, sebelum/sesudah) dalam
   transaksi yang sama.
 - User interface: `/admin`, `/admin/login`, `/admin/reservations/[id]`,
-  `/admin/blocks`, `/admin/reviews`, `/admin/emails`.
+  `/admin/blocks`, `/admin/reviews`, `/admin/emails`, `/admin/pesanan`,
+  `/admin/meja`.
 
 ### Notifikasi email
 
@@ -112,7 +141,7 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 
 ### Operasional
 
-- Migrasi SQL berversi (9 migrasi) dan seed idempoten.
+- Migrasi SQL berversi (11 migrasi) dan seed idempoten.
 - API dan worker terpisah; worker menangani pembuatan QR, inbox webhook,
   rekonsiliasi, expiry, dan email dengan lease/heartbeat.
 - Graceful shutdown, konfigurasi tervalidasi saat start, dan mode eksplisit.
@@ -168,21 +197,22 @@ Status pembayaran: `unpaid`, `pending`, `paid`, `failed`, `expired`,
 
 ## API
 
-- Kontrak OpenAPI 3.1: `openapi/openapi.yaml` — 28 path, 30 operasi, 57 skema.
+- Kontrak OpenAPI 3.1: `openapi/openapi.yaml` — 42 path, 46 operasi, 81 skema.
 - Tipe TypeScript dihasilkan dengan `npm run api:types`; CI dapat memeriksa
   dengan `npm run api:types:check`.
 - Error konsisten: `{"error":{"code","message","fields?","requestId"}}`.
 
 Kelompok endpoint utama:
 
-| Area       | Endpoint                                                                                                                                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Katalog    | `GET /v1/menu`, `GET /v1/site`                                                                                                                                                                                           |
-| Sesi tamu  | `POST /v1/guest-session`                                                                                                                                                                                                 |
-| Reservasi  | `GET /v1/reservation-config`, `GET /v1/availability`, `POST /v1/reservation-quotes`, `POST /v1/reservations`, `GET /v1/reservations/{id}`, `POST /v1/reservations/{id}/payment-refresh`                                  |
-| Pembayaran | `POST /v1/payments/doku/notification`                                                                                                                                                                                    |
-| Staf       | `/v1/admin/login`, `/v1/admin/session`, `/v1/admin/reservations*`, `/v1/admin/blocks*`, `/v1/admin/payment-reviews`, `/v1/admin/payments/{id}/refunds`, `/v1/admin/email-failures`, `/v1/admin/notifications/{id}/retry` |
-| Operasi    | `GET /healthz`, `GET /metrics` (internal)                                                                                                                                                                                |
+| Area       | Endpoint                                                                                                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Katalog    | `GET /v1/menu`, `GET /v1/site`                                                                                                                                                                                                                                           |
+| Sesi tamu  | `POST /v1/guest-session`                                                                                                                                                                                                                                                 |
+| Reservasi  | `GET /v1/reservation-config`, `GET /v1/availability`, `POST /v1/reservation-quotes`, `POST /v1/reservations`, `GET /v1/reservations/{id}`, `POST /v1/reservations/{id}/payment-refresh`                                                                                  |
+| Pesan meja | `GET /v1/tables/{token}`, `GET /v1/table-orders`, `POST /v1/table-orders`, `GET /v1/table-orders/{id}`, `POST /v1/table-orders/{id}/payment-claim`, `POST /v1/table-orders/{id}/cancel`                                                                                  |
+| Pembayaran | `POST /v1/payments/doku/notification`                                                                                                                                                                                                                                    |
+| Staf       | `/v1/admin/login`, `/v1/admin/session`, `/v1/admin/reservations*`, `/v1/admin/blocks*`, `/v1/admin/payment-reviews`, `/v1/admin/payments/{id}/refunds`, `/v1/admin/email-failures`, `/v1/admin/notifications/{id}/retry`, `/v1/admin/table-orders*`, `/v1/admin/tables*` |
+| Operasi    | `GET /healthz`, `GET /metrics` (internal)                                                                                                                                                                                                                                |
 
 ## Operasional dan deployment
 
@@ -198,7 +228,8 @@ Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
 - Backup: `deploy/backup/backup.sh`; restore: `deploy/restore.sh`; smoke:
   `deploy/smoke.sh`.
 - Worker jobs: `payment_generate`, `webhook_process`, `payment_reconcile`,
-  `email_send`, plus sweeper expiry/rekonsiliasi.
+  `email_send`, plus sweeper expiry/rekonsiliasi reservasi dan expiry pesanan
+  meja yang tidak dibayar.
 
 ## Menjalankan lokal
 
@@ -251,13 +282,13 @@ npm run dev                  # http://localhost:3000
 
 Variabel lokal penting:
 
-| Variabel            | Nilai lokal                                         |
-| ------------------- | --------------------------------------------------- |
-| `APP_ENV`           | `development`                                       |
-| `PAYMENT_MODE`      | `mock`                                              |
-| `EMAIL_PROVIDER`    | `capture`                                           |
-| `EMAIL_CAPTURE_DIR` | `./.email-capture`                                  |
-| `ALLOWED_ORIGINS`   | `http://localhost:3100` saat memakai build produksi |
+| Variabel            | Nilai lokal                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `APP_ENV`           | `development`                                                                                              |
+| `PAYMENT_MODE`      | `mock`                                                                                                     |
+| `EMAIL_PROVIDER`    | `capture`                                                                                                  |
+| `EMAIL_CAPTURE_DIR` | `./.email-capture`                                                                                         |
+| `ALLOWED_ORIGINS`   | `http://localhost:3000,http://127.0.0.1:3000` (wajib untuk aksi staf; tambah `:3100` untuk build produksi) |
 
 Admin: http://localhost:3000/admin — login dengan akun yang dibuat CLI.
 
@@ -278,6 +309,7 @@ npm test
 # butuh stack lokal berjalan
 npm run test:reservation
 npm run test:admin
+npm run test:order       # hanya pada jam buka; BASE_URL harus ada di ALLOWED_ORIGINS
 
 # uji beban (dataset 100 ribu)
 cd backend
@@ -300,16 +332,17 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 
 ## Struktur repositori
 
-- `src/app` — halaman publik, wizard `/meeting-room/reservasi`, dashboard
-  `/admin`.
-- `src/lib` — klien API, tipe OpenAPI, draft dan aturan tampilan reservasi.
+- `src/app` — halaman publik, wizard `/meeting-room/reservasi`, pesan dari meja
+  `/meja/[token]`, dashboard `/admin`.
+- `src/lib` — klien API, tipe OpenAPI, draft dan aturan tampilan reservasi,
+  keranjang dan status pesanan meja.
 - `src/components` — header, footer, komponen visual yang sudah ada.
 - `backend/cmd` — `api`, `worker`, `migrate`, `seed`, `admin`, `loadtest`.
-- `backend/internal` — catalog, reservation, payment, qris, email, admin,
-  jobs, worker, httpapi, session.
-- `backend/migrations` — 9 migrasi SQL.
+- `backend/internal` — catalog, reservation, tableorder, payment, qris, email,
+  admin, jobs, worker, httpapi, session.
+- `backend/migrations` — 11 migrasi SQL.
 - `deploy` — Compose, Caddy, backup/restore, smoke, alert.
-- `tests` — e2e Playwright reservasi dan dashboard staf.
+- `tests` — e2e Playwright reservasi, pesan dari meja, dan dashboard staf.
 - `openapi` — kontrak API dan skrip generator tipe.
 
 ## Status fase dan batasan
@@ -326,8 +359,12 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 
 Batasan yang diketahui:
 
-- Belum ada transaksi QRIS DOKU asli; jangan memberi label “DOKU sandbox
-  verified”.
+- Belum ada transaksi QRIS DOKU asli untuk reservasi; jangan memberi label
+  “DOKU sandbox verified”.
+- Pesanan meja memakai QRIS statis kafe yang dicek manual oleh kasir. Belum
+  dicoba dengan QRIS kafe asli dan e-wallet sungguhan.
+- Tambahan per kategori menu di `backend/internal/tableorder/rules.go` masih
+  tebakan dan perlu dicocokkan dengan kedai.
 - Deployment VPS, HTTPS/ACME, dan backup ke remote nyata belum dijalankan.
 - Pengiriman Resend belum diverifikasi dengan akun nyata; yang diuji adalah
   capture dan kontrak HTTP.

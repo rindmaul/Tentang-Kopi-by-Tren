@@ -54,6 +54,7 @@ type Config struct {
 
 	Database     Database
 	Reservations Reservations
+	Ordering     Ordering
 	Payment      Payment
 	Doku         Doku
 	Email        Email
@@ -72,6 +73,18 @@ type Reservations struct {
 	Enabled        bool
 	PaymentMinutes int
 	GraceMinutes   int
+}
+
+// Ordering menyimpan parameter pesanan dari meja (scan QR).
+type Ordering struct {
+	Enabled bool
+	// PaymentMinutes adalah batas bayar QRIS sebelum pelanggan menekan
+	// "Saya sudah bayar".
+	PaymentMinutes   int
+	CashierTTLMinute int
+	// QRISPayload adalah teks QRIS statis kafe (hasil scan QR yang ada di
+	// kasir). Kosong berarti pelanggan hanya bisa bayar di kasir.
+	QRISPayload string
 }
 
 // Payment menentukan adapter pembayaran yang dipakai.
@@ -127,6 +140,12 @@ func Load() (Config, error) {
 			Enabled:        envBool("RESERVATIONS_ENABLED", false),
 			PaymentMinutes: envInt("PAYMENT_MINUTES", 15),
 			GraceMinutes:   envInt("PAYMENT_GRACE_MINUTES", 2),
+		},
+		Ordering: Ordering{
+			Enabled:          envBool("TABLE_ORDERING_ENABLED", true),
+			PaymentMinutes:   envInt("ORDER_PAYMENT_MINUTES", 30),
+			CashierTTLMinute: envInt("ORDER_CASHIER_TTL_MINUTES", 180),
+			QRISPayload:      strings.TrimSpace(env("ORDER_QRIS_PAYLOAD", "")),
 		},
 		Payment: Payment{
 			Mode: strings.ToLower(env("PAYMENT_MODE", PaymentModeMock)),

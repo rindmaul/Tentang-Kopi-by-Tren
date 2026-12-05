@@ -24,6 +24,8 @@ tags:
     description: Katalog, identitas, dan konfigurasi reservasi.
   - name: reservasi
     description: Alur pelanggan dari sesi sampai tiket.
+  - name: pesanan
+    description: Pesanan dari meja lewat scan QR.
   - name: pembayaran
     description: Callback gateway dan status pembayaran.
   - name: admin
@@ -378,6 +380,227 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Permintaan refresh terlalu sering
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/tables/{token}:
+    get:
+      tags: [pesanan]
+      operationId: getTable
+      summary: Meja dari token QR, status buka, dan aturan pesanan
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TableToken"
+      responses:
+        "200":
+          description: Meja aktif
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableInfo"
+        "404":
+          description: Token tidak dikenal, diganti, atau meja dinonaktifkan (table_not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database sedang tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/table-orders:
+    post:
+      tags: [pesanan]
+      operationId: createTableOrder
+      summary: Membuat pesanan dari meja; harga dan nomor meja ditentukan server
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTableOrderRequest"
+      responses:
+        "201":
+          description: Pesanan dibuat. Pesanan QRIS menunggu pembayaran, pesanan kasir menunggu dibayar di kasir.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableOrder"
+        "400":
+          description: Body tidak valid, field tak dikenal, atau Idempotency-Key bukan UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Sesi tamu tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Token CSRF tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: QR meja tidak berlaku (table_not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: |
+            store_closed, price_changed, pending_payment_exists,
+            payment_disabled, atau idempotency_mismatch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Isi pesanan tidak valid; error.fields menunjuk baris yang bermasalah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Batas pesanan per sesi atau per meja terlampaui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database tidak tersedia atau pemesanan dinonaktifkan (ordering_disabled)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags: [pesanan]
+      operationId: listTableOrders
+      summary: Pesanan sesi tamu ini dari satu meja pada hari berjalan
+      parameters:
+        - name: tableToken
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daftar pesanan, terbaru dulu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableOrderListResponse"
+        "401":
+          description: Sesi tamu tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: QR meja tidak berlaku
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/table-orders/{id}:
+    get:
+      tags: [pesanan]
+      operationId: getTableOrder
+      summary: Status pesanan dan payload QR milik tamu
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+      responses:
+        "200":
+          description: Status terbaru dari database; tidak memanggil DOKU
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableOrder"
+        "404":
+          description: Tidak ada atau bukan milik sesi ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/table-orders/{id}/payment-claim:
+    post:
+      tags: [pesanan]
+      operationId: claimTableOrderPayment
+      summary: Pelanggan menekan "Saya sudah bayar" untuk QRIS statis
+      description: |
+        Klaim tidak melunasi pesanan. Pesanan pindah ke payment_review dan baru
+        masuk ke barista setelah staf melihat uangnya di aplikasi merchant.
+        Klaim ulang selama masih dicek, atau setelah lunas, tidak mengubah apa pun.
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Pesanan terbaru
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableOrder"
+        "403":
+          description: CSRF tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada atau bukan milik sesi ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Bukan pesanan QRIS, atau sudah batal/kedaluwarsa (invalid_state)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/table-orders/{id}/cancel:
+    post:
+      tags: [pesanan]
+      operationId: cancelTableOrder
+      summary: Batalkan pesanan sendiri yang belum dibayar
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Pesanan dibatalkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableOrder"
+        "404":
+          description: Tidak ada atau bukan milik sesi ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Pesanan sudah dibayar atau sudah berakhir (invalid_state)
           content:
             application/json:
               schema:
@@ -852,6 +1075,465 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders:
+    get:
+      tags: [admin]
+      operationId: adminListTableOrders
+      summary: Pesanan meja untuk layar kasir dan barista
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          description: active (bawaan) untuk pesanan berjalan, history untuk yang sudah berakhir.
+          schema:
+            type: string
+            enum: [active, history]
+        - name: date
+          in: query
+          required: false
+          description: Tanggal bisnis (YYYY-MM-DD) untuk history; kosong berarti hari ini.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daftar pesanan. Pesanan QRIS yang belum dibayar tidak termasuk.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrderListResponse"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Filter tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}:
+    get:
+      tags: [admin]
+      operationId: adminGetTableOrder
+      summary: Satu pesanan meja
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+      responses:
+        "200":
+          description: Pesanan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}/confirm-payment:
+    post:
+      tags: [admin]
+      operationId: adminConfirmTableOrderPayment
+      summary: Catat uang yang sudah dilihat staf
+      description: |
+        Untuk awaiting_cashier (dibayar di kasir) dan QRIS statis yang
+        nominalnya cocok di aplikasi merchant, baik yang sudah diklaim
+        (payment_review) maupun belum (awaiting_payment).
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableOrderVersionRequest"
+      responses:
+        "200":
+          description: Pesanan masuk antrean barista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Versi basi atau status tidak sesuai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}/payment-missing:
+    post:
+      tags: [admin]
+      operationId: adminMarkTableOrderPaymentMissing
+      summary: Kasir tidak menemukan uang QRIS yang diklaim pelanggan
+      description: |
+        Hanya untuk payment_review. Pesanan kembali ke awaiting_payment dengan
+        payment.state missing; pelanggan bisa membayar lagi atau mengklaim ulang.
+        Pesanan yang pernah diklaim tidak berakhir sendiri.
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableOrderVersionRequest"
+      responses:
+        "200":
+          description: Pesanan kembali menunggu pembayaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Versi basi atau bukan payment_review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}/status:
+    post:
+      tags: [admin]
+      operationId: adminSetTableOrderStatus
+      summary: Pindahkan pesanan antarlajur, maju atau mundur satu langkah
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableOrderStatusRequest"
+      responses:
+        "200":
+          description: Status baru
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Versi basi (stale_version) atau perpindahan tidak diizinkan (invalid_state)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}/cancel:
+    post:
+      tags: [admin]
+      operationId: adminCancelTableOrder
+      summary: Batalkan pesanan dengan alasan wajib
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: Dibatalkan; pesanan yang sudah dibayar ditandai perlu pengembalian
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Versi basi atau pesanan sudah berakhir
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Alasan kosong atau terlalu panjang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/table-orders/{id}/refund:
+    post:
+      tags: [admin]
+      operationId: adminRefundTableOrder
+      summary: Catat uang pesanan batal sudah dikembalikan
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableOrderRefundRequest"
+      responses:
+        "200":
+          description: Pengembalian tercatat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTableOrder"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Tidak ada pengembalian yang menunggu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Referensi kosong atau terlalu panjang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/tables:
+    get:
+      tags: [admin]
+      operationId: adminListTables
+      summary: Semua meja beserta token QR
+      responses:
+        "200":
+          description: Daftar meja
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDiningTableListResponse"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [admin]
+      operationId: adminCreateTables
+      summary: Buat meja from..to yang belum ada
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTablesRequest"
+      responses:
+        "201":
+          description: Seluruh daftar meja setelah penambahan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDiningTableListResponse"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Semua nomor pada rentang itu sudah dipakai (table_number_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Rentang tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/tables/{id}:
+    patch:
+      tags: [admin]
+      operationId: adminUpdateTable
+      summary: Ubah area atau status aktif meja
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTableRequest"
+      responses:
+        "200":
+          description: Meja terbaru
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDiningTable"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Meja tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/admin/tables/{id}/rotate-token:
+    post:
+      tags: [admin]
+      operationId: adminRotateTableToken
+      summary: Ganti token QR; QR lama langsung tidak berlaku
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Meja dengan token baru
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDiningTable"
+        "401":
+          description: Tidak ada sesi staf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF atau origin tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Meja tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
 components:
   securitySchemes:
@@ -884,6 +1566,22 @@ components:
       description: Token CSRF yang dikembalikan saat login/admin session.
       schema:
         type: string
+    TableOrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TableToken:
+      name: token
+      in: path
+      required: true
+      description: Token acak dari QR meja.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 64
     DateQuery:
       name: date
       in: query
@@ -1975,3 +2673,466 @@ components:
         status:
           type: string
           enum: [queued]
+    DiningTable:
+      type: object
+      additionalProperties: false
+      required: [number, label, area]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 999
+        label:
+          type: string
+          description: Nama meja yang ditampilkan, mis. "Meja 07".
+        area:
+          type: string
+          description: Keterangan area, boleh kosong.
+    TableHours:
+      type: object
+      additionalProperties: false
+      required: [open, close]
+      properties:
+        open:
+          type: string
+          example: "08:00"
+        close:
+          type: string
+          example: "22:00"
+    TablePaymentOptions:
+      type: object
+      additionalProperties: false
+      required: [qris, cashier, paymentMinutes]
+      properties:
+        qris:
+          type: boolean
+          description: QRIS statis kafe sudah dipasang di pengaturan server.
+        cashier:
+          type: boolean
+        paymentMinutes:
+          type: integer
+          minimum: 1
+          description: Batas bayar QRIS sebelum pelanggan menekan "Saya sudah bayar".
+    TableOrderLimits:
+      type: object
+      additionalProperties: false
+      required: [maxLines, maxQuantity, maxAddOns, maxNoteLength, maxNameLength]
+      properties:
+        maxLines:
+          type: integer
+        maxQuantity:
+          type: integer
+        maxAddOns:
+          type: integer
+        maxNoteLength:
+          type: integer
+        maxNameLength:
+          type: integer
+    TableInfo:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          table,
+          orderingEnabled,
+          isOpen,
+          hours,
+          payment,
+          addOns,
+          limits,
+          serverTime,
+        ]
+      properties:
+        table:
+          $ref: "#/components/schemas/DiningTable"
+        orderingEnabled:
+          type: boolean
+          description: Sakelar pemesanan dari meja.
+        isOpen:
+          type: boolean
+        hours:
+          description: Jam buka hari ini; null bila hari ini tidak buka.
+          oneOf:
+            - $ref: "#/components/schemas/TableHours"
+            - type: "null"
+        payment:
+          $ref: "#/components/schemas/TablePaymentOptions"
+        addOns:
+          type: object
+          description: Id item menu ke daftar id tambahan yang boleh dipilih.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        limits:
+          $ref: "#/components/schemas/TableOrderLimits"
+        serverTime:
+          type: string
+          format: date-time
+    TableOrderStatus:
+      type: string
+      enum:
+        [
+          awaiting_payment,
+          awaiting_cashier,
+          payment_review,
+          queued,
+          preparing,
+          delivering,
+          completed,
+          cancelled,
+          expired,
+        ]
+      description: |
+        awaiting_payment menunggu QRIS statis dibayar (atau kasir belum
+        menemukan uangnya); payment_review pelanggan menekan "Saya sudah bayar"
+        dan kasir perlu mencocokkan nominalnya; awaiting_cashier menunggu
+        dibayar di kasir; queued sudah lunas dan menunggu dibuat. Hanya queued
+        ke atas yang tampil di lajur barista.
+    TablePaymentMethod:
+      type: string
+      enum: [qris, cashier]
+    TableOrderLineInput:
+      type: object
+      additionalProperties: false
+      required: [itemId, quantity, addOns]
+      properties:
+        itemId:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+        addOns:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+        note:
+          type: string
+          maxLength: 120
+    CreateTableOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [tableToken, customerName, paymentMethod, expectedTotal, lines]
+      properties:
+        tableToken:
+          type: string
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 40
+        paymentMethod:
+          $ref: "#/components/schemas/TablePaymentMethod"
+        expectedTotal:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total yang dilihat pelanggan. Ditolak (price_changed) bila berbeda dari hitungan server.
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/TableOrderLineInput"
+    TableOrderAddOn:
+      type: object
+      additionalProperties: false
+      required: [itemId, name, price]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+    TableOrderLine:
+      type: object
+      additionalProperties: false
+      required: [itemId, name, quantity, unitPrice, lineTotal, addOns]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+        serving:
+          type: string
+          enum: [iced, hot]
+          description: Sajian minuman; beberapa minuman dingin dan hangat bernama sama.
+        quantity:
+          type: integer
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Harga satuan termasuk tambahan.
+        lineTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        addOns:
+          type: array
+          items:
+            $ref: "#/components/schemas/TableOrderAddOn"
+        note:
+          type: string
+    TableOrderPayment:
+      type: object
+      additionalProperties: false
+      required: [state]
+      description: Pembayaran QRIS statis; null untuk pesanan bayar di kasir.
+      properties:
+        state:
+          type: string
+          enum: [unpaid, claimed, missing, paid, closed]
+          description: |
+            unpaid belum diklaim; claimed sedang dicek kasir; missing kasir
+            belum menemukan uangnya; paid sudah diterima staf; closed berakhir
+            tanpa dibayar.
+        qrContent:
+          type: string
+          description: Payload QRIS statis kafe; hanya ada selama pesanan menunggu dibayar.
+        merchantName:
+          type: string
+          description: Nama penerima dari QRIS, untuk dicocokkan pelanggan di aplikasinya.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Batas bayar; hilang setelah pelanggan pernah mengklaim.
+        claimedAt:
+          type: string
+          format: date-time
+        missingAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+    TableOrderTimeline:
+      type: object
+      additionalProperties: false
+      properties:
+        paidAt:
+          type: string
+          format: date-time
+        queuedAt:
+          type: string
+          format: date-time
+        preparingAt:
+          type: string
+          format: date-time
+        deliveringAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: string
+          format: date-time
+    TableOrder:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          orderNo,
+          displayNo,
+          businessDate,
+          table,
+          customerName,
+          paymentMethod,
+          status,
+          total,
+          currency,
+          lines,
+          payment,
+          timeline,
+          version,
+          createdAt,
+          serverTime,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderNo:
+          type: integer
+          minimum: 1
+        displayNo:
+          type: string
+          description: Nomor tiga digit yang dipanggil staf; diulang tiap hari bisnis.
+        businessDate:
+          type: string
+          format: date
+        table:
+          $ref: "#/components/schemas/DiningTable"
+        customerName:
+          type: string
+        paymentMethod:
+          $ref: "#/components/schemas/TablePaymentMethod"
+        status:
+          $ref: "#/components/schemas/TableOrderStatus"
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum: [IDR]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TableOrderLine"
+        payment:
+          description: Pembayaran QRIS; null untuk pesanan kasir.
+          oneOf:
+            - $ref: "#/components/schemas/TableOrderPayment"
+            - type: "null"
+        timeline:
+          $ref: "#/components/schemas/TableOrderTimeline"
+        cancelReason:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        serverTime:
+          type: string
+          format: date-time
+    TableOrderListResponse:
+      type: object
+      additionalProperties: false
+      required: [orders]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/TableOrder"
+    AdminTableOrder:
+      allOf:
+        - $ref: "#/components/schemas/TableOrder"
+        - type: object
+          additionalProperties: false
+          required: [refundRequired]
+          properties:
+            refundRequired:
+              type: boolean
+            refundedAt:
+              type: string
+              format: date-time
+            refundReference:
+              type: string
+            paidBy:
+              type: string
+              description: Email staf untuk pembayaran kasir, atau "qris".
+    AdminTableOrderListResponse:
+      type: object
+      additionalProperties: false
+      required: [orders, serverTime]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTableOrder"
+        serverTime:
+          type: string
+          format: date-time
+    TableOrderVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+    TableOrderStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [queued, preparing, delivering, completed]
+        version:
+          type: integer
+          minimum: 1
+    TableOrderRefundRequest:
+      type: object
+      additionalProperties: false
+      required: [reference, version]
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 120
+        version:
+          type: integer
+          minimum: 1
+    AdminDiningTable:
+      type: object
+      additionalProperties: false
+      required: [id, number, label, area, active, token, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          minimum: 1
+          maximum: 999
+        label:
+          type: string
+        area:
+          type: string
+        active:
+          type: boolean
+        token:
+          type: string
+          description: "Isi QR, bagian akhir /meja/{token}. Jangan ditulis ke log."
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminDiningTableListResponse:
+      type: object
+      additionalProperties: false
+      required: [tables]
+      properties:
+        tables:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminDiningTable"
+    CreateTablesRequest:
+      type: object
+      additionalProperties: false
+      required: [from]
+      properties:
+        from:
+          type: integer
+          minimum: 1
+          maximum: 999
+        to:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Kosong berarti sama dengan from; paling banyak 100 meja sekaligus.
+        area:
+          type: string
+          maxLength: 40
+    UpdateTableRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        area:
+          type: string
+          maxLength: 40
+        active:
+          type: boolean

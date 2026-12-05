@@ -20,6 +20,8 @@ var envKeys = []string{
 	"DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY", "DOKU_BASE_URL",
 	"DOKU_SIGNATURE_SEPARATOR", "DOKU_POSTAL_CODE", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
 	"EMAIL_FROM", "RESEND_API_KEY", "STAFF_EMAIL", "EMAIL_CAPTURE_DIR",
+	"TABLE_ORDERING_ENABLED", "ORDER_PAYMENT_MINUTES", "ORDER_CASHIER_TTL_MINUTES",
+	"ORDER_QRIS_PAYLOAD",
 }
 
 func clearEnv(t *testing.T) {
@@ -55,6 +57,13 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if c.Reservations.PaymentMinutes != 15 || c.Reservations.GraceMinutes != 2 {
 		t.Errorf("deadline default salah: %+v", c.Reservations)
+	}
+	if !c.Ordering.Enabled || c.Ordering.PaymentMinutes != 30 || c.Ordering.CashierTTLMinute != 180 ||
+		c.Ordering.QRISPayload != "" {
+		t.Errorf("pesanan meja default salah: %+v", c.Ordering)
+	}
+	if st, err := c.StaticQRIS(); st != nil || err != nil {
+		t.Errorf("tanpa ORDER_QRIS_PAYLOAD, QRIS harus mati: %+v %v", st, err)
 	}
 	if c.Database.APIPoolMax != 15 || c.Database.WorkerPoolMax != 5 {
 		t.Errorf("pool default salah: %+v", c.Database)
@@ -299,4 +308,58 @@ func testKeyPEM(t *testing.T) string {
 	}
 	cachedKey = string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
 	return cachedKey
+}
+
+// TestPesananMejaDiluarBatasDitolak memastikan batas waktu yang tidak masuk
+// akal gagal saat start, bukan saat pesanan pertama.
+func TestPesananMejaDiluarBatasDitolak(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"ORDER_PAYMENT_MINUTES", "4"},
+		{"ORDER_PAYMENT_MINUTES", "181"},
+		{"ORDER_CASHIER_TTL_MINUTES", "14"},
+		{"ORDER_CASHIER_TTL_MINUTES", "1441"},
+		// QRIS yang salah salin harus menghentikan server saat start.
+		{"ORDER_QRIS_PAYLOAD", "000201010211bukan-qris"},
+		{"ORDER_QRIS_PAYLOAD", devQRIS[:len(devQRIS)-4] + "0000"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("APP_ENV", "test")
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("harus ditolak dengan menyebut %s, dapat %v", tc.key, err)
+			}
+		})
+	}
+
+	clearEnv(t)
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("TABLE_ORDERING_ENABLED", "false")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if c.Ordering.Enabled {
+		t.Error("TABLE_ORDERING_ENABLED=false harus mematikan pesanan meja")
+	}
+}
+
+// devQRIS adalah QRIS statis contoh untuk dev; tidak bisa dibayar sungguhan.
+const devQRIS = "00020101021126390016ID.CO.CONTOH.DEV01159360000000000005204581253033605802ID5916TENTANG KOPI DEV6007JAKARTA6304CB49"
+
+func TestQRISStatisDariPengaturan(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("ORDER_QRIS_PAYLOAD", "  "+devQRIS+"\n")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	st, err := c.StaticQRIS()
+	if err != nil || st == nil {
+		t.Fatalf("QRIS contoh harus diterima: %+v %v", st, err)
+	}
+	if st.Payload != devQRIS || st.MerchantName != "TENTANG KOPI DEV" {
+		t.Errorf("QRIS terbaca salah: %+v", st)
+	}
 }

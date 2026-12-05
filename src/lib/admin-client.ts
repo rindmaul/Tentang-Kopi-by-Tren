@@ -1,8 +1,12 @@
 import { apiFetch, ApiError } from "./api";
 import type {
+  AdminDiningTable,
+  AdminDiningTableListResponse,
   AdminReservationDetail,
   AdminReservationListResponse,
   AdminSession,
+  AdminTableOrder,
+  AdminTableOrderListResponse,
   Block,
   BlockListResponse,
   EmailFailureListResponse,
@@ -60,8 +64,25 @@ export async function adminLogout(): Promise<void> {
   clearAdminState();
 }
 
-function mutation<T>(path: string, body?: unknown): Promise<T> {
-  return apiFetch<T>(path, { method: "POST", body, csrf: readCSRF() });
+// Membuka halaman staf di tab lain memutar token CSRF sesi yang sama. Token
+// basi ditolak sebelum aksi diproses, jadi aman diulang sekali dengan token
+// baru; layar kasir sering terbuka bersamaan dengan halaman staf lain.
+async function withCSRF<T>(run: (csrf: string) => Promise<T>): Promise<T> {
+  try {
+    return await run(readCSRF());
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== "csrf_failed")
+      throw error;
+    return run((await adminSession()).csrfToken);
+  }
+}
+
+function mutation<T>(
+  path: string,
+  body?: unknown,
+  method: "POST" | "PATCH" = "POST",
+): Promise<T> {
+  return withCSRF((csrf) => apiFetch<T>(path, { method, body, csrf }));
 }
 
 export function listReservations(params: {
@@ -148,8 +169,82 @@ export const recordRefund = (
     reason,
   });
 
+// --- pesanan meja ---
+
+export function listTableOrders(
+  scope: "active" | "history",
+  date?: string,
+): Promise<AdminTableOrderListResponse> {
+  const query = new URLSearchParams({ scope });
+  if (date) query.set("date", date);
+  return apiFetch<AdminTableOrderListResponse>(
+    "/v1/admin/table-orders?" + query.toString(),
+  );
+}
+
+export const confirmTableOrderPayment = (id: string, version: number) =>
+  mutation<AdminTableOrder>(`/v1/admin/table-orders/${id}/confirm-payment`, {
+    version,
+  });
+
+/** Kasir tidak menemukan uang QRIS yang diklaim pelanggan. */
+export const markTableOrderPaymentMissing = (id: string, version: number) =>
+  mutation<AdminTableOrder>(`/v1/admin/table-orders/${id}/payment-missing`, {
+    version,
+  });
+
+export const setTableOrderStatus = (
+  id: string,
+  status: "queued" | "preparing" | "delivering" | "completed",
+  version: number,
+) =>
+  mutation<AdminTableOrder>(`/v1/admin/table-orders/${id}/status`, {
+    status,
+    version,
+  });
+
+export const cancelTableOrder = (id: string, reason: string, version: number) =>
+  mutation<AdminTableOrder>(`/v1/admin/table-orders/${id}/cancel`, {
+    reason,
+    version,
+  });
+
+export const refundTableOrder = (
+  id: string,
+  reference: string,
+  version: number,
+) =>
+  mutation<AdminTableOrder>(`/v1/admin/table-orders/${id}/refund`, {
+    reference,
+    version,
+  });
+
+// --- meja ---
+
+export const listDiningTables = () =>
+  apiFetch<AdminDiningTableListResponse>("/v1/admin/tables");
+
+export const createDiningTables = (from: number, to: number, area: string) =>
+  mutation<AdminDiningTableListResponse>("/v1/admin/tables", {
+    from,
+    to,
+    ...(area ? { area } : {}),
+  });
+
+export const updateDiningTable = (
+  id: string,
+  change: { area?: string; active?: boolean },
+) => mutation<AdminDiningTable>(`/v1/admin/tables/${id}`, change, "PATCH");
+
+export const rotateDiningTableToken = (id: string) =>
+  mutation<AdminDiningTable>(`/v1/admin/tables/${id}/rotate-token`);
+
 export function adminErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.code === "table_number_taken")
+      return "Semua nomor meja pada rentang itu sudah ada.";
+    if (error.code === "invalid_state")
+      return "Status data sudah berubah, jadi aksi ini tidak bisa dilakukan.";
     if (error.code === "stale_version")
       return "Data sudah berubah. Muat ulang halaman lalu ulangi.";
     if (error.code === "slot_unavailable")

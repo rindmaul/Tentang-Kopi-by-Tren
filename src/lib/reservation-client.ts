@@ -1,7 +1,6 @@
-import { apiFetch, ApiError } from "./api";
+import { apiFetch } from "./api";
 import type {
   AvailabilityResponse,
-  GuestSessionResponse,
   MenuResponse,
   PackageSnapshot,
   QuoteRequest,
@@ -14,31 +13,7 @@ import type { Counts, Draft } from "./reservation-draft";
 // Semua panggilan memakai origin yang sama (/v1 diproxy oleh Next ke Go),
 // sehingga cookie sesi HttpOnly tetap same-origin.
 
-let csrfToken: string | null = null;
-
-export async function ensureSession(force = false): Promise<string> {
-  if (csrfToken && !force) return csrfToken;
-  const session = await apiFetch<GuestSessionResponse>("/v1/guest-session", {
-    method: "POST",
-  });
-  csrfToken = session.csrfToken;
-  return csrfToken;
-}
-
-// withSession mengulang sekali setelah sesi kedaluwarsa (401), memakai sesi
-// baru. Ini bukan retry buta untuk error lain.
-export async function withSession<T>(
-  run: (csrf: string) => Promise<T>,
-): Promise<T> {
-  try {
-    return await run(await ensureSession());
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      return run(await ensureSession(true));
-    }
-    throw error;
-  }
-}
+export { ensureSession, withSession } from "./guest-session";
 
 export const loadConfig = () =>
   apiFetch<ReservationConfig>("/v1/reservation-config");

@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **5 Desember 2026**.
+> **Memori kerja proyek.** Terakhir diperbarui: **5 Desember 2026** (`main` berisi F&B reservasi digabung ke `fitur/pesan-per-meja` untuk PR pesan per meja; migrasi pesanan meja kini `000011`; lihat §7). Sebelumnya 2 Desember 2026.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -37,6 +37,7 @@
 | `npm run test:e2e` | **PASS** (diulang 1 Nov 2026 di Windows setelah redesain beranda bawah) — 77 item menu, header, 6 viewport, mobile nav, reduced motion, no-JS, axe. Butuh `LD_LIBRARY_PATH` berisi `libnspr4`/`libnss3`/`libasound` di environment ini. **MASIH BERMASALAH (17 Nov 2026):** berhenti di asersi beranda “Navbar must sit on the right, before the CTA” karena PR #23 memindahkan menu navbar ke tengah (bukan dari redesain menu; lihat Known bugs). Dengan asersi itu dilewati (salinan sementara, sudah dihapus) sisa e2e **PASS**, termasuk axe `/menu` dan 6 lebar layar. **SELESAI (19 Nov 2026, branch `desain/redesain-menu`):** asersi navbar disesuaikan dengan desain PR #23; `npm run test:e2e` **PASS penuh** tanpa asersi yang dilewati. **BERUBAH (19 Nov 2026, setelah PR #24):** PR #24 mengembalikan menu desktop rata kanan pada keadaan awal, sehingga asersi navbar asli kembali benar; perubahan asersi tadi dibuang saat branch di-rebase ke `origin/main` `76faf78`. `npm run test:e2e` dengan asersi asli **PASS penuh** di atas `main` + redesain menu. |
 | `node tests/menu-browser.mjs` | **PASS** — 77 item, pencarian, kategori, harga, axe, no-JS. **BERUBAH (17 Nov 2026):** ditulis ulang untuk menu baru; PASS di dev server dan di build produksi (`next start` port 3100). |
 | `npm run format:check` | **SEBAGIAN** — file yang diubah sudah Prettier; 8 file lama masih belum diformat (lihat output). |
+| Pesan per meja (1 Des 2026, branch `fitur/pesan-per-meja`) | **PASS** — `npm test` 28/28, `tsc`, `eslint .`, `npm run build` (18 halaman), `go vet`, `go test ./...` kecuali satu test lama (`TestSesiKedaluwarsaIdleDanAbsolut`, §11.17), `order-flow`/`reservation-flow`/`admin-flow`/`menu-browser`/`test:e2e` di build produksi port 3100. Rincian di §7. |
 | Stack API lokal (9 Nov 2026) | **PASS** — PostgreSQL 18.6 di 127.0.0.1:55432 + API `:8080` + worker berjalan di WSL; `POST /v1/guest-session`, `GET /v1/menu|/v1/site|/v1/reservation-config` = 200, proxy `:3000/v1/menu` dan halaman `/menu` = 200. Rincian setup di §11.18. |
 
 ---
@@ -59,6 +60,7 @@ npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm test             # unit test data menu
 npm run test:e2e     # Playwright + axe
+npm run test:order   # pesan dari meja; butuh stack mock, akun staf, dan jam buka (BARU 1 Des 2026)
 npm run format       # Prettier
 npm run format:check
 ```
@@ -109,6 +111,9 @@ src/
     api/reservasi/              # route notifikasi email + WhatsApp admin
     tentang/                    # profil
     kontak/                     # lokasi & jam buka
+    meja/[token]/               # pesan dari meja lewat QR (client) (BARU 1 Des 2026)
+    admin/pesanan/              # layar kasir & barista (BARU 1 Des 2026)
+    admin/meja/                 # kelola meja & cetak QR (BARU 1 Des 2026)
     not-found.tsx
   components/
     Header.tsx                  # navbar desktop/mobile + dropdown
@@ -135,6 +140,13 @@ src/
     DummyQris.tsx               # QRIS dummy
     CopyAddress.tsx             # salin alamat
     tren-viewer.ts              # Three.js viewer
+    QrCode.tsx                  # QR SVG + unduh PNG, dipakai bayar & cetak meja (BARU 1 Des 2026)
+  lib/                          # (BARU 1 Des 2026, khusus pesan per meja)
+    guest-session.ts            # sesi tamu + CSRF, dipakai reservasi dan pesanan meja
+    order-menu.ts, order-cart.ts, order-status.ts  # aturan murni, diuji `npm test`
+    cart-store.ts               # keranjang di localStorage per token meja
+    order-client.ts             # panggilan /v1/tables dan /v1/table-orders
+    use-polling.ts              # polling dengan jeda tab tersembunyi + mundur saat gagal
   content/
     site.ts                     # identitas, alamat, jam, Instagram, featured
     menu-layout.ts              # kategori API → section halaman /menu (pasangan Iced/Hot, kartu besar) (BARU 17 Nov 2026)
@@ -173,6 +185,9 @@ Docs/                           # dokumentasi desain/planning (bisa stale)
 | `/kontak` | `src/app/kontak/page.tsx` | Alamat, jam buka, salin alamat |
 | `/not-found` | `src/app/not-found.tsx` | Halaman 404 |
 | `/api/reservasi` | `src/app/api/reservasi/route.ts` | Validasi booking, kirim email + WhatsApp admin |
+| `/meja/[token]` | `src/app/meja/[token]/page.tsx` | Pesan dari meja: sambutan, menu, keranjang, bayar, status (`?v=menu\|pesanan\|bayar\|status`). Tanpa header/footer situs (BARU 1 Des 2026) |
+| `/admin/pesanan` | `src/app/admin/pesanan/page.tsx` | Layar kasir & barista: Masuk / Dibuat / Diantar, pengembalian uang, riwayat (BARU 1 Des 2026) |
+| `/admin/meja` | `src/app/admin/meja/page.tsx` | Tambah meja, area, aktif/nonaktif, ganti QR, cetak kartu QR (BARU 1 Des 2026) |
 
 Tidak ada route `/reservasi/[token]`. Link mati itu sudah dihapus dari pesan WhatsApp; e-ticket sekarang dikirim sebagai teks dan bisa diunduh sebagai PNG.
 
@@ -433,6 +448,15 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Merge `main` ke `fitur/pesan-per-meja` — 5 Desember 2026 (supaya PR pesan per meja bisa digabung)
+
+- PR pesan per meja di GitHub ditandai konflik setelah `main` menerima PR F&B reservasi (`repair/reservasi-fnb-2026-12-02`). Penyebab utama: PR itu menyimpan banyak file dengan akhir baris **CRLF** (repo belum punya `.gitattributes`), sehingga seluruh isi file tampak berubah. Bila beda CR diabaikan, dari 16 file yang konflik hanya `AIMEMORY.md`, `openapi/openapi.yaml`, dan `src/lib/reservation-client.ts` yang benar-benar diubah `main`.
+- Penyelesaian: isi tiap file digabung tiga arah dengan akhir baris dinormalkan, lalu disimpan dengan akhir baris yang sama seperti di `main` (CRLF untuk ke-16 file itu) supaya diff PR hanya berisi perubahan nyata. Tambahan `main` di `openapi.yaml` (parameter `PackageQuery`, `minSpend`, `packages`, `packageId`) diterapkan sebagai patch di atas versi branch, lalu `src/lib/api-types.ts` dibuat ulang.
+- **BERUBAH:** `main` menambah migrasi `000010_package_min_spend`, jadi migrasi pesanan meja dinomori ulang menjadi **`000011_table_orders`** (isinya sama). `TestMigrasiNaikTurun` kini mengharapkan versi 11 dan README menyebut 11 migrasi. Catatan lama di bawah yang menyebut “migrasi 10” untuk tabel pesanan meja kini berarti `000011`.
+- Database dev user: database user sudah berisi tabel pesanan meja sebagai versi 10 (penomoran lama), jadi **tanpa menghapus data** isi `000010_package_min_spend.up.sql` dijalankan manual (menambah kolom `min_spend`) lalu `schema_migrations` dicatat versi 11. `setup` lalu men-seed paket F&B. Hasil: versi 11 tidak dirty, 10 meja dan 2 reservasi utuh, `/v1/tables/{token}` Meja 01 aktif dengan QRIS, `/v1/reservation-config` memuat paket `meeting-room-2-jam` dan `meeting-room-fnb-1250`, log `api`/`worker` tanpa error. Sebelumnya Docker Desktop gagal start lagi karena `engine.sock` basi di `%LOCALAPPDATA%\docker-secrets-engine` (sama seperti 1 Des); folder itu diganti nama menjadi `docker-secrets-engine.stale-20261205`, lalu Docker menyala. Postgres dev masih belum punya `restart:` policy (§8).
+- QA setelah merge: `go vet` bersih; `go test ./...` hijau kecuali `TestSesiKedaluwarsaIdleDanAbsolut` (lama); `TestMigrasiNaikTurun` lolos dengan versi 11; `npm test` 30/30, `tsc`, `eslint .`, `api:types:check`, build produksi (19 halaman) lolos. Browser pada stack sementara: `order-flow` **PASS**. `reservation-flow` **gagal juga di `main`**: PR F&B mengganti dua `<select>` di `StepDetails` dengan picker sendiri (`parts.tsx`) setelah test terakhir diperbarui, sedangkan test masih mencari 3 `select`; `admin-flow` ikut gagal karena butuh reservasi dari test itu. UI reservasi hasil merge identik dengan `main`.
+- Saran lanjutan (PR terpisah): tambahkan `.gitattributes` (mis. `* text=auto eol=lf`) lalu normalisasi akhir baris sekali (`git add --renormalize .`), supaya perbedaan `core.autocrlf` antarkomputer tidak lagi menimbulkan konflik palsu.
+
 ### Perbaikan cepat UI/Tampilan — 2 Des 2026 (SELESAI, perubahan lokal belum di-commit)
 
 - **Permintaan user:** kerjakan step-by-step mulai no 1.
@@ -486,6 +510,109 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
   - `StepReview` kartu menu paket F&B: package row “Meeting Room · 2 jam” Rp0 → “Gratis”; min. belanja Rp1.250.000; total = subtotal menu.
   - `StepDone`: `packageLine` paket F&B = “Paket F&B · Meeting Room gratis 2 jam”.
 - QA lokal: `go build ./...`, `go test ./...`, `npx tsc --noEmit`, `npx eslint src`, `npm run build` **PASS**.
+
+### Pembayaran pesan per meja: QRIS statis menggantikan DOKU — 2 Desember 2026 (keputusan atasan; DITERAPKAN dan di-commit 2 Desember 2026 di branch `fitur/pesan-per-meja`)
+
+Atasan user memutuskan website **tidak memakai DOKU** karena terlalu ribet diurus. Pembayaran QRIS memakai **QRIS statis kafe yang sudah ada**. Pelanggan scan lalu mengetik nominal sendiri, jadi nominal bisa salah atau sengaja dikurangi (misalnya Rp1), dan sistem tidak bisa memverifikasi pembayaran sendiri. Konsekuensinya, pesanan QRIS harus dicek kasir di aplikasi merchant.
+
+- Mockup direvisi di URL yang sama (versi 2): https://claude.ai/artifact/EVPWaE6mH159EDAUkVuhgm. Sumbernya di scratchpad sesi (`mockup/pesan-dari-meja.html`), bukan di repo.
+  - HP: keranjang → layar bayar QRIS statis (nominal besar + “Salin angka”, QRIS yang sama dengan di kasir, langkah simpan → scan dari galeri → cek nama penerima → ketik nominal, tombol **Saya sudah bayar**, ganti ke kasir, batalkan) → status “Dicek kasir” → “Pembayaran diterima”, atau “Kasir belum menemukan” dengan tombol “Buka QRIS” dan “Sudah bayar, cek lagi”. Timer 10 menit dan tombol simulasi lunas dihapus.
+  - Pesanan langsung tercatat saat pelanggan memilih QRIS, supaya kasir tetap bisa mencocokkan uang masuk walau pelanggan lupa menekan “Saya sudah bayar”.
+  - Layar kasir: jalur baru **Cek QRIS** di atas lajur Masuk/Dibuat/Diantar. Kartu berisi meja, nomor, nama, jumlah item, nominal, dan keadaan (Menunggu pelanggan bayar / Minta dicek / Ditandai belum masuk), tanda “Nominal sama dengan #…”, serta tombol “Uang masuk”, “Belum masuk”, atau “Uang sudah masuk”. Setelah diterima, pesanan pindah ke lajur Masuk.
+- Keputusan yang ditanyakan ke user (default di mockup): pesanan QRIS dibuat **setelah dicek kasir** (alternatif: langsung dibuat, dicek belakangan); kasir bisa melihat notifikasi uang masuk sendiri (aplikasi merchant atau soundbox); QRIS **hanya di halaman bayar** (cetakan di meja bisa ditimpa stiker QRIS palsu); nominal sama **diberi tanda tanpa kode unik**; QRIS yang tidak dibayar **batal setelah 30 menit** dan isinya kembali ke keranjang; gambar QRIS dari **pengaturan server**, bukan unggahan panel staf.
+- Dampak ke kode bila disetujui: alur DOKU/mock khusus pesanan (`internal/payment/orders.go`, job `order_payment_generate`/`order_payment_reconcile`, callback `ORD-…` di `evidence.go`, `ORDER_PAYMENT_MINUTES`, `POST /v1/table-orders/{id}/payment-refresh`, `PayView.tsx`) diganti klaim pelanggan + verifikasi staf. Status `payment_review` dan layar kasir yang ada bisa dipakai ulang. Skema `order_payments` perlu disesuaikan. **DIPUTUSKAN:** `000010` ditulis ulang karena belum pernah di-commit. **BERUBAH:** belum jelas apakah keputusan atasan (“website tidak pakai DOKU”) juga berlaku untuk reservasi meeting room yang masih memakai DOKU sandbox; perlu ditanyakan ke user.
+- QA mockup: `node --check` lolos; satu uji klik Playwright 15/15 OK (bayar → minta dicek → belum masuk → cek lagi → lunas → dibuat; ganti ke kasir; batal mengembalikan isi ke keranjang; checkout; lompat status), tanpa error console, tanpa scroll horizontal di 400px; satu tangkapan layar 1440px.
+- Langkah berikutnya: tunggu pilihan/revisi user atas enam keputusan di mockup, baru ubah kode di branch `fitur/pesan-per-meja` (masih belum di-commit). **SELESAI (2 Des 2026):** user menjawab “Ya, lanjut ke kode”, jadi keenam bawaan mockup dipakai; lihat “Penerapan” di bawah.
+
+**Penerapan (2 Desember 2026, di-commit di `fitur/pesan-per-meja`)**
+
+- Commit (2 Des 2026, atas permintaan user): satu commit fitur berisi seluruh pesan per meja (1 dan 2 Desember), tanpa atribusi Claude. `deploy/docker-compose.dev.yml` sengaja **tidak** ikut: file bantu lokal yang sejak awal tidak pernah masuk git (berisi `ORDER_QRIS_PAYLOAD` contoh dev). Belum di-push dan belum ada PR.
+
+- Backend:
+  - Migrasi `000010` (sejak 5 Des 2026 bernama `000011_table_orders`) ditulis ulang: tabel `order_payments`/`order_payment_events` hilang; `table_orders` mendapat `payment_claimed_at` dan `payment_missing_at`; status `payment_failed` dihapus; constraint `payment_review` hanya untuk QRIS yang sudah diklaim; unique index “satu QRIS belum lunas per sesi” kini mencakup `awaiting_payment` **dan** `payment_review`. `000010.down.sql` juga membersihkan tabel dan job DOKU versi lama.
+  - Paket baru `internal/staticqris` (terpisah dari adapter DOKU `internal/qris`): `Parse` memeriksa payload EMVCo (CRC16/CCITT-FALSE, `010211` statis, tanpa tag 54 nominal, `5303360`, `5802ID`, ada akun merchant 26–51, nama tag 59) dan mengambil nama penerima.
+  - Config: `ORDER_QRIS_PAYLOAD` (kosong = hanya bayar di kasir; payload rusak/dinamis menghentikan start), `Config.StaticQRIS()`, `ORDER_PAYMENT_MINUTES` bawaan 30 (5–180). API memasang `tableorder.Service.QRIS`; worker tidak butuh payload.
+  - `tableorder`: `ClaimPayment` (pelanggan; klaim ganda/lunas diam), `MarkPaymentMissing` (staf; hanya dari `payment_review`), `ConfirmPayment` menerima QRIS yang sudah maupun belum diklaim, `Cancel` pelanggan hanya untuk kasir atau QRIS yang **belum pernah** diklaim, `ExpireUnpaid` menggantikan `ExpireCashier` (QRIS yang pernah diklaim tidak pernah berakhir sendiri), `Board` ikut membaca `awaiting_payment`. Keadaan `payment.state`: `unpaid | claimed | missing | paid | closed`; `qrContent` hanya diisi selama menunggu dibayar.
+  - Dihapus: `internal/payment/orders.go` (+test), hook `applyOrderEvidence` di `evidence.go` (file dikembalikan ke `main`), job `order_payment_generate`/`order_payment_reconcile`, `POST /v1/table-orders/{id}/payment-refresh`, `ErrNotVerified`, `merchantReference`.
+  - Endpoint baru: `POST /v1/table-orders/{id}/payment-claim` dan `POST /v1/admin/table-orders/{id}/payment-missing`. OpenAPI diperbarui; tipe dibuat ulang (81 skema, 47 operasi).
+- Frontend:
+  - `PayView.tsx` ditulis ulang: nominal besar + “Salin angka”, QRIS dari payload server + nama penerima, simpan gambar, 4 langkah, catatan “tidak perlu screenshot” + batas bayar, tombol “Saya sudah bayar” (“Sudah bayar, cek lagi” saat belum ditemukan). “Ganti ke bayar di kasir” dan “Batalkan pesanan” hanya muncul sebelum klaim pertama.
+  - `StatusView.tsx`: kotak “Kasir sedang mengecek”, kotak merah “Kasir belum menemukan” dengan “Buka QRIS” dan “Sudah bayar, cek lagi”, chip per keadaan.
+  - `TableOrdering.tsx`: `claim()`; **tidak lagi membatalkan QRIS lama diam-diam** saat isi keranjang berubah (pelanggan mungkin sudah membayar), cukup pesan “Bayar atau batalkan dulu”; toast saat kasir menerima/belum menemukan; polling 2,5 detik selama dicek kasir.
+  - `order-status.ts` (`isChecking`, `wasClaimed`, `paymentMissing`, `orderLabel`, `canCancel` baru) dan `order-cart.ts` (`trackPayment` mengeluarkan isi keranjang saat klaim dan tidak mengulangnya bila kasir menandai belum masuk).
+  - `/admin/pesanan`: jalur **Cek QRIS** (`QrisCheck.tsx`) di atas lajur, urut klaim → belum ditemukan → belum bayar; tanda “Nominal sama dengan #…”; tombol “Uang masuk”/“Belum masuk”/“Uang sudah masuk”/“Batalkan”; bunyi dan sorotan juga untuk klaim baru. Lajur Masuk kini hanya `awaiting_cashier` + `queued`.
+- QA (2 Desember 2026): `go vet` bersih; `go test ./...` hijau kecuali `TestSesiKedaluwarsaIdleDanAbsolut` (lama) dan `TestLimaPuluhPermintaanSatuSlot` yang gagal hanya saat semua paket berjalan paralel (lolos sendiri, §8 Rendah 20); `npm test` 30/30; `tsc`, `eslint .`, `api:types:check`, Prettier untuk file yang diubah, `git diff --check`, build produksi lolos. Browser pada stack sementara (API 8082 + `next start` 3100, QRIS contoh dev): `order-flow` (bayar → Cek QRIS → belum masuk → cek lagi → uang masuk; tidak batal diam-diam; uang masuk saat tab tertutup; axe + 360/390px), `reservation-flow`, `admin-flow` **PASS**. Stack sementara sudah dihapus.
+- ~~**MASIH BERMASALAH:** database dev user belum dimigrasi ke `000010` baru.~~ **SELESAI (2 Des 2026 18.30 WIB)** atas izin user (“Ya, migrasikan”): 10 meja disimpan, `migrate down` → `up -d` → meja dikembalikan dengan token yang sama (link QR lama tetap berlaku); 1 pesanan uji ikut terhapus. Detail di §8 Sedang.
+- Belum diverifikasi: QRIS kafe asli (payload asli dan nama penerimanya), scan dari e-wallet sungguhan, dan alur kasir dengan aplikasi merchant/soundbox di kedai.
+- Langkah berikutnya: ~~migrasi database dev user~~ (SELESAI 2 Des 2026); isi `ORDER_QRIS_PAYLOAD` dengan teks hasil scan QRIS kafe (scan QRIS di kasir dengan aplikasi pembaca QR biasa, salin teks yang diawali `000201`); tanyakan apakah reservasi juga berhenti memakai DOKU; ~~commit~~ (SELESAI 2 Des 2026); push + PR bila disetujui.
+
+### Fitur pesan per meja (scan QR) diterapkan — 1 Desember 2026 (branch `fitur/pesan-per-meja`; SELESAI, di-commit 2 Desember 2026 bersama perubahan QRIS statis)
+
+**BERUBAH (2 Des 2026):** semua bagian QRIS di subbagian ini (DOKU/mock, `order_payments`, job `order_payment_*`, `payment-refresh`, batas 10 menit, status `payment_failed`, pembatalan otomatis QRIS lama saat isi keranjang berubah) sudah diganti QRIS statis; lihat subbagian di atas. Sisanya masih berlaku.
+
+User menjawab mockup (subbagian berikutnya) dengan **“Lanjut ke kode dan buat di branch baru”** tanpa mengubah keputusan apa pun, jadi semua bawaan mockup dipakai. Branch dibuat dari `main` `81236d7`.
+
+**Keputusan yang berlaku**
+
+- Cara bayar QRIS **dan** kasir. Pesanan QRIS baru terlihat di layar staf setelah lunas; pesanan kasir masuk sebagai “Belum bayar” dan baru bisa dibuat setelah “Terima pembayaran”. **BERUBAH (2 Des 2026):** QRIS akan memakai QRIS statis yang dicek kasir, lihat subbagian di atas.
+- Tanpa pajak/service charge. Total dihitung server dari katalog; klien hanya mengirim `expectedTotal` untuk mendeteksi harga berubah (`409 price_changed`).
+- Batas bayar QRIS 10 menit (`ORDER_PAYMENT_MINUTES`, 3–30). Pesanan kasir yang tidak dibayar berakhir setelah 180 menit (`ORDER_CASHIER_TTL_MINUTES`, 15–1440). Saklar `TABLE_ORDERING_ENABLED` (default menyala). Ketiganya ada di `backend/.env.example` dan `deploy/.env.example`. **BERUBAH (2 Des 2026):** batas 10 menit milik QR DOKU tidak dipakai lagi; usulan untuk QRIS statis 30 menit.
+- **BERUBAH dari catatan mockup:** QR meja berisi **token acak 128 bit yang disimpan di database**, bukan token bertanda tangan, supaya bisa dicetak ulang dan diganti per meja. Nomor meja tidak ada di URL. “Ganti QR” langsung mematikan kartu lama.
+- Pesanan hanya diterima pada jam buka (`site.json` di database, `Asia/Jakarta`). Batas: 3 pesanan belum dibayar per sesi, 12 pesanan per meja per 10 menit, 30 baris, 20 per baris, 5 tambahan per baris, catatan 120 huruf, nama 40 huruf.
+- Nomor pesanan tiga digit mulai dari 001 tiap hari. Satu sesi hanya boleh punya satu QRIS yang terbuka (unique index).
+- Tambahan per kategori adalah **tebakan**, dipusatkan di `addOnRules` (`backend/internal/tableorder/rules.go`) dan dikirim ke klien lewat `GET /v1/tables/{token}`.
+- Sajian dingin/hangat disimpan per baris (`serving`), karena Cafe Latte dingin dan hangat bernama sama di katalog dan barista tidak bisa membedakannya dari nama.
+- Pembaruan layar memakai polling (pelanggan 2,5–5 detik, staf 5 detik), bukan SSE.
+
+**Backend**
+
+- Migrasi `000010_table_orders` (**BERUBAH 5 Des 2026:** kini `000011_table_orders`; isi akhirnya mengikuti subbagian QRIS statis): `dining_tables`, `table_order_counters`, `table_orders`, `table_order_items`, `order_payments` (FK gabungan memaksa nominal = total), `order_payment_events`. Migrasi turun juga menghapus job `order_payment_*`.
+- `internal/tableorder`: aturan harga dan batas (`rules.go`), buat/batal/daftar (`service.go`, idempoten + retry saat lock), baca (`read.go`), aksi staf (`staff.go`: terima bayar, maju/mundur satu langkah, batal + wajib pengembalian, catat pengembalian, kelola meja; semuanya masuk `audit_log`).
+- `internal/payment/orders.go`: job `order_payment_generate` dan `order_payment_reconcile`, expiry, refresh. Callback DOKU untuk invoice `ORD-…` masuk lewat `evidence.go`. Bayar telat, nominal beda, atau pesanan yang sudah dibatalkan → `payment_review`; tidak pernah dibuat otomatis.
+- Endpoint: `GET /v1/tables/{token}`; `POST|GET /v1/table-orders`, `GET /{id}`, `POST /{id}/payment-refresh`, `POST /{id}/cancel`; staf `/v1/admin/table-orders*` dan `/v1/admin/tables*`. Kontrak di `openapi/openapi.yaml` (hanya penambahan, 1.079 baris), tipe dibuat ulang (46 operasi, 81 skema); `scripts/gen-api-types.mjs` sekarang menghasilkan `Record<string, …>` untuk `additionalProperties`.
+- Log request menyamarkan token meja menjadi `/v1/tables/{token}`.
+
+**Frontend**
+
+- `/meja/[token]`: satu komponen klien (`TableOrdering.tsx`) dengan tampilan di `?v=` supaya tombol kembali HP berpindah layar. Keranjang di `localStorage` per token (12 jam). `pendingOrderId` di keranjang mengingat QRIS yang ditunggu: isi keranjang baru dikeluarkan setelah lunas, menu yang ditambahkan setelah QR dibuat tidak ikut hilang, dan tetap benar walau browser HP memuat ulang tab sepulang dari e-wallet.
+- Tombol kembali di layar QRIS **tidak** membatalkan pesanan. Membatalkan dan “Ganti ke bayar di kasir” adalah tombol terpisah; mengirim isi yang sama melanjutkan pembayaran yang sama, isi yang berubah membatalkan yang lama dulu.
+- `/admin/pesanan`: tiket per pesanan, bunyi (perlu satu ketukan), sorotan pesanan baru, riwayat per tanggal. `/admin/meja`: peringatan bila dibuka dari `localhost`, karena QR yang dicetak akan berisi `localhost`.
+- `body:has([data-bare-page])` di `globals.css` menyembunyikan header/footer situs; dipakai halaman meja dan **semua** halaman `/admin` (sebelumnya navbar dan footer situs ikut tampil di dashboard staf).
+
+**Temuan QA yang sudah diperbaiki di branch ini (SELESAI):** tiket barista tidak menunjukkan dingin/hangat; panah kembali di QRIS membatalkan pesanan; sesi tamu ganda saat dua permintaan pertama bersamaan (pesanan sesi pertama jadi tidak terlihat); keranjang terhapus seluruhnya saat lunas; tab yang dimuat ulang setelah bayar menampilkan “Tidak ada pembayaran” dan isi keranjang lama; daftar pesanan yang diminta sebelum sebuah aksi bisa menimpa hasil aksinya; pesanan yang dibuka lagi dari riwayat ikut berbunyi; daftar pesanan yang gagal dimuat pertama kali tidak dicoba lagi; `migrate down` meninggalkan job pesanan.
+
+**QA (1 Desember 2026)**
+
+- Go 1.25.7 di container: `go vet` bersih; `go test ./...` hijau kecuali test lama `TestSesiKedaluwarsaIdleDanAbsolut` (§11.17). Test baru: `tableorder` (aturan, idempotensi, 2 uji paralel, alur staf), `payment` (lunas, nominal salah, telat, dibatalkan lalu dibayar, callback hilang), `httpapi` (kontrak + CSRF).
+- `npm test` 28/28, `npx tsc --noEmit`, `npx eslint .`, `npm run build` PASS.
+- Browser di build produksi (`next start` port 3100 + API/worker mock di container): `tests/order-flow.mjs` PASS (pelanggan 390px + staf 1440px, axe, error console, 360px, QRIS lunas saat tab tertutup, ganti QR), `reservation-flow`, `admin-flow`, `menu-browser`, `browser.mjs` PASS. Lebar 320px tanpa scroll horizontal.
+- `migrate down` lalu `up` diuji pada database berisi 13 pesanan: turun ke 9, migrasi `main` jalan, naik lagi ke 10.
+
+**Belum diverifikasi:** QRIS DOKU asli (belum ada kredensial; nama aplikasi e-wallet dan waktu callback belum diketahui; **tidak akan dipakai** sejak keputusan 2 Des 2026), scan dan cetak QR dengan HP/printer sungguhan, Safari iOS, bunyi layar kasir di perangkat kedai, dan stack dev Docker milik user dengan migrasi 10 (pengujian memakai database sementara, bukan volume `pgdata`).
+
+**Cara mencoba di lokal**
+
+1. `docker compose -f deploy/docker-compose.dev.yml up -d` (**menaikkan database dev ke migrasi 11**; lihat §8 sebelum pindah branch), lalu `npm run dev`.
+2. Login `/admin/login` (`staf@toko.id`), buka `/admin/meja`, tambah meja, klik “Buka” pada salah satu meja. Alamat pelanggan **bukan** `/meja/<nomor>`: `/meja/07` atau kode karangan selalu menampilkan “QR meja ini tidak berlaku”. Buka lewat tombol “Buka” atau scan QR.
+3. Pesan dari tab itu dan pantau di `/admin/pesanan`. QRIS mock lunas sendiri dalam ±30–60 detik; “Periksa status” setelah 3 detik mempercepatnya. **BERUBAH (2 Des 2026):** QRIS sekarang statis (contoh dev “TENTANG KOPI DEV”, tidak bisa dibayar sungguhan): tekan “Saya sudah bayar”, lalu “Uang masuk” atau “Belum masuk” di jalur Cek QRIS `/admin/pesanan`.
+4. Uji dengan HP di Wi-Fi yang sama: pakai build produksi (`npm run build`, lalu `npx next start -H 0.0.0.0 -p 3100`), buka `/admin/meja` lewat alamat LAN supaya QR berisi alamat itu, dan tambahkan origin LAN ke `ALLOWED_ORIGINS`. `next dev` menolak origin selain localhost kecuali `allowedDevOrigins` diisi.
+
+**BERUBAH (2 Desember 2026) — stack dev user:** user menyalakan compose dev pukul 11.23 (database naik ke migrasi 10, container `api`/`worker` dibuat ulang dengan `ALLOWED_ORIGINS` baru, akun `staf@toko.id` ada). Sekitar 11.25 tabel pesanan hilang lagi (log: `/v1/admin/tables` 200 pukul 11.24.58, worker `relation "table_orders" does not exist` pukul 11.25.49, `schema_migrations` = 9). Penyebab paling mungkin: perintah `migrate down` di pesan penutup agent ditulis sebagai blok PowerShell bertombol Run tepat di bawah langkah menjalankan, sehingga ikut dijalankan. **SELESAI 11.29:** `docker compose -f deploy/docker-compose.dev.yml run --rm setup` → migrasi 10, 2 reservasi dan akun staf utuh, API menjawab `table_not_found`, worker tanpa error. Pelajaran: perintah rollback/opsional jangan diberi blok siap-jalan di samping langkah utama.
+
+**Langkah berikutnya:** user mencoba dan memutuskan daftar tambahan per menu; ~~commit~~ (SELESAI 2 Des 2026), push + PR bila disetujui; ~~uji QRIS DOKU sandbox saat kredensial ada~~ (**BERUBAH 2 Des 2026:** diganti mengubah alur ke QRIS statis setelah mockup revisi diputuskan); cetak QR dari domain asli (bukan localhost/staging); bereskan temuan deploy 28 November di §8 sebelum naik ke VPS.
+
+### Fitur pesan per meja (scan QR) — mockup 28 November 2026 (BERUBAH: disetujui dan diterapkan 1 Desember 2026, lihat subbagian di atas)
+
+Permintaan user: pelanggan memesan lewat website dengan scan QR di tiap meja. Hasil pengecekan kode 28 November 2026: **fitur ini belum ada**. Tidak ada route pesanan pelanggan atau keranjang, tidak ada tabel meja/pesanan di migrasi `000001`–`000009`, dan `POST /v1/orders` + `GET /v1/orders/{id}` sudah dipensiunkan (selalu `410`). QR yang ada hanya untuk QRIS dan check-in reservasi meeting room (`QrImage.tsx`).
+
+- Mockup interaktif dibuat di luar repo (aturan mockup dulu): https://claude.ai/artifact/EVPWaE6mH159EDAUkVuhgm. Sumbernya ada di scratchpad sesi, bukan di repo.
+  - HP pelanggan: sambutan Meja NN (jam buka dari `site.json`) → menu (data `menu.json`, pasangan dingin/hangat sama dengan `SERVING_PAIRS`, signature Palm Sugar Coffee Latte, pencarian + tab kategori) → lembar item (sajian, tambahan, catatan, jumlah) → keranjang (nama wajib, pilih QRIS atau kasir) → bayar QRIS (timer 10 menit, simpan QR, tombol simulasi lunas/waktu habis) → status (diterima → dibuat → diantar → selesai, tombol "Pesan lagi").
+  - Layar kasir & barista: lajur Masuk / Dibuat / Diantar. Pesanan QRIS baru masuk setelah lunas; pesanan kasir masuk berstatus "Belum bayar" dan harus "Terima pembayaran" dulu. Tombol di tiket menggerakkan status di HP.
+  - Kartu QR berdiri per meja; nomor bisa diganti 01–20 di mockup.
+- Keputusan yang ditanyakan ke user (default di mockup): cara bayar (QRIS + kasir), pesanan kasir dibuat setelah lunas, pajak/service charge (belum ada di katalog, total = harga menu), batas bayar QRIS (10 menit; reservasi 15), tambahan per kategori (tebakan: kopi → extra shot/gula aren/es krim, non kopi → gula cair/es krim, makanan → telor/nasi/sambal, camilan → saus/sambal), jumlah dan penomoran meja.
+- Catatan implementasi bila disetujui: QR meja sebaiknya berisi token meja bertanda tangan (bukan sekadar `?meja=07`) supaya nomor meja tidak bisa diubah; perlu tabel meja, pesanan, dan item pesanan + endpoint pesanan; QRIS bisa memakai ulang worker DOKU reservasi; layar kasir butuh pembaruan otomatis (polling/SSE); bayar QRIS dari HP yang sama mengharuskan pelanggan menyimpan QR lalu mengunggahnya dari galeri aplikasi e-wallet.
+- QA mockup: script lolos `node --check`; satu render headless Playwright 1440×900 tanpa error console dan tanpa scroll horizontal. Alur klik belum diuji otomatis.
+- Langkah berikutnya: tunggu pilihan/revisi user atas mockup, baru rancang skema, API, dan halaman. **SELESAI (1 Des 2026):** user menyetujui tanpa revisi; skema, API, dan halaman sudah dibuat.
 
 ### Redesain halaman `/menu` diterapkan — 17 November 2026 (branch `desain/redesain-menu`; di-commit dan di-rebase ke `origin/main` `76faf78` 19 November 2026)
 
@@ -797,6 +924,28 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
   - Saran: samakan `deploy/.env.example` dengan `backend/.env.example` (ganti ke `DOKU_SECRET_KEY`, hapus/beri catatan `DOKU_PUBLIC_KEY`).
   - Status saat ditemukan: belum ada kredensial DOKU sandbox; dev compose memakai `PAYMENT_MODE: mock`.
 
+- **`/menu` produksi akan kosong bila image `web` di-build lewat compose** (ditemukan 28 November 2026, saat menyusun panduan setup VPS; belum ada perubahan kode)
+  - File: `src/app/menu/page.tsx` (memanggil `getMenu()` saat prerender, tanpa `revalidate`/`dynamic`), `src/content/request.ts`, `deploy/docker-compose.yml` (build arg `BACKEND_URL: http://api:8080`), `Dockerfile`.
+  - Gejala: `docker compose build` berjalan di luar jaringan compose, jadi `api:8080` tidak bisa dijangkau saat `next build`; halaman `/menu` diprerender statis dengan pesan “Menu sedang tidak tersedia” dan tidak pernah diperbarui.
+  - Dampak: halaman menu rusak di VPS walaupun API sehat.
+  - Saran: buat `/menu` dirender saat request atau pakai ISR (`export const revalidate = 300` atau `dynamic = "force-dynamic"`, cek dokumen Next 16 di `node_modules/next/dist/docs/`), lalu uji ulang `tests/menu-browser.mjs` di build produksi.
+
+- **Image backend produksi tidak memuat perintah `seed`** (ditemukan 28 November 2026)
+  - File: `backend/Dockerfile` (hanya membangun `api`, `worker`, `migrate`, `admin`; `backend/cmd/seed` tidak ikut), `deploy/docker-compose.yml` (service `migrate` hanya `migrate up`).
+  - Dampak: database VPS baru tidak berisi menu/site/konfigurasi reservasi; `/v1/menu` kosong sampai seed dijalankan manual.
+  - Saran: tambahkan biner `seed` ke `backend/Dockerfile` dan jalankan sekali setelah migrasi. Sementara: `docker run --rm --network tentang-kopi_internal -v "$PWD/backend:/src" -w /src -e DATABASE_URL=... golang:1.25.7-alpine go run ./cmd/seed`.
+  - Catatan: `Docs/DEPLOY.md` mensyaratkan VPS 4 vCPU / 8 GB; saran 2 vCPU / 4 GB di diskusi meeting hanya untuk staging dan perlu diukur ulang.
+
+- **Build image `web` gagal: `.dockerignore` membuang `backend/`** (ditemukan 28 November 2026 saat deploy pertama ke VPS staging Biznet)
+  - File: `.dockerignore` (baris `backend/`) vs `src/content/reservation-data.ts` (mengimpor `backend/internal/catalog/data/menu.json` dan `site.json`).
+  - Gejala: `docker compose build web` → `Module not found: Can't resolve '../../backend/internal/catalog/data/menu.json'`.
+  - Saran: tambahkan `!backend/internal/catalog/data/` setelah baris `backend/` di `.dockerignore`.
+
+- **PostgreSQL 18 di compose produksi restart terus: volume dipasang di `/var/lib/postgresql/data`** (ditemukan 28 November 2026, VPS staging)
+  - File: `deploy/docker-compose.yml` (`pgdata:/var/lib/postgresql/data`); compose dev sudah benar (`pgdata:/var/lib/postgresql`).
+  - Gejala: container `postgres` berstatus `Restarting (1)`. Image `postgres:18` memindahkan PGDATA ke `/var/lib/postgresql/18/docker` dan menolak mount di `.../data`.
+  - Saran: ganti mount menjadi `pgdata:/var/lib/postgresql` (seperti compose dev). Smoke lokal Fase 12 tidak menangkap ini karena memakai PostgreSQL di luar compose.
+
 - **Pesan error reservasi tidak informatif saat backend tidak terjangkau** (ditemukan 4 November 2026)
   - File: `src/lib/api.ts` (`apiFetch`) dan `src/app/meeting-room/reservasi/ReservationFlow.tsx` (`messageOf`).
   - Gejala: jika `BACKEND_URL` kosong atau API mati, `/v1/*` mengembalikan 404/500 non-JSON dan UI hanya menampilkan "Terjadi kesalahan. Coba lagi." tanpa tombol coba lagi.
@@ -829,6 +978,48 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - `booking.ts` masih membuat `token`, tetapi tidak ada route publik yang memakainya.
    - Link mati `/reservasi/{token}` sudah dihapus dari pesan WhatsApp.
    - Saran: hapus token jika tidak dipakai, atau buat halaman e-ticket publik berbasis backend.
+
+- **SELESAI (1 Desember 2026) — aksi staf ditolak `403 origin_invalid` di stack dev**
+  - File: `deploy/docker-compose.dev.yml` (tidak punya `ALLOWED_ORIGINS`), `backend/internal/httpapi/admin_auth.go` (`sameOrigin`).
+  - Gejala: login `/admin/login` 200, tetapi semua aksi staf lewat Next ditolak 403 karena Next mengganti `Host`. Dibuktikan 1 Des 2026 dengan API tanpa `ALLOWED_ORIGINS` di belakang `next start`.
+  - Dampak: di stack dev, batal reservasi, blokir jadwal, catat refund, “Tambah meja”, dan “Terima pembayaran” tidak jalan. Produksi lewat Caddy tidak terdampak (Host tidak berubah).
+  - Perbaikan: `ALLOWED_ORIGINS` (port 3000 dan 3100, `localhost` dan `127.0.0.1`) ditambahkan ke compose dev dan `backend/.env.example`; tabel README dibetulkan. Daftar yang sama dipakai container uji dan `admin-flow`/`order-flow` PASS. **BERUBAH (2 Des 2026):** user sudah menyalakan compose dev yang diubah; container `api` memuat `ALLOWED_ORIGINS` baru. Aksi staf yang mengubah data di stack user belum terlihat di log. Yang menjalankan API dari `backend/.env` sendiri perlu menambah baris itu.
+
+- **Database dev yang sudah di migrasi 10 tidak bisa dipakai branch tanpa migrasi itu** (ditemukan 1 Desember 2026)
+  - File: `backend/migrations/000011_table_orders.*.sql` (semula `000010`), service `setup` di `deploy/docker-compose.dev.yml`.
+  - Gejala: setelah stack dev dinyalakan di `fitur/pesan-per-meja`, pindah ke `main` membuat `setup` gagal (`no migration found for version 10`) sehingga `api` dan `worker` tidak menyala. Sudah dibuktikan pada database uji.
+  - Dampak: hanya dev lokal, selama branch ini belum masuk `main`.
+  - Saran: sebelum pindah branch jalankan `docker compose -f deploy/docker-compose.dev.yml run --rm setup go run ./cmd/migrate down` (turun satu versi; **data meja dan pesanan uji terhapus**, reservasi dan menu tidak tersentuh).
+  - **BERUBAH (5 Des 2026):** setelah merge `main`, migrasi pesanan meja adalah `000011`, jadi database dev di branch ini ada di versi 11. Pindah ke branch tanpa `000011` (mis. `main` saat ini) butuh `migrate down` sekali (11 → 10); `main` sendiri kini punya `000010_package_min_spend`.
+  - **BERUBAH (2 Des 2026):** `000010.down.sql` (kini `000011_table_orders.down.sql`) juga membersihkan tabel `order_payments` dan job DOKU dari versi lama migrasi ini.
+
+- **SELESAI (2 Des 2026 18.30 WIB) — Database dev user masih memakai skema `000010` lama** (ditemukan 2 Desember 2026)
+  - File: `backend/migrations/000011_table_orders.*.sql` (ditulis ulang; semula `000010`), `deploy/docker-compose.dev.yml` (kini berisi `ORDER_QRIS_PAYLOAD` contoh).
+  - Gejala: database dev user tercatat versi 10 tetapi isinya versi lama (masih ada `order_payments`, belum ada `payment_claimed_at`). Container `api`/`worker` dev masih menjalankan kode lama hasil kompilasi pagi, sedangkan `next dev` di :3000 sudah memuat frontend baru, jadi alur QRIS di :3000 rusak (`payment-claim` 404, `payment.state` kosong). Begitu `api`/`worker` di-restart, query ke `payment_claimed_at` gagal; `setup` tidak menolong karena versinya sudah 10.
+  - Isi saat dicek: 10 meja (nomor 1–10, tanpa area), 1 pesanan uji (`completed`, QRIS), 2 reservasi, 2 job `order_payment_*`.
+  - Saran (perlu izin user karena menghapus data): simpan baris `dining_tables` (`COPY … TO STDOUT`), `docker compose -f deploy/docker-compose.dev.yml stop api worker`, `… run --rm setup go run ./cmd/migrate down`, `… up -d` (migrasi naik + container dibuat ulang dengan env baru), lalu kembalikan baris meja dengan `COPY … FROM STDIN` supaya token QR lama tetap berlaku. Yang hilang hanya 1 pesanan uji dan nomor urut hari ini.
+  - Perbaikan (atas izin user): baris `dining_tables` disimpan dengan `COPY`, `api`/`worker` dihentikan, `migrate down` (→ 9), `up -d` (→ 10 baru, container dibuat ulang dengan `ORDER_QRIS_PAYLOAD` contoh), lalu 10 meja dikembalikan dengan token yang sama. Hasil: versi 10 tidak dirty, kolom `payment_claimed_at`/`payment_missing_at` ada, `order_payments` hilang, job `order_payment_*` 0, 2 reservasi dan 1 akun staf utuh. `GET /v1/tables/{token}` Meja 01 lewat API 8081 dan Next 3000 → 200, QRIS aktif, batas bayar 30 menit; `/meja/{token}` dan `/admin/pesanan` di 3000 → 200; log `api`/`worker` tanpa error (hanya peringatan lama “pembayaran nonaktif (mode mock)”).
+
+- **SELESAI (2 Des 2026) — Alur QRIS pesanan meja masih memakai DOKU/mock** (2 Desember 2026)
+  - File: `backend/internal/payment/orders.go`, `backend/internal/payment/evidence.go`, `backend/internal/tableorder/`, `src/app/meja/[token]/PayView.tsx`, `src/app/meja/[token]/TableOrdering.tsx`, `src/app/admin/pesanan/page.tsx`.
+  - Gejala: pelanggan mendapat QR dinamis DOKU (di dev: mock yang lunas sendiri); belum ada tombol “Saya sudah bayar” maupun jalur Cek QRIS untuk kasir.
+  - Dampak: tidak sesuai keputusan atasan (QRIS statis tanpa DOKU), jadi fitur ini belum boleh dirilis apa adanya.
+  - Saran: tunggu keputusan user atas mockup revisi (§7), lalu ganti ke klaim pelanggan + verifikasi kasir dan tambahkan test untuk nominal kurang, klaim ulang, dan ganti ke kasir.
+  - Perbaikan: diganti QRIS statis + klaim pelanggan + jalur Cek QRIS (§7 “Penerapan”). Test baru: klaim, belum masuk, klaim ulang, uang masuk sebelum klaim, kedaluwarsa hanya untuk yang belum diklaim, batas satu QRIS belum lunas per sesi, keranjang tidak dikurangi dua kali, dan alur browser lengkap.
+
+- **Tambahan per menu masih tebakan** (1 Desember 2026)
+  - File: `addOnRules` di `backend/internal/tableorder/rules.go`.
+  - Dampak: pelanggan bisa ditawari tambahan yang tidak cocok (mis. telor untuk semua makanan) atau tidak ditawari yang seharusnya ada.
+  - Saran: minta daftar dari pemilik kedai; ubah di satu tempat itu, lalu `go test ./internal/tableorder` (memeriksa semua id tambahan ada di katalog).
+
+- **QR meja bisa difoto dan dipakai dari luar kedai** (risiko yang diterima, 1 Desember 2026)
+  - Dampak: pesanan kasir palsu bisa muncul sebagai “Belum bayar”, tetapi tidak dibuat sebelum dibayar. Batas 12 pesanan per meja per 10 menit tetap berlaku; batas 3 per sesi bisa dilewati karena `POST /v1/guest-session` belum punya rate limit (sudah begitu sebelum fitur ini).
+  - Saran: “Ganti QR” atau nonaktifkan meja yang disalahgunakan. Bila sering terjadi, tambahkan rate limit per IP di Caddy untuk `POST /v1/table-orders` dan `POST /v1/guest-session`.
+
+- **Layar kasir meminta login ulang tiap 8 jam** (1 Desember 2026)
+  - File: `backend/internal/admin` (sesi absolut 8 jam), `src/app/admin/pesanan/page.tsx` (peringatan “Sesi staf berakhir”).
+  - Dampak: di tengah shift panjang pesanan baru tidak terlihat sampai staf login lagi.
+  - Saran: putuskan apakah layar kasir butuh sesi perangkat yang lebih panjang; untuk sementara login di awal tiap shift.
 
 ### Rendah / kosmetik
 
@@ -881,6 +1072,21 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - Dampak: kosmetik/keragaman konten; layout, performa, dan aksesibilitas tidak terganggu.
     - Saran: tambahkan 2–4 foto kedai baru (interior, detail cangkir, barista, meeting room) ke `public/images/tentang-kopi-gallery/`, lalu tukar `photo` pada slot yang mengulang tanpa mengubah grid.
 
+18. **Bunyi layar kasir bisa terlambat bila tab di belakang** (1 Desember 2026)
+    - File: `src/lib/use-polling.ts`, `src/app/admin/pesanan/page.tsx`.
+    - Layar kasir tetap memantau saat tab tersembunyi, tetapi browser boleh memperlambat timer tab belakang (Chrome bisa sampai sekali per menit). Di iPad layar yang terkunci menghentikannya sama sekali.
+    - Saran: pakai tablet/monitor khusus dengan tab terlihat dan layar tidak tidur; bunyi perlu dinyalakan ulang setelah halaman dimuat ulang.
+19. **Beberapa request staf tepat setelah login bisa 503** (ditemukan 2 Desember 2026, sudah ada di `main`)
+    - File: `backend/internal/admin/service.go` (setiap request staf meng-`UPDATE admin_sessions` baris yang sama) dan `lock_timeout` pendek di `backend/internal/storage/postgres/pool.go`.
+    - Gejala: log `perbarui sesi admin: canceling statement due to lock timeout`; 2–3 request paralel pertama setelah login (dev memanggil efek dua kali) mendapat 503, lalu normal sendiri.
+    - Dampak: dashboard sesekali menampilkan error sesaat setelah login; muat ulang membereskan.
+    - Saran: lewati `UPDATE` bila `last_seen_at` baru diperbarui (mis. < 30 detik), atau pakai `FOR UPDATE SKIP LOCKED`.
+20. **`TestLimaPuluhPermintaanSatuSlot` gagal bila `go test ./...` berjalan paralel** (ditemukan 2 Desember 2026, tidak terkait pesanan meja)
+    - File: `backend/internal/reservation/create_test.go`.
+    - Gejala: “pemenang harus tepat 1, dapat 0” saat paket lain memakai database test yang sama bersamaan; lolos bila paket `reservation` dijalankan sendiri.
+    - Dampak: test flaky di CI/lokal; kode reservasi tidak berubah.
+    - Saran: jalankan paket yang memakai DB dengan `-p 1`, beri tiap paket database sendiri, atau longgarkan `lock_timeout` khusus test ini.
+
 ---
 
 ## 9. QA checklist untuk agent berikutnya
@@ -918,6 +1124,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - payload tidak valid → 400.
 6. Cocokkan ulang nama/harga menu dengan `UPDATE FOTO/Menu Excel.jpg`.
 7. Setelah selesai, **update `AIMEMORY.md`**: status fitur, bug baru, hasil QA, dan keputusan berikutnya.
+8. **BARU (1 Des 2026)** — uji pesan dari meja: `npm run test:order` (stack mock, akun staf, jam buka, `BASE_URL` ada di `ALLOWED_ORIGINS`). Manual: scan QR dengan HP, simpan QR lalu bayar, kunci layar saat menunggu, tutup tab lalu buka lagi, dua HP di meja yang sama, cetak kartu QR. **BERUBAH (2 Des 2026):** stack uji wajib punya `ORDER_QRIS_PAYLOAD` (contoh dev di `deploy/docker-compose.dev.yml`). Uji manual QRIS statis: bayar nominal kurang/tidak bayar lalu tekan “Saya sudah bayar” (kasir menekan “Belum masuk”), dua meja dengan total sama (tanda “Nominal sama”), uang masuk sebelum klaim (“Uang sudah masuk”), dan QRIS kafe asli dari beberapa e-wallet.
 
 ---
 
@@ -928,6 +1135,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
 - Jangan menghapus data atau aset pengguna tanpa memeriksa konteks.
 - Jika mengubah menu, update `menu.json`, `menu-presentation.ts` (jika item baru), dan test terkait.
 - **BARU (17 Nov 2026):** jika menambah minuman yang punya versi dingin dan hangat, tambahkan pasangan id-nya ke `SERVING_PAIRS` di `src/content/menu-layout.ts` (tanpa itu keduanya tampil sebagai dua kartu). Mengganti/menambah kartu besar dilakukan di `BIG_CARDS`. `npm test` memeriksa keduanya terhadap katalog.
+- **BARU (1 Des 2026):** jika mengubah id atau kategori item menu, cek `addOnRules` dan `orderableCategories` di `backend/internal/tableorder/rules.go`, lalu jalankan `go test ./internal/tableorder` dan `npm test`.
 - Jika mengubah durasi/harga paket, cek semua tempat yang memakai `meetingPackage`.
 - Jika mengubah alur reservasi, uji refresh, navigasi dari beranda, dan tombol “Buat reservasi baru”.
 - Setiap perubahan wajib meninggalkan jejak di `AIMEMORY.md` agar konteks tidak hilang.
