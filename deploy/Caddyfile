@@ -1,9 +1,23 @@
-# Satu hostname untuk web dan API. /v1/* tidak diubah path-nya.
+# Edge internal untuk Cloudflare Tunnel.
+#
+# TLS publik diakhiri Cloudflare; cloudflared meneruskan HTTP ke Caddy.
+# Karena itu Caddy TIDAK membuka port ke host, TIDAK memakai ACME, dan TIDAK
+# melakukan redirect HTTP->HTTPS (redirect terjadi di Cloudflare).
+#
+# Public hostname tunnel harus diarahkan ke http://proxy:80.
 {
-	email {$ACME_EMAIL}
+	admin off
+	auto_https off
+
+	servers {
+		# cloudflared berjalan di jaringan Docker privat; percayai header IP
+		# asli yang dikirim Cloudflare agar log dan rate limit benar.
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
 }
 
-{$DOMAIN} {
+:80 {
 	encode zstd gzip
 
 	header {
@@ -22,18 +36,36 @@
 	handle /metrics {
 		respond 404
 	}
+
 	handle /healthz {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {client_ip}
+			transport http {
+				dial_timeout 3s
+			}
+		}
 	}
+
 	handle /v1/* {
 		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {client_ip}
 			transport http {
+				dial_timeout 3s
 				response_header_timeout 450ms
 			}
 		}
 	}
+
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {client_ip}
+			transport http {
+				dial_timeout 3s
+			}
+		}
 	}
 
 	log {

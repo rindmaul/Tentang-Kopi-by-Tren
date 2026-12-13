@@ -216,17 +216,27 @@ Kelompok endpoint utama:
 
 ## Operasional dan deployment
 
-Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
+Panduan domain + Cloudflare Tunnel:
+[Docs/DEPLOY-CLOUDFLARE.md](Docs/DEPLOY-CLOUDFLARE.md). Runbook VPS/backup/
+restore: [Docs/DEPLOY.md](Docs/DEPLOY.md); handoff:
 [Docs/HANDOFF.md](Docs/HANDOFF.md).
 
+- Ingress utama Cloudflare Tunnel: `cloudflared` (profil Compose `tunnel`)
+  membuka koneksi keluar ke Cloudflare lalu meneruskan ke Caddy internal.
+  Tidak ada port 80/443 yang dibuka di host; tanpa tunnel gunakan
+  `docker-compose.public.yml`.
+- Deploy: `sh deploy/setup-env.sh` (domain, token, tag) lalu
+  `bash deploy/preflight.sh --mode tunnel` dan
+  `bash deploy/deploy.sh --mode tunnel` (build, migrasi, tunggu sehat, smoke).
 - Docker Compose: PostgreSQL 18, migrate satu kali, api, worker, web, Caddy,
-  backup. Build image di luar runtime, user non-root.
-- Caddy menangani HTTPS/ACME, meneruskan `/v1/*` tanpa mengubah path.
+  cloudflared, backup (profil `backup`). Build image di luar runtime, user
+  non-root.
+- Caddy meneruskan `/v1/*` tanpa mengubah path dan menutup `/metrics`.
 - Migrasi: `go run ./cmd/migrate up`.
 - Seed: `go run ./cmd/seed`.
 - CLI staf: `cmd/admin create|reset-password|list`.
 - Backup: `deploy/backup/backup.sh`; restore: `deploy/restore.sh`; smoke:
-  `deploy/smoke.sh`.
+  `deploy/smoke.sh`; verifikasi Cloudflare: `deploy/check-cloudflare.sh`.
 - Worker jobs: `payment_generate`, `webhook_process`, `payment_reconcile`,
   `email_send`, plus sweeper expiry/rekonsiliasi reservasi dan expiry pesanan
   meja yang tidak dibayar.

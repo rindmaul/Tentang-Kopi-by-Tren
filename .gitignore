@@ -20,4 +20,7 @@ UPDATE FOTO/
 deploy/.env
 deploy/secrets/*
 !deploy/.env.example
+# Kredensial tunnel yang dikelola CLI (cloudflared tunnel create/login).
+deploy/cloudflared/*.json
+deploy/cloudflared/cert.pem
 .email-capture/

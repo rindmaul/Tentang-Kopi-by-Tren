@@ -7,7 +7,15 @@ export type BackendFetch = (
   init: RequestInit,
 ) => Promise<Response>;
 
-const buildCacheToken = `${process.pid}-${Date.now()}`;
+// Konten publik dibaca pada tiap request, bukan dibekukan saat `next build`.
+//
+// Alasan: image web dibangun tanpa akses ke service api (lihat Dockerfile),
+// sehingga `force-cache` membuat halaman di-prerender dengan fallback
+// "sedang tidak tersedia" dan konten DB tidak pernah muncul di deployment.
+// Dengan `no-store`, Next merender halaman secara dinamis lewat api:8080 dan
+// data selalu sinkron dengan PostgreSQL. Kembalikan ke "force-cache" hanya
+// bila sengaja membangun snapshot statis dan API hidup saat build.
+const contentCache: RequestCache = "no-store";
 
 export async function requestBackend(
   baseUrl: string,
@@ -17,10 +25,9 @@ export async function requestBackend(
   try {
     const url = new URL(path, `${baseUrl.replace(/\/$/, "")}/`).toString();
     const response = await fetcher(url, {
-      cache: "force-cache",
+      cache: contentCache,
       headers: {
         Accept: "application/json",
-        "X-Frontend-Build": buildCacheToken,
       },
       signal: AbortSignal.timeout(5000),
     });

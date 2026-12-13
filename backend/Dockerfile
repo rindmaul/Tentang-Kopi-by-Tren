@@ -20,4 +20,6 @@ COPY --from=build /out/migrate /usr/local/bin/migrate
 COPY --from=build /out/admin /usr/local/bin/admin
 USER 10001
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/api"]
+# CMD, bukan ENTRYPOINT: compose memilih binary lewat `command` (api, worker,
+# migrate), dan `docker compose run api admin ...` harus bisa menggantinya.
+CMD ["/usr/local/bin/api"]

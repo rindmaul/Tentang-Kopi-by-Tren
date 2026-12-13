@@ -1,0 +1,16 @@
+# Override untuk tunnel yang dikelola lokal (locally-managed), alternatif dari
+# CF_TUNNEL_TOKEN. Lihat deploy/cloudflared/config.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel-local.yml \
+#     --profile tunnel up -d
+
+services:
+  cloudflared:
+    command:
+      ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    environment:
+      TUNNEL_TOKEN: ""
+      TUNNEL_METRICS: 127.0.0.1:20241
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro
