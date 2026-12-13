@@ -17,15 +17,17 @@ TOMORROW="$(date -d '+1 day' +%F 2>/dev/null || date -v+1d +%F)"
 [ "$(code "$BASE/admin/login")" = "200" ] || fail "halaman login staf"
 curl -sS --max-time 20 "$BASE/admin/login" | grep -q "Login staf" || fail "konten login staf"
 WEBHOOK="$(code -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/v1/payments/doku/notification")"
-if [ "$WEBHOOK" != "401" ]; then
-	if [ "$WEBHOOK" = "503" ]; then
-		# Mode mock/disabled tidak memasang verifier DOKU. Deployment sandbox
-		# wajib menghasilkan 401; jalankan ulang smoke setelah kredensial diisi.
-		echo "PERINGATAN: adapter DOKU nonaktif (503); verifikasi 401 belum berlaku"
-	else
+case "$WEBHOOK" in
+	401) ;;
+	404|503)
+		# Mode mock/disabled tidak memasang route/verifier DOKU. Deployment
+		# sandbox dengan kredensial wajib menghasilkan 401.
+		echo "PERINGATAN: adapter DOKU nonaktif ($WEBHOOK); verifikasi 401 belum berlaku"
+		;;
+	*)
 		fail "webhook harus menolak tanpa tanda tangan (dapat $WEBHOOK)"
-	fi
-fi
+		;;
+esac
 [ "$(code "$BASE/v1/admin/reservations")" = "401" ] || fail "admin harus 401 tanpa sesi"
 [ "$(code "$BASE/metrics")" = "404" ] || fail "metrics tidak boleh publik"
 echo "SMOKE LULUS: $BASE"
