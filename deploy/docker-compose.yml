@@ -1,10 +1,33 @@
+# Stack produksi Tentang Kopi.
+#
+# Ingress default adalah Cloudflare Tunnel (profil "tunnel"): tidak ada port
+# yang dibuka ke host, cloudflared menghubungi Cloudflare lalu meneruskan
+# request ke Caddy di jaringan internal. Lihat Docs/DEPLOY-CLOUDFLARE.md.
+#
+# Ingress publik langsung (VPS dengan IP publik, tanpa tunnel):
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d
+#
+# Backup off-server hanya berjalan bila profil "backup" diaktifkan:
+#   docker compose --profile backup up -d
+
 name: tentang-kopi
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 x-backend: &backend
   image: kopi-backend:${IMAGE_TAG:-sandbox}
   env_file:
     - .env
+  environment:
+    TZ: Asia/Jakarta
   restart: unless-stopped
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true
   networks:
     - internal
 
@@ -17,7 +40,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       TZ: Asia/Jakarta
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 menyimpan cluster di /var/lib/postgresql/18/docker,
+      # jadi volume dipasang di induknya (bukan .../data seperti seri 17).
+      # Mounting ke .../data membuat data tidak persisten / gagal start.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -25,6 +51,9 @@ services:
       retries: 20
     restart: unless-stopped
     shm_size: 256mb
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     networks:
       - internal
 
@@ -38,6 +67,11 @@ services:
 
   api:
     <<: *backend
+    # Satu-satunya service yang membangun image backend; worker, migrate, dan
+    # `docker compose run api admin ...` memakai image tag yang sama.
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
     command: ["/usr/local/bin/api"]
     depends_on:
       migrate:
@@ -68,24 +102,26 @@ services:
     environment:
       BACKEND_URL: http://api:8080
       NODE_ENV: production
+      TZ: Asia/Jakarta
     depends_on:
       api:
         condition: service_healthy
     expose:
       - "3000"
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     networks:
       - internal
 
+  # Caddy: satu-satunya jalan masuk ke web/api. Pada mode tunnel ia hanya
+  # mendengar di jaringan internal (port 80, tanpa TLS/ACME).
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     environment:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -93,15 +129,53 @@ services:
     depends_on:
       - api
       - web
+    expose:
+      - "80"
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     networks:
       - internal
 
+  # Cloudflare Tunnel. Token dibuat di dashboard Zero Trust (remotely-managed
+  # tunnel) dan disimpan hanya di deploy/.env sebagai CF_TUNNEL_TOKEN.
+  # Public hostname harus diarahkan ke http://proxy:80.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:-}
+      # Endpoint /ready dipakai healthcheck di bawah.
+      TUNNEL_METRICS: 127.0.0.1:20241
+      TZ: Asia/Jakarta
+    depends_on:
+      proxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+
+  # Backup terenkripsi tiap jam. Butuh secrets/backup_passphrase, rclone.conf,
+  # dan RCLONE_REMOTE yang valid; aktifkan lewat --profile backup.
   backup:
     build:
       context: ./backup
       dockerfile: Dockerfile
     image: kopi-backup:${IMAGE_TAG:-sandbox}
+    profiles: ["backup"]
     env_file:
       - .env
     environment:
@@ -113,7 +187,8 @@ services:
       BACKUP_DIR: /backup
       BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
       RCLONE_CONFIG: /etc/rclone/rclone.conf
-      RCLONE_REMOTE: ${RCLONE_REMOTE}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      TZ: Asia/Jakarta
     volumes:
       - backups:/backup
       - ./secrets/backup_passphrase:/run/secrets/backup_passphrase:ro
@@ -122,6 +197,9 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     networks:
       - internal
 

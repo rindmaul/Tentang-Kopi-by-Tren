@@ -5,3 +5,4 @@ node_modules/
 backend/
 tests/
 Docs/
+deploy/

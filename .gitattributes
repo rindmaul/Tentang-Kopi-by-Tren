@@ -1,0 +1,6 @@
+# Skrip deploy dan Dockerfile dijalankan/dibaca di Linux, jadi wajib LF.
+deploy/*.sh text eol=lf
+deploy/**/*.sh text eol=lf
+Dockerfile text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/Caddyfile.* text eol=lf

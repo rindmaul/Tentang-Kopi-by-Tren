@@ -1,0 +1,19 @@
+# Override ingress publik langsung: Caddy mendengar di 80/443 host dan
+# menerbitkan sertifikat ACME. Dipakai bila tidak memakai Cloudflare Tunnel:
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d
+#
+# Peringatan Cloudflare: HTTP-01 bisa gagal saat DNS diproksikan (orange cloud)
+# dan selalu gagal saat "Always Use HTTPS" aktif. Terbitkan sertifikat dengan
+# mode DNS-only, atau pakai Cloudflare Origin Certificate. Untuk domain yang
+# diproksikan, Cloudflare Tunnel lebih disarankan.
+
+services:
+  proxy:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.public:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
