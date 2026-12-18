@@ -1,0 +1,2 @@
+# Skrip shell harus LF supaya bisa jalan di server Linux/container.
+*.sh text eol=lf

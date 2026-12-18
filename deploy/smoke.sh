@@ -18,10 +18,11 @@ TOMORROW="$(date -d '+1 day' +%F)"
 curl -s "$BASE/admin/login" | grep -q "Login staf" || fail "konten login staf"
 WEBHOOK="$(code -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/v1/payments/doku/notification")"
 if [ "$WEBHOOK" != "401" ]; then
-	if [ "$WEBHOOK" = "503" ]; then
-		# Mode mock/disabled tidak memasang verifier DOKU. Deployment sandbox
+	if [ "$WEBHOOK" = "503" ] || [ "$WEBHOOK" = "404" ]; then
+		# Mode mock tidak memasang verifier DOKU: 503 di development, 404 di
+		# production (route tidak dipasang). Deployment dengan DOKU aktif
 		# wajib menghasilkan 401; jalankan ulang smoke setelah kredensial diisi.
-		echo "PERINGATAN: adapter DOKU nonaktif (503); verifikasi 401 belum berlaku"
+		echo "PERINGATAN: adapter DOKU nonaktif ($WEBHOOK); verifikasi 401 belum berlaku"
 	else
 		fail "webhook harus menolak tanpa tanda tangan (dapat $WEBHOOK)"
 	fi

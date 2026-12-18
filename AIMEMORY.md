@@ -448,6 +448,26 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Runbook deploy ke server fisik (ThinkCentre M700) — 14 Desember 2026 (DOKUMEN + PERBAIKAN ARTEFAK; belum dieksekusi di server)
+
+Atasan membeli server fisik Lenovo ThinkCentre M700 Tiny (i5-6500T, RAM 16 GB, SSD 256 GB); user (devops) yang akan deploy.
+
+- **BARU `Docs/DEPLOY-SERVER-FISIK.md`:** langkah lengkap BIOS → Ubuntu Server 24.04 → hardening (SSH key, UFW, Tailscale) → Docker → clone + `deploy/.env` produksi → backup (rclone Google Drive / HDD eksternal) → akses internet (opsi A Cloudflare Tunnel untuk CGNAT, opsi B port forward + Caddy ACME) → build/jalan → verifikasi → update/rollback/restore/pantau → troubleshooting. File khusus server (`deploy/docker-compose.server.yml`, `deploy/Caddyfile.server`) dibuat di server, tidak di repo.
+- **Keputusan konfigurasi produksi di runbook:** `APP_ENV=production`, `PAYMENT_MODE=mock` (di production artinya pembayaran DOKU mati, `payment/wiring.go`), `RESERVATIONS_ENABLED=false` sampai atasan memastikan reservasi dibuka tanpa DOKU, `EMAIL_PROVIDER=disabled` sampai Resend siap.
+- **DIPERBAIKI `backend/Dockerfile`:** `ENTRYPOINT ["/usr/local/bin/api"]` → `CMD`. Dengan ENTRYPOINT, `command` compose menjadi argumen API (yang mengabaikan argumen), sehingga service `migrate` dan `worker` diam-diam menjalankan API: `migrate` tidak pernah selesai dan `api`/`worker` tidak pernah start. Image juga kini memuat `/usr/local/bin/seed` (sebelumnya data katalog tidak bisa di-seed di production).
+- **DIPERBAIKI line ending skrip:** semua `*.sh` (`deploy/backup/backup.sh`, `deploy/restore.sh`, `deploy/smoke.sh`, `scripts/dev-db.sh`) tersimpan CRLF di index git → gagal dijalankan `sh` di Linux. `.gitattributes` baru memaksa `*.sh text eol=lf`; index di-renormalize (staged).
+- ~~**Belum diverifikasi:** build image dan runbook belum diuji.~~ **BERUBAH (18 Desember 2026): langkah 8–10 diuji di Docker Desktop laptop user**, pada salinan kode ber-LF di luar repo, `APP_ENV=production`, `PAYMENT_MODE=mock`, dengan Caddy TLS di depan `proxy:80` sebagai pengganti Cloudflare. Semua container/volume uji sudah dihapus; stack dev tidak disentuh.
+  - PASS: build backend (42 dtk) dan web (142 dtk) sesuai §8.4, migrasi → versi 11, seed 77 item, akun admin, `/menu` berisi, worker benar-benar menjalankan `worker`, `smoke.sh` lewat HTTPS, login admin, buat meja, pesan dari meja (kasir) sampai muncul di layar kasir, backup terenkripsi, restore (jumlah baris semua tabel inti identik).
+  - DIPERBAIKI: `deploy/backup/Dockerfile` membuat `/backup` milik `postgres`; sebelumnya setiap backup gagal `Permission denied` tanpa menghentikan container. `deploy/smoke.sh` menerima webhook 404 (production tanpa DOKU), bukan hanya 503.
+  - Runbook: file rahasia harus milik uid 70 (file 600 milik uid 1000 terbukti tidak terbaca user `postgres`).
+  - BELUM diuji: server asli, Cloudflare Tunnel, rclone ke Google Drive, QRIS kafe asli, pembayaran QRIS di stack production.
+- **BERUBAH (18 Desember 2026):** runbook versi 14 Desember melewatkan dua temuan deploy staging 28 November (`.dockerignore` membuang `backend/`, volume PostgreSQL 18). Keduanya kini diperbaiki di kode dan masuk troubleshooting runbook.
+- **Status server (18 Desember 2026):** Ubuntu, jaringan, SSH, dan UFW sudah disiapkan rekan user (hostname `trenserver`, akun bersama `serverops`, akses Tailscale). Docker belum terpasang menurut daftar terakhir.
+  - **BERUBAH (18 Desember 2026, 15.14 WIB):** Docker 29.10.2 + Compose 5.8.1 (repo resmi, `resolute`) terpasang dan `hello-world` PASS; log driver `local` 20 MB × 5; `ubuntu-lv` diperluas 100 → 235 GB (`/` 232 GB); sleep di-mask. OS-nya Ubuntu 26.04.1 LTS. Runbook langkah 1–4 selesai; berikutnya langkah 5. Belum dicek: BIOS *After Power Loss*, tes reboot, dan apakah login SSH dengan password sudah dimatikan.
+  - **BERUBAH (18 Desember 2026, 17.20 WIB):** login SSH dengan password sudah mati (`passwordauthentication no`); `docker` dan `tailscaled` hidup sendiri setelah boot ±15.50. Reboot pertama (15.20) membuat server tidak terjangkau sampai 16.00 karena link LAN `enp0s31f6` putus-nyambung tiap ±22 detik di 100 Mbps; stabil sejak link naik ke 1000 Mbps (dugaan kuat kabel/port diganti, belum dikonfirmasi rekan user). Setelah user melaporkan reboot lagi, port 22 terjangkau lewat Tailscale 49/49 dalam 100 detik. Tes reboot PASS: boot 17.15.42, sudah terjangkau saat dicek 17.17.12, `docker` dan `tailscaled` active, link 1000 Mbps, 0 unit gagal. Menurut user monitor/keyboard "kayanya" sudah dicabut saat itu (tidak pasti). BIOS *After Power Loss* = `Power On` (dibaca user lewat `/sys/class/firmware-attributes`). Tes cabut listrik sungguhan belum dilakukan. Persiapan server selesai. Deploy key `~/.ssh/github_deploy` di server sudah terdaftar di GitHub dan `ssh -T git@github.com` PASS; clone menunggu perbaikan deploy ada di GitHub.
+- **DITEMUKAN (18 Desember 2026): branch `origin/deploy/cloudflare-tunnel`** (kiryuken, 13 Desember, belum masuk `main`) mengerjakan hal yang sama: service `cloudflared`, `preflight.sh`/`deploy.sh`/`setup-env.sh`, dan konten web dinamis (`no-store`, sehingga build web tidak butuh API hidup). Branch itu belum pernah menjalankan stack Docker nyata dan belum memuat temuan uji kita: pengecualian `.dockerignore` untuk `backend/internal/catalog/data/`, biner `seed`, pemilik folder `/backup`, dan izin file rahasia untuk uid 70. Kedua branch harus disatukan sebelum `main` dipakai untuk clone di server.
+- Langkah berikutnya: perbaikan deploy kita ada di branch `repair/deploy-server-fisik`; satukan dengan `deploy/cloudflare-tunnel`, uji ulang di Docker, baru merge ke `main` dan jalankan di server. Tanyakan atasan soal reservasi, domain, jenis internet.
+
 ### Merge `main` ke `fitur/pesan-per-meja` — 5 Desember 2026 (supaya PR pesan per meja bisa digabung)
 
 - PR pesan per meja di GitHub ditandai konflik setelah `main` menerima PR F&B reservasi (`repair/reservasi-fnb-2026-12-02`). Penyebab utama: PR itu menyimpan banyak file dengan akhir baris **CRLF** (repo belum punya `.gitattributes`), sehingga seluruh isi file tampak berubah. Bila beda CR diabaikan, dari 16 file yang konflik hanya `AIMEMORY.md`, `openapi/openapi.yaml`, dan `src/lib/reservation-client.ts` yang benar-benar diubah `main`.
@@ -879,6 +899,20 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - Jika `RESEND_API_KEY`/`FONNTE_TOKEN` terisi, endpoint bisa dipakai untuk spam email/WhatsApp.
    - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
+4. **MASIH BERMASALAH: halaman `/menu` dirender saat build dengan data API** (ditemukan 14 Desember 2026) — sama dengan temuan 28 November 2026 di bagian Sedang
+   - File: `src/content/request-core.ts` (`cache: "force-cache"`), `src/app/menu/page.tsx` (tanpa `revalidate`), `deploy/docker-compose.yml` (service `web` di-build oleh `docker compose build`, yang tidak bisa menjangkau `api`).
+   - Gejala: image web yang di-build tanpa API hidup menampilkan menu kosong/pesan konten tidak tersedia sampai di-build ulang; perubahan menu di DB juga tidak tampil tanpa build ulang.
+   - Dampak: `docker compose build` seperti di `Docs/DEPLOY.md` menghasilkan menu kosong di production.
+   - Solusi sementara: runbook `Docs/DEPLOY-SERVER-FISIK.md` §8.4 mem-build web dengan API sementara (`--network host`, `BACKEND_URL=http://127.0.0.1:18080`).
+   - Saran: pakai ISR (`export const revalidate = 300`) atau render dinamis untuk halaman yang membaca API, sehingga build tidak bergantung pada API.
+5. **MASIH BERMASALAH: perintah restore di `Docs/DEPLOY.md` memanggil `/usr/local/bin/restore.sh` di image `backup`, padahal image itu hanya menyalin `backup.sh`** (ditemukan 14 Desember 2026). Runbook server fisik me-mount `deploy/restore.sh` dengan `-v`. Saran: `COPY restore.sh` ke `deploy/backup/Dockerfile` (perlu memindah/menyalin skrip ke konteks `deploy/backup`).
+6. **MASIH BERMASALAH: `deploy/.env.example` memakai `DOKU_CLIENT_SECRET`, padahal backend membaca `DOKU_SECRET_KEY`** (ditemukan 14 Desember 2026). Tidak berdampak selama DOKU tidak dipakai.
+7. **MASIH BERMASALAH: `RESERVATIONS_ENABLED` tidak berpengaruh dan reservasi menggantung di production tanpa DOKU** (ditemukan 18 Desember 2026, dibuktikan di stack uji)
+   - File: `backend/internal/config/config.go` (nilai dibaca, `Reservations.Enabled` tidak pernah dipakai), `backend/cmd/worker/main.go` (handler `payment_*` tidak didaftarkan bila `paySvc == nil`), `backend/internal/payment/service.go` (satu-satunya pelepas klaim otomatis).
+   - Gejala: dengan `RESERVATIONS_ENABLED=false` dan `PAYMENT_MODE=mock`, `POST /v1/reservations` tetap 202; status diam di `awaiting_payment`, pembayaran `queued`, QR tidak pernah muncul.
+   - Dampak: pelanggan buntu di halaman bayar; slot meeting room terkunci sampai staf membatalkan (kedaluwarsa otomatis ada di service pembayaran yang tidak jalan; disimpulkan dari kode, tidak ditunggu sampai 17 menit). Siapa pun bisa mengunci semua slot.
+   - Saran: jadikan `RESERVATIONS_ENABLED=false` benar-benar menutup quote/reservasi di API dan tampilkan pesan di halaman reservasi; atau ubah reservasi ke QRIS statis seperti pesan per meja. Tunggu keputusan atasan. **Wajib beres sebelum website publik.**
+
 ### Sedang
 
 - **SELESAI (3 Des 2026) — Backend port 8080 masih build lama; alur F&B baru belum diuji end-to-end** (3 Des 2026)
@@ -931,6 +965,7 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
   - Saran: buat `/menu` dirender saat request atau pakai ISR (`export const revalidate = 300` atau `dynamic = "force-dynamic"`, cek dokumen Next 16 di `node_modules/next/dist/docs/`), lalu uji ulang `tests/menu-browser.mjs` di build produksi.
 
 - **Image backend produksi tidak memuat perintah `seed`** (ditemukan 28 November 2026)
+  - **SELESAI di kode (14 Desember 2026, belum di-commit):** `backend/Dockerfile` kini membangun `/usr/local/bin/seed`. Diuji 18 Desember 2026: seed memuat 77 item.
   - File: `backend/Dockerfile` (hanya membangun `api`, `worker`, `migrate`, `admin`; `backend/cmd/seed` tidak ikut), `deploy/docker-compose.yml` (service `migrate` hanya `migrate up`).
   - Dampak: database VPS baru tidak berisi menu/site/konfigurasi reservasi; `/v1/menu` kosong sampai seed dijalankan manual.
   - Saran: tambahkan biner `seed` ke `backend/Dockerfile` dan jalankan sekali setelah migrasi. Sementara: `docker run --rm --network tentang-kopi_internal -v "$PWD/backend:/src" -w /src -e DATABASE_URL=... golang:1.25.7-alpine go run ./cmd/seed`.
@@ -940,11 +975,13 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
   - File: `.dockerignore` (baris `backend/`) vs `src/content/reservation-data.ts` (mengimpor `backend/internal/catalog/data/menu.json` dan `site.json`).
   - Gejala: `docker compose build web` → `Module not found: Can't resolve '../../backend/internal/catalog/data/menu.json'`.
   - Saran: tambahkan `!backend/internal/catalog/data/` setelah baris `backend/` di `.dockerignore`.
+  - **SELESAI di kode (18 Desember 2026, belum di-commit):** baris itu sudah ditambahkan. **Diuji 18 Desember 2026: PASS.**
 
 - **PostgreSQL 18 di compose produksi restart terus: volume dipasang di `/var/lib/postgresql/data`** (ditemukan 28 November 2026, VPS staging)
   - File: `deploy/docker-compose.yml` (`pgdata:/var/lib/postgresql/data`); compose dev sudah benar (`pgdata:/var/lib/postgresql`).
   - Gejala: container `postgres` berstatus `Restarting (1)`. Image `postgres:18` memindahkan PGDATA ke `/var/lib/postgresql/18/docker` dan menolak mount di `.../data`.
   - Saran: ganti mount menjadi `pgdata:/var/lib/postgresql` (seperti compose dev). Smoke lokal Fase 12 tidak menangkap ini karena memakai PostgreSQL di luar compose.
+  - **SELESAI di kode (18 Desember 2026, belum di-commit):** mount diganti ke `pgdata:/var/lib/postgresql`. **Diuji 18 Desember 2026 dengan compose: PASS.** Server yang sudah mengubah mount ini secara manual (staging) akan konflik saat `git pull`; buang perubahan manualnya.
 
 - **Pesan error reservasi tidak informatif saat backend tidak terjangkau** (ditemukan 4 November 2026)
   - File: `src/lib/api.ts` (`apiFetch`) dan `src/app/meeting-room/reservasi/ReservationFlow.tsx` (`messageOf`).
@@ -1086,6 +1123,12 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
     - Gejala: “pemenang harus tepat 1, dapat 0” saat paket lain memakai database test yang sama bersamaan; lolos bila paket `reservation` dijalankan sendiri.
     - Dampak: test flaky di CI/lokal; kode reservasi tidak berubah.
     - Saran: jalankan paket yang memakai DB dengan `-p 1`, beri tiap paket database sendiri, atau longgarkan `lock_timeout` khusus test ini.
+21. **MASIH BERMASALAH: beberapa item menu memakai foto menu lain** (ditemukan 10 Desember 2026, saat membuat Excel menu bergambar untuk user)
+    - File: `backend/internal/catalog/data/menu.json` (field `photo`), aset atlas `public/images/menu/*.webp` (3×3, 1254px).
+    - Gejala: 9 item belum punya foto sendiri dan meminjam ubin item lain. Yang jelas salah gambar: **Bakso Tulang Rangu** (foto nasi ayam goreng = Nasi Ayam Penut, `food.webp` tile 3), **Ice Avocado Coffee Latte** (foto Americano dingin, `iced.webp` tile 0), **Ice Coffee Matcha Latte** (foto Tiramisu Latte, `flavors.webp` tile 0). Sisanya masih masuk akal: Hot Coconut Sugar Latte (= Hot Cafe Latte), Hot Sweety Americano (= Hot Americano), Double Indomie Varian (+ Telur), Nasi Goreng Kecombrang (= Nasi Goreng Jowo), Paket Fried Sausage.
+    - Dampak: pelanggan melihat foto yang tidak sesuai menu di `/menu`.
+    - Catatan: `snacks.webp` tile 6–8 berisi foto Vanilla/Chocolate/Strawberry Ice Cream yang belum dipakai website (item `tambahan` tidak berfoto). Ubin itu dipakai di Excel.
+    - Saran: minta foto asli untuk 3 item yang salah, lalu perbarui `photo` di katalog. Kode website tidak diubah dalam tugas Excel ini.
 
 ---
 
