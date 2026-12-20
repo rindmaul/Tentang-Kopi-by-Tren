@@ -17,7 +17,6 @@ export function CoffeeGallery() {
             </Link>
             <p className={s.eyebrow}>GALERI TENTANG KOPI</p>
             <h1 lang="en">Our Space</h1>
-            <p className={s.subtitle}>Ada cerita di setiap sudutnya.</p>
           </div>
           <p className={s.description}>
             Tempat untuk mengambil jeda, berbagi cerita, dan menikmati secangkir
@@ -28,8 +27,8 @@ export function CoffeeGallery() {
         <section className={s.collage} aria-label="Foto suasana Tentang Kopi">
           <figure className={`${s.photo} ${s.firstLandscape}`}>
             <Image
-              src={photos.space.src}
-              alt={photos.space.alt}
+              src={photos.interior.src}
+              alt={photos.interior.alt}
               fill
               preload
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 46vw, (max-width: 1536px) 38vw, 575px"
@@ -37,8 +36,8 @@ export function CoffeeGallery() {
           </figure>
           <figure className={`${s.photo} ${s.firstPortrait}`}>
             <Image
-              src={photos.corner.src}
-              alt={photos.corner.alt}
+              src={photos.sofaWomen.src}
+              alt={photos.sofaWomen.alt}
               fill
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 46vw, (max-width: 1536px) 19vw, 285px"
             />
@@ -59,20 +58,19 @@ export function CoffeeGallery() {
               <br />
               <em>the coffee.</em>
             </h2>
-            <p>Kopi yang sama. Cerita yang berbeda.</p>
           </div>
           <figure className={`${s.photo} ${s.secondPortrait}`}>
             <Image
-              src={photos.conversation.src}
-              alt={photos.conversation.alt}
+              src={photos.barTalk.src}
+              alt={photos.barTalk.alt}
               fill
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 46vw, (max-width: 1536px) 19vw, 285px"
             />
           </figure>
           <figure className={`${s.photo} ${s.wide}`}>
             <Image
-              src={photos.wide.src}
-              alt={photos.wide.alt}
+              src={photos.panorama.src}
+              alt={photos.panorama.alt}
               fill
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1536px) 92vw, 1400px"
             />

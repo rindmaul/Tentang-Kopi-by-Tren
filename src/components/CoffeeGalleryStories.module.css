@@ -37,20 +37,6 @@
   font-weight: 400;
 }
 
-.subtitle {
-  max-width: 230px;
-  margin-top: 24px;
-  color: var(--gallery-muted);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  line-height: 1.7;
-  letter-spacing: 0.06em;
-}
-
-.caption[data-align="center"] .subtitle {
-  margin-inline: auto;
-}
-
 .photoItem {
   grid-column: var(--col-start) / var(--col-end);
   grid-row: var(--row);
@@ -152,17 +138,8 @@
     text-align: center;
   }
 
-  .caption[data-align="left"] .subtitle,
-  .caption[data-align="center"] .subtitle {
-    margin-inline: auto;
-  }
-
   .title {
     font-size: clamp(30px, 7.6vw, 42px);
-  }
-
-  .subtitle {
-    margin-top: 16px;
   }
 
   .photoItem {
