@@ -121,7 +121,6 @@ export function CoffeeGalleryStories() {
                 <br />
                 {section.caption.upright}
               </h2>
-              <p className={s.subtitle}>{section.caption.subtitle}</p>
             </div>
 
             {section.photos.map((photo, photoIndex) => {
