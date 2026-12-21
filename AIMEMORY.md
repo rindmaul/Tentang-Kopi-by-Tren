@@ -1,6 +1,6 @@
 # AIMEMORY — Tentang Kopi by TREN
 
-> **Memori kerja proyek.** Terakhir diperbarui: **5 Desember 2026** (`main` berisi F&B reservasi digabung ke `fitur/pesan-per-meja` untuk PR pesan per meja; migrasi pesanan meja kini `000011`; lihat §7). Sebelumnya 2 Desember 2026.
+> **Memori kerja proyek.** Terakhir diperbarui: **21 Desember 2026** (band “Pesan antar”: GrabFood aktif, ShopeeFood menyusul; lihat §7). Sebelumnya **5 Desember 2026** (`main` berisi F&B reservasi digabung ke `fitur/pesan-per-meja` untuk PR pesan per meja; migrasi pesanan meja kini `000011`; lihat §7). Sebelumnya 2 Desember 2026.
 >
 > Dokumen ini merangkum cara codebase bekerja, fitur yang sudah ada, keputusan teknis terbaru, bug yang masih terbuka, dan hal-hal yang perlu diverifikasi ulang.
 >
@@ -448,6 +448,18 @@ Harga dan nama sudah disinkronkan dengan hasil pembacaan gambar. **Namun hasil O
 
 ## 7. Keputusan/perubahan terbaru yang perlu diketahui
 
+### Band “Pesan antar” GrabFood/ShopeeFood — 21 Desember 2026 (branch `fitur/pesan-antar-online`, dibuat dari `main`; kode SELESAI, link GrabFood terisi, ShopeeFood BELUM ADA, belum di-commit)
+
+- **Permintaan:** Tentang Kopi punya toko online di GrabFood dan ShopeeFood; pengunjung website harus bisa menuju ke sana.
+- **Mockup:** artifact “Mockup pesan online Tentang Kopi” (https://claude.ai/artifact/YBsQ3LmDFcVimNi3Ru1qkn) berisi 3 opsi: A (tombol di bagian “Sampai bertemu”), B (band emas sendiri), C (dropdown header + footer). **User memilih B.**
+- **Implementasi:**
+  - `src/content/constants.ts`: `ONLINE_ORDER_PLATFORMS` (id, name, url, color). Link disimpan di frontend, **bukan** di `site_settings` backend, supaya tidak perlu migrasi/seed; bisa dipindah ke backend nanti bila admin perlu mengubahnya tanpa deploy.
+  - `src/components/OnlineOrder.tsx` + `online-order.module.css`: band emas `#d8b487`, dua kartu gelap per platform, `target=_blank` + `rel=noopener noreferrer`, teks sr-only “(membuka tab baru)”, `data-nav-surface="light"`, `id="pesan-antar"`. Platform dengan `url: null` disembunyikan; bila semua null komponen **tidak merender apa pun**.
+  - Dipasang di beranda (`src/app/page.tsx`, setelah section menu unggulan, sebelum section Space) dan di `/menu` (`src/app/menu/page.tsx`, setelah hero, sebelum `MenuExplorer`; jarak lewat `.onlineOrder` di `menu.module.css`).
+- **QA (21 Des 2026):** `tsc --noEmit` PASS, ESLint berkas yang diubah PASS, Prettier PASS. Dev server dengan link contoh sementara (sudah dikembalikan ke `null`): band tampil di `/` dan `/menu`, tautan benar + tab baru, 375px tanpa overflow horizontal, tanpa error konsol. Belum dijalankan: `npm run build`, `npm run test:e2e` (axe) dengan link asli.
+- **BERUBAH (21 Des 2026):** link GrabFood diisi `https://app.grab.com/s/Pc6Iq1Y5` (link bagikan dari aplikasi Grab, diberikan user). Toko ShopeeFood **belum ada**, jadi `url` ShopeeFood tetap `null`. Dicek di dev server: band tampil di `/` dengan satu kartu GrabFood, teks “bisa dipesan lewat GrabFood.”, tautan benar.
+- **Langkah berikutnya:** isi `url` ShopeeFood setelah tokonya aktif (kartu kedua otomatis muncul); jalankan `npm run build` + `npm run test:e2e` (axe) sebelum merge.
+
 ### Merge `main` ke `fitur/pesan-per-meja` — 5 Desember 2026 (supaya PR pesan per meja bisa digabung)
 
 - PR pesan per meja di GitHub ditandai konflik setelah `main` menerima PR F&B reservasi (`repair/reservasi-fnb-2026-12-02`). Penyebab utama: PR itu menyimpan banyak file dengan akhir baris **CRLF** (repo belum punya `.gitattributes`), sehingga seluruh isi file tampak berubah. Bila beda CR diabaikan, dari 16 file yang konflik hanya `AIMEMORY.md`, `openapi/openapi.yaml`, dan `src/lib/reservation-client.ts` yang benar-benar diubah `main`.
@@ -880,6 +892,12 @@ Referensi dari user: latar timelapse ala sunbeambagels.com; transisi scroll (her
    - Saran: tambahkan rate limit, secret header, atau panggil hanya dari server action dengan verifikasi.
 
 ### Sedang
+
+- **SEBAGIAN (21 Des 2026) — Link toko ShopeeFood belum ada** (GrabFood sudah diisi)
+  - File: `src/content/constants.ts` (`ONLINE_ORDER_PLATFORMS`).
+  - Gejala: `url` ShopeeFood masih `null`, sehingga band “Pesan antar” hanya menampilkan kartu GrabFood.
+  - Dampak: pengunjung belum bisa memesan lewat ShopeeFood dari website (toko ShopeeFood memang belum dibuka per 21 Des 2026).
+  - Saran: minta link toko dari pemilik (menu Bagikan di aplikasi), isi `url`, lalu verifikasi tampilan.
 
 - **SELESAI (3 Des 2026) — Backend port 8080 masih build lama; alur F&B baru belum diuji end-to-end** (3 Des 2026)
   - File: `backend/internal/reservation/reservation.go`, `backend/internal/seed/seed.go`, `migrations/000010_package_min_spend`, `src/app/meeting-room/reservasi-fnb/page.tsx`.
