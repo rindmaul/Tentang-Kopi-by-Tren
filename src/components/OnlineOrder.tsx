@@ -1,9 +1,43 @@
+import Image from "next/image";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
-import { ONLINE_ORDER_PLATFORMS } from "@/content/constants";
+import {
+  ONLINE_ORDER_PLATFORMS,
+  type OnlineOrderPlatform,
+} from "@/content/constants";
 import s from "./online-order.module.css";
 
+// Struk hanya ilustrasi, jadi isinya contoh tetap dan disembunyikan dari
+// pembaca layar.
+const RECEIPT_ITEMS = [
+  "Palm Sugar Coffee Latte",
+  "Ice Chocolate",
+  "Nasi Ayam Lombok Ijo",
+];
+
+/** Logo resmi platform, atau namanya bila logonya belum ada. */
+function PlatformMark({
+  platform,
+  tone,
+  alt,
+}: {
+  platform: OnlineOrderPlatform;
+  tone: "onLight" | "onDark";
+  alt: string;
+}) {
+  if (!platform.logo) return <span>{platform.name}</span>;
+  return (
+    <Image
+      src={platform.logo[tone]}
+      alt={alt}
+      width={platform.logo.width}
+      height={platform.logo.height}
+      sizes="140px"
+    />
+  );
+}
+
 /**
- * Band "Pesan antar": tautan ke toko Tentang Kopi di GrabFood dan ShopeeFood.
+ * Bagian "Pesan antar": tautan ke toko Tentang Kopi di GrabFood dan ShopeeFood.
  * Tidak dirender sama sekali bila belum ada link yang diisi di constants.ts.
  */
 export function OnlineOrder({ className }: { className?: string }) {
@@ -15,48 +49,92 @@ export function OnlineOrder({ className }: { className?: string }) {
   return (
     <section
       id="pesan-antar"
-      className={`${s.band} ${className ?? ""}`}
+      className={`${s.section} ${className ?? ""}`}
       aria-labelledby="online-order-title"
       data-nav-surface="light"
     >
       <div className={s.inner}>
-        <div className={s.copy}>
-          <h2 id="online-order-title">
-            Tentang Kopi,
+        <div>
+          <p className={s.label}>PESAN ANTAR</p>
+          <h2 id="online-order-title" className={s.title}>
+            Pesanan kamu,
             <br />
-            diantar ke tempatmu.
+            <em>kami antar.</em>
           </h2>
-          <p>
-            Menu yang sama dengan di kedai, bisa dipesan lewat{" "}
-            {platforms.map((platform) => platform.name).join(" dan ")}.
-          </p>
-        </div>
-        <ul className={s.cards}>
-          {platforms.map((platform) => (
-            <li key={platform.id}>
-              <a
-                className={s.card}
-                href={platform.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className={s.meta} aria-hidden="true">
-                  <span className={s.platform}>
-                    <span
-                      className={s.dot}
-                      style={{ background: platform.color }}
-                      aria-hidden="true"
-                    />
-                    {platform.name}
+          <p className={s.body}>Pilih menu favoritmu di aplikasi.</p>
+          <ul className={s.buttons}>
+            {platforms.map((platform) => (
+              <li key={platform.id}>
+                <a
+                  className={s.button}
+                  href={platform.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span className={s.buttonCopy}>
+                    <span className={s.caption}>Pesan sekarang di </span>
+                    <span className={s.mark}>
+                      <PlatformMark
+                        platform={platform}
+                        tone="onDark"
+                        alt={platform.name}
+                      />
+                    </span>
                   </span>
-                  <ArrowUpRightIcon size={20} />
-                </span>
-                <strong>Pesan di {platform.name}</strong>
-                <span className={s.srOnly}> (membuka tab baru)</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+                  <span className={s.srOnly}> (membuka tab baru)</span>
+                  <ArrowUpRightIcon size={18} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className={s.note}>Harga dan promo mengikuti aplikasi.</p>
+        </div>
+
+        <div className={s.art}>
+          <div className={s.photo}>
+            <Image
+              src="/images/menu/signature.webp"
+              alt="Palm Sugar Coffee Latte di atas alas batu dengan biji kopi"
+              fill
+              sizes="(max-width: 767px) 80vw, 36vw"
+            />
+          </div>
+          <div className={s.receiptWrap} aria-hidden="true">
+            <div className={s.receipt}>
+              <p className={s.receiptName}>Tentang Kopi by TREN</p>
+              <p className={s.receiptPlace}>Tangerang Selatan</p>
+              <ul className={s.receiptRows}>
+                {RECEIPT_ITEMS.map((item) => (
+                  <li key={item}>
+                    <span>{item}</span>
+                    <span>×1</span>
+                  </li>
+                ))}
+              </ul>
+              <div className={s.receiptRows}>
+                <p>
+                  <span>Dikirim ke</span>
+                  <span>Tempatmu</span>
+                </p>
+                <p>
+                  <span>Lewat</span>
+                  <span className={s.via}>
+                    {platforms.map((platform) => (
+                      <PlatformMark
+                        key={platform.id}
+                        platform={platform}
+                        tone="onLight"
+                        alt=""
+                      />
+                    ))}
+                  </span>
+                </p>
+              </div>
+              <p className={s.thanks}>Terima kasih, selamat ngopi.</p>
+              <div className={s.barcode} />
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

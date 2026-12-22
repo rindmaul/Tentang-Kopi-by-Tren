@@ -1366,9 +1366,12 @@
   }
 }
 
-/* Band pesan antar (GrabFood/ShopeeFood) di bawah hero menu */
+/* Pesan antar di bawah hero: lebar isi disamakan dengan .wrap */
 .onlineOrder {
-  position: relative;
-  z-index: 1;
-  margin-block: clamp(32px, 5vw, 64px);
+  --gutter: 20px;
+}
+@media (min-width: 900px) {
+  .onlineOrder {
+    --gutter: max(48px, calc((100% - 1144px) / 2));
+  }
 }
