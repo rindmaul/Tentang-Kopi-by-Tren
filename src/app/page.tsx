@@ -24,23 +24,20 @@ import { OnlineOrder } from "@/components/OnlineOrder";
 const moments = [
   {
     word: "meet.",
-    copy: "Sofa dan meja bundar untuk obrolan santai.",
     src: "/images/tentang-kopi-gallery/sudut-sofa.jpeg",
     alt: "Sudut sofa biru dan kursi rotan di bawah logo Tentang Kopi pada dinding kayu",
     sizes: "(max-width:767px) 100vw, 34vw",
   },
   {
     word: "work.",
-    copy: "Meja kayu untuk fokus sejenak.",
-    src: "/images/tentang-kopi-gallery/area-kedai.jpeg",
-    alt: "Meja dan kursi kayu di area duduk Tentang Kopi dengan bar kopi di belakangnya",
+    src: "/images/tentang-kopi-gallery/work.jpg",
+    alt: "Peserta duduk di sepanjang meja panjang sambil menikmati kopi di ruang Tentang Kopi",
     sizes: "(max-width:767px) 100vw, 50vw",
   },
   {
     word: "connect.",
-    copy: "Bar kopi, tempat banyak percakapan dimulai.",
-    src: "/images/tentang-kopi-gallery/bar-kopi.jpeg",
-    alt: "Mesin espresso dan penggiling biji kopi di balik meja bar kayu",
+    src: "/images/tentang-kopi-gallery/connact.jpg",
+    alt: "Sekelompok pria duduk bersama di depan logo Tentang Kopi di dekat jendela",
     sizes: "(max-width:767px) 100vw, 50vw",
   },
 ];
@@ -198,7 +195,6 @@ export default async function Home() {
                   />
                   <figcaption>
                     <span>{moment.word}</span>
-                    {moment.copy}
                   </figcaption>
                 </figure>
               </li>

@@ -153,7 +153,7 @@ function BenefitIllustration({ name }: { name: IllustrationName }) {
   if (name === "calendar") return <CalendarIllustration />;
   return <SupportIllustration />;
 }
-// Foto utama TREN — sama dengan 3 foto utama di halaman galeri.
+// Tiga foto pilihan untuk galeri TREN di beranda (berbeda dari /galeri).
 type BranchPhoto = {
   image: string;
   alt: string;
@@ -163,20 +163,20 @@ type BranchPhoto = {
 const branchGallery: BranchPhoto[] = [
   {
     image:
-      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/foto%201.jpeg",
-    alt: "Sudut dinding kayu dengan logo TREN dan kursi kayu",
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/modem%20merah%20baru.jpeg",
+    alt: "Modem TREN merah di atas meja kayu",
     featured: true,
-    position: "50% 0%",
+    position: "50% 50%",
   },
   {
     image: "/images/foto-foto/foto%20foto/Galeri%20Tren/foto%208.jpeg",
-    alt: "Ruangan presentasi TREN dengan TV dan logo TREN",
+    alt: "Foto bersama peserta dan pembicara di depan layar program Ambassador TREN",
   },
   {
     image:
-      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/foto%203%20perangkat%20tren.jpeg",
-    alt: "Perangkat TREN di atas meja kayu",
-    position: "75% 55%",
+      "/images/foto-foto/foto%20foto/3%20foto%20TREN%20utama/foto%201.jpeg",
+    alt: "Peserta dan pembicara di depan logo TREN di ruang pertemuan",
+    position: "50% 45%",
   },
 ];
 export function TrenPartnership() {
