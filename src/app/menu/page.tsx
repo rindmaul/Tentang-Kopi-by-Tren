@@ -6,6 +6,7 @@ import { ContentNotice } from "@/components/ContentNotice";
 import { MenuExplorer } from "@/components/MenuExplorer";
 import { MenuMotion } from "@/components/MenuMotion";
 import { MenuWave } from "@/components/MenuWave";
+import { OnlineOrder } from "@/components/OnlineOrder";
 import { WAVE_PHASE } from "@/components/menu-waves";
 import { menuPrice, spokenPrice } from "@/content/format";
 import { findMenuItems, getMenu } from "@/content/menu";
@@ -95,6 +96,8 @@ export default async function MenuPage() {
             </section>
           )}
         </header>
+
+        <OnlineOrder className={s.onlineOrder} />
 
         {menuResult.data ? (
           <MenuExplorer sections={sections} />

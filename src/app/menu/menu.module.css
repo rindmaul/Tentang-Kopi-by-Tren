@@ -1236,3 +1236,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Pesan antar di bawah hero: lebar isi disamakan dengan .wrap */
+.onlineOrder {
+  --gutter: 20px;
+}
+@media (min-width: 900px) {
+  .onlineOrder {
+    --gutter: max(48px, calc((100% - 1144px) / 2));
+  }
+}
