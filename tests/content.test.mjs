@@ -8,6 +8,7 @@ import {
   SERVING_PAIRS,
   buildMenuSections,
   displayName,
+  featuredPhoto,
   sectionItems,
 } from "../src/content/menu-layout.ts";
 
@@ -120,7 +121,7 @@ test("menu layout places big cards, signature, and add-ons", () => {
     big.map((card) => card.big.side),
     ["left", "right", "left", "left", "right"],
   );
-  assert.ok(big.slice(0, 3).every((card) => card.big.cup));
+  assert.ok(big.every((card) => card.big && !("cup" in card.big)));
   // Kartu besar pertama, lalu menu signature memimpin ubin kecil.
   assert.equal(kopi.cards[0].key, "kopi-dingin-americano");
   assert.equal(kopi.cards[1].key, featuredIds[0]);
@@ -128,6 +129,22 @@ test("menu layout places big cards, signature, and add-ons", () => {
   assert.deepEqual(
     kopi.addOns.map((addOn) => addOn.price),
     [7000, 3500, 10000],
+  );
+});
+
+test("featured photo keeps signature.webp for Palm Sugar", () => {
+  const palm = items.find(
+    (item) => item.id === "kopi-dingin-palm-sugar-coffee-latte",
+  );
+  const americano = items.find((item) => item.id === "kopi-dingin-americano");
+  assert.equal(
+    palm.photo.src,
+    "/images/menu/palm-sugar-coffee-latte-dingin.webp",
+  );
+  assert.equal(featuredPhoto(palm).src, "/images/menu/signature.webp");
+  assert.equal(
+    featuredPhoto(americano).src,
+    "/images/menu/americano-dingin.webp",
   );
 });
 

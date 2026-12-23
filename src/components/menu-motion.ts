@@ -5,9 +5,11 @@ import { waveLayers } from "./menu-waves";
 
 const PAPER_FROM = [242, 236, 226];
 const PAPER_TO = [237, 222, 198];
-/** Lama `data-in` dipertahankan; lebih panjang dari animasi masuk terlama. */
-const REVEAL_MS = 2200;
-const REVEAL_STEP_MS = 70;
+const REVEAL_DURATION_MS = 600;
+const REVEAL_STEP_MS = 50;
+const REVEAL_MAX_DELAY_MS = 200;
+const REVEAL_DISTANCE = 16;
+const REVEAL_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -113,26 +115,49 @@ export function startMenuMotion(root: HTMLElement): () => void {
   );
   waves.forEach((wave) => waveWatch.observe(wave.svg));
 
-  // Muncul saat piksel pertama masuk layar; hanya untuk elemen yang awalnya di
-  // bawah lipatan, supaya isi layar pertama tidak berkedip.
-  const timers = new Set<number>();
-  const reveal = new IntersectionObserver((entries) => {
-    let order = 0;
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const el = entry.target as HTMLElement;
-      el.style.setProperty("--d", `${Math.min(order++, 5) * REVEAL_STEP_MS}ms`);
-      el.dataset.in = "";
-      reveal.unobserve(el);
-      const timer = window.setTimeout(() => {
-        timers.delete(timer);
-        delete el.dataset.in;
-      }, REVEAL_MS);
-      timers.add(timer);
-    }
-  });
+  // Reveal sekali per elemen: mulai 10% sebelum masuk layar, lalu `data-in`
+  // dipertahankan permanen supaya animasi tidak terulang saat scroll naik turun.
+  // Keadaan awal (opacity 0, translateY 16px) dipasang CSS sebelum paint.
+  const revealAnimations = new Set<Animation>();
+  const reveal = new IntersectionObserver(
+    (entries) => {
+      const targets = entries
+        .filter((entry) => entry.isIntersecting)
+        .map((entry) => entry.target as HTMLElement)
+        .sort((a, b) => {
+          const rectA = a.getBoundingClientRect();
+          const rectB = b.getBoundingClientRect();
+          return rectA.top - rectB.top || rectA.left - rectB.left;
+        });
+      targets.forEach((el, index) => {
+        reveal.unobserve(el);
+        if (el.hasAttribute("data-in")) return;
+        el.dataset.in = "";
+        if (typeof el.animate !== "function") return;
+        const animation = el.animate(
+          [
+            { opacity: 0, transform: `translateY(${REVEAL_DISTANCE}px)` },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          {
+            duration: REVEAL_DURATION_MS,
+            delay: Math.min(index * REVEAL_STEP_MS, REVEAL_MAX_DELAY_MS),
+            easing: REVEAL_EASE,
+            fill: "both",
+          },
+        );
+        revealAnimations.add(animation);
+        const settle = () => {
+          if (!revealAnimations.delete(animation)) return;
+          animation.cancel();
+        };
+        animation.finished.then(settle, settle);
+      });
+    },
+    { rootMargin: "0px 0px 10% 0px" },
+  );
   for (const el of all("[data-menu-reveal]"))
-    if (el.getBoundingClientRect().top > window.innerHeight) reveal.observe(el);
+    if (!el.hasAttribute("data-in")) reveal.observe(el);
 
   let pageHeight = root.offsetHeight;
   const pageWatch =
@@ -216,16 +241,17 @@ export function startMenuMotion(root: HTMLElement): () => void {
     nearby.disconnect();
     waveWatch.disconnect();
     reveal.disconnect();
+    revealAnimations.forEach((animation) => animation.cancel());
+    revealAnimations.clear();
     pageWatch?.disconnect();
-    timers.forEach((timer) => window.clearTimeout(timer));
-    // Kembali ke keadaan diam yang ditulis CSS.
+    // Kembali ke keadaan diam yang ditulis CSS. `data-in` sengaja tidak
+    // dihapus agar elemen yang sudah tampil tidak beranimasi ulang.
     root.style.removeProperty("--paper-rgb");
     daylight?.style.removeProperty("--P");
     daylight?.style.removeProperty("--lo");
     giant?.style.removeProperty("--gx");
     fills.forEach((el) => el.style.removeProperty("--p"));
     all("[data-menu-par]").forEach((el) => el.style.removeProperty("--py"));
-    all("[data-in]").forEach((el) => delete el.dataset.in);
   });
   return stop;
 }

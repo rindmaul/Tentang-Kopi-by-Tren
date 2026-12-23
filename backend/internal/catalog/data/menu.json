@@ -14,8 +14,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 0
+          "src": "/images/menu/americano-dingin.webp"
         }
       },
       {
@@ -29,8 +28,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 1
+          "src": "/images/menu/cafe-latte-dingin.webp"
         }
       },
       {
@@ -44,8 +42,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 2
+          "src": "/images/menu/cappuccino-dingin.webp"
         }
       },
       {
@@ -59,8 +56,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 3
+          "src": "/images/menu/dolce-latte-dingin.webp"
         }
       },
       {
@@ -74,8 +70,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 4
+          "src": "/images/menu/affogato-dingin.webp"
         }
       },
       {
@@ -89,8 +84,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 5
+          "src": "/images/menu/hazelnut-latte-dingin.webp"
         }
       },
       {
@@ -104,8 +98,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 6
+          "src": "/images/menu/caramel-latte-dingin.webp"
         }
       },
       {
@@ -119,8 +112,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 7
+          "src": "/images/menu/coconut-latte-dingin.webp"
         }
       },
       {
@@ -134,8 +126,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 8
+          "src": "/images/menu/vanilla-latte-dingin.webp"
         }
       },
       {
@@ -149,8 +140,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/flavors.webp",
-          "tile": 0
+          "src": "/images/menu/tiramisu-latte-dingin.webp"
         }
       },
       {
@@ -164,8 +154,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/flavors.webp",
-          "tile": 1
+          "src": "/images/menu/pandan-latte-dingin.webp"
         }
       },
       {
@@ -179,8 +168,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/flavors.webp",
-          "tile": 2
+          "src": "/images/menu/coconut-sugar-latte-dingin.webp"
         }
       },
       {
@@ -194,8 +182,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/flavors.webp",
-          "tile": 3
+          "src": "/images/menu/mochaccino-dingin.webp"
         }
       },
       {
@@ -209,7 +196,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/signature.webp"
+          "src": "/images/menu/palm-sugar-coffee-latte-dingin.webp"
         }
       },
       {
@@ -223,8 +210,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/iced.webp",
-          "tile": 0
+          "src": "/images/menu/ice-avocado-coffee-latte-dingin.webp"
         }
       },
       {
@@ -238,8 +224,7 @@
         ],
         "categoryId": "kopi-dingin",
         "photo": {
-          "src": "/images/menu/flavors.webp",
-          "tile": 0
+          "src": "/images/menu/ice-coffee-matcha-latte-dingin.webp"
         }
       }
     ],
@@ -507,8 +492,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 0
+          "src": "/images/menu/orange-squash-dingin.webp"
         }
       },
       {
@@ -522,8 +506,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 1
+          "src": "/images/menu/strawberry-squash-dingin.webp"
         }
       },
       {
@@ -537,8 +520,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 2
+          "src": "/images/menu/melon-squash-dingin.webp"
         }
       },
       {
@@ -552,8 +534,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 3
+          "src": "/images/menu/lychee-squash-dingin.webp"
         }
       },
       {
@@ -567,8 +548,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 4
+          "src": "/images/menu/cocopandan-squash-dingin.webp"
         }
       },
       {
@@ -582,8 +562,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 5
+          "src": "/images/menu/iced-tea-dingin.webp"
         }
       },
       {
@@ -597,8 +576,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 6
+          "src": "/images/menu/orange-juice-dingin.webp"
         }
       },
       {
@@ -612,8 +590,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 7
+          "src": "/images/menu/ice-chocolate-dingin.webp"
         }
       },
       {
@@ -627,8 +604,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/non-coffee.webp",
-          "tile": 8
+          "src": "/images/menu/ice-red-velvet-latte-dingin.webp"
         }
       },
       {
@@ -642,8 +618,7 @@
         ],
         "categoryId": "non-kopi",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 0
+          "src": "/images/menu/ice-green-matcha-latte-dingin.webp"
         }
       }
     ],
@@ -663,8 +638,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 0
+          "src": "/images/menu/indomie-varian-telur.webp"
         }
       },
       {
@@ -677,8 +651,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 1
+          "src": "/images/menu/indomie-varian.webp"
         }
       },
       {
@@ -691,8 +664,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 1
+          "src": "/images/menu/double-indomie-varian.webp"
         }
       },
       {
@@ -705,8 +677,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 0
+          "src": "/images/menu/double-indomie-varian-telur.webp"
         }
       },
       {
@@ -719,8 +690,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 2
+          "src": "/images/menu/nasi-goreng-jowo.webp"
         }
       },
       {
@@ -733,8 +703,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 2
+          "src": "/images/menu/nasi-goreng-kecombrang.webp"
         }
       },
       {
@@ -747,8 +716,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 3
+          "src": "/images/menu/nasi-ayam-penut.webp"
         }
       },
       {
@@ -761,8 +729,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 4
+          "src": "/images/menu/nasi-ayam-lombok-ijo.webp"
         }
       },
       {
@@ -775,8 +742,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 5
+          "src": "/images/menu/nasi-ayam-pedas.webp"
         }
       },
       {
@@ -789,8 +755,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 6
+          "src": "/images/menu/chicken-katsu.webp"
         }
       },
       {
@@ -803,8 +768,7 @@
         ],
         "categoryId": "makanan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 3
+          "src": "/images/menu/bakso-tulang-rangu.webp"
         }
       }
     ],
@@ -824,8 +788,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 7
+          "src": "/images/menu/french-fries.webp"
         }
       },
       {
@@ -838,8 +801,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 8
+          "src": "/images/menu/fried-sausage.webp"
         }
       },
       {
@@ -852,8 +814,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/food.webp",
-          "tile": 8
+          "src": "/images/menu/paket-fried-sausage.webp"
         }
       },
       {
@@ -866,8 +827,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 1
+          "src": "/images/menu/chicken-wings.webp"
         }
       },
       {
@@ -880,8 +840,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 2
+          "src": "/images/menu/platter.webp"
         }
       },
       {
@@ -894,8 +853,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 3
+          "src": "/images/menu/dimsum.webp"
         }
       },
       {
@@ -908,8 +866,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 4
+          "src": "/images/menu/varian-pastry.webp"
         }
       },
       {
@@ -922,8 +879,7 @@
         ],
         "categoryId": "camilan",
         "photo": {
-          "src": "/images/menu/snacks.webp",
-          "tile": 5
+          "src": "/images/menu/pisang-goreng-krispi.webp"
         }
       }
     ],

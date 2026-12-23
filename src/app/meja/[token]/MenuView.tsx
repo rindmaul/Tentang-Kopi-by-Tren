@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { MenuPhotoImage } from "@/components/MenuPhoto";
 import { rupiah } from "@/content/format";
+import { featuredPhoto } from "@/content/menu-layout";
 import type { TableInfo, TableOrder } from "@/lib/api-types";
 import {
   cartCount,
@@ -179,6 +180,9 @@ export function MenuView({
   }
 
   const count = cartCount(cart.lines);
+  const signaturePhoto = signature
+    ? featuredPhoto(signature.options[0].item)
+    : undefined;
 
   return (
     <>
@@ -235,9 +239,9 @@ export function MenuView({
             onClick={() => pick(signature)}
           >
             <span className={s.signaturePhoto}>
-              {signature.options[0].item.photo && (
+              {signaturePhoto && (
                 <MenuPhotoImage
-                  photo={signature.options[0].item.photo}
+                  photo={signaturePhoto}
                   alt=""
                   atlasSizes="1600px"
                   singleSizes="(max-width: 560px) 100vw, 560px"
