@@ -19,6 +19,7 @@ import { HeroStage } from "@/components/HeroStage";
 import { Panels } from "@/components/Panels";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { OnlineOrder } from "@/components/OnlineOrder";
 
 const moments = [
   {
@@ -154,6 +155,7 @@ export default async function Home() {
           )}
         </section>
       </ScrollReveal>
+      <OnlineOrder />
       <ScrollReveal threshold={0} rootMargin="0px 0px -15% 0px">
         <section
           id="space"
