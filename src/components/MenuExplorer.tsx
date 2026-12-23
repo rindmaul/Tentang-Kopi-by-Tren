@@ -337,6 +337,8 @@ function SectionShell({
   side?: ReactNode;
   children: ReactNode;
 }) {
+  const hasDescription = section.description.length > 0;
+  const hasSide = Boolean(side);
   return (
     <section
       id={section.id}
@@ -353,10 +355,12 @@ function SectionShell({
           <h2 id={`h-${section.id}`} className={s.fillword} data-menu-fill="">
             {section.label}
           </h2>
-          <div className={s.catSide} data-menu-reveal="">
-            <p>{section.description}</p>
-            {side}
-          </div>
+          {(hasDescription || hasSide) && (
+            <div className={s.catSide} data-menu-reveal="">
+              {hasDescription && <p>{section.description}</p>}
+              {side}
+            </div>
+          )}
         </div>
         {children}
       </div>
@@ -483,7 +487,6 @@ function ServeToggle({
 function DrinkTile({ card, hidden }: { card: DrinkCard; hidden: boolean }) {
   const first = soleItem(card);
   const { big } = card;
-  const cup = big?.cup;
   const both = card.iced && card.hot;
   // Jangkar sajian hangat: tautan ke id item hangat tetap mengarah ke kartu ini.
   const hotAnchor = both && (
@@ -499,12 +502,7 @@ function DrinkTile({ card, hidden }: { card: DrinkCard; hidden: boolean }) {
     return (
       <li
         id={first.id}
-        className={cx(
-          s.tile,
-          s.big,
-          big.side === "right" && s.right,
-          cup && s.hasCup,
-        )}
+        className={cx(s.tile, s.big, big.side === "right" && s.right)}
         data-menu-card={card.key}
         data-menu-item={first.id}
         data-serving={card.iced ? "iced" : "hot"}
@@ -519,31 +517,9 @@ function DrinkTile({ card, hidden }: { card: DrinkCard; hidden: boolean }) {
           <Descriptions card={card} />
         </div>
         <div className={s.media} data-menu-media="">
-          {cup ? (
-            <>
-              <Image
-                className={s.cup}
-                src={cup.src}
-                width={cup.width}
-                height={cup.height}
-                alt={`Ilustrasi penyajian ${first.name}`}
-                sizes="(min-width: 900px) 330px, 280px"
-              />
-              {card.hot && (
-                <div className={s.frame}>
-                  <div className={s.lay}>
-                    <div className={s.sq}>
-                      <Photo item={card.hot} sizes={BIG} />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className={s.frame}>
-              <Layers card={card} sizes={BIG} />
-            </div>
-          )}
+          <div className={s.frame}>
+            <Layers card={card} sizes={BIG} />
+          </div>
         </div>
         <div className={s.bigFoot}>
           <CardPrice card={card} />

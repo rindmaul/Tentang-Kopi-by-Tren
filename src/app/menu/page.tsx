@@ -9,7 +9,7 @@ import { MenuWave } from "@/components/MenuWave";
 import { WAVE_PHASE } from "@/components/menu-waves";
 import { menuPrice, spokenPrice } from "@/content/format";
 import { findMenuItems, getMenu } from "@/content/menu";
-import { buildMenuSections } from "@/content/menu-layout";
+import { buildMenuSections, featuredPhoto } from "@/content/menu-layout";
 import { getSite } from "@/content/site";
 import s from "./menu.module.css";
 
@@ -24,6 +24,7 @@ export default async function MenuPage() {
   const categories = menuResult.data?.categories ?? [];
   const featuredIds = siteResult.data?.featuredIds ?? [];
   const [featured] = findMenuItems(categories, featuredIds.slice(0, 1));
+  const featuredImage = featured ? featuredPhoto(featured) : undefined;
   const sections = buildMenuSections(categories, featuredIds);
 
   return (
@@ -60,10 +61,6 @@ export default async function MenuPage() {
               <br />
               <em>segala suasana hari.</em>
             </h1>
-            <p className={s.heroIntro}>
-              Dari espresso yang tegas sampai latte yang manis dan lembut. Pilih
-              minumanmu, lalu pilih mau dingin atau hangat.
-            </p>
           </div>
           {featured && (
             <section
@@ -71,9 +68,9 @@ export default async function MenuPage() {
               aria-labelledby="featured-menu-title"
             >
               <div className={s.featuredImg}>
-                {featured.photo && (
+                {featuredImage && (
                   <Image
-                    src={featured.photo.src}
+                    src={featuredImage.src}
                     alt={`Ilustrasi penyajian ${featured.name}`}
                     fill
                     loading="eager"

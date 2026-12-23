@@ -1,10 +1,8 @@
 // Tata letak halaman /menu: mengubah kategori dari API menjadi section tampilan.
 // Murni (tanpa impor runtime) supaya bisa dipakai server, client, dan test Node.
-import type { MenuCategory, MenuItem } from "./types";
+import type { MenuCategory, MenuItem, MenuPhoto } from "./types";
 
 export type Serving = "iced" | "hot";
-
-export type CupImage = { src: string; width: number; height: number };
 
 export type DrinkCard = {
   /** Kunci stabil untuk DOM dan React: id item pertama pada kartu. */
@@ -14,7 +12,7 @@ export type DrinkCard = {
   iced?: MenuItem;
   hot?: MenuItem;
   signature: boolean;
-  big?: { side: "left" | "right"; cup?: CupImage };
+  big?: { side: "left" | "right" };
   search: string;
 };
 
@@ -72,29 +70,30 @@ export const SERVING_PAIRS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /**
- * Kartu besar di mosaik, sesuai urutan tampil. `cup` adalah foto cangkir tanpa
- * latar untuk sajian dingin (trio yang sama dengan CoffeeFlavors di beranda).
+ * Kartu besar di mosaik, sesuai urutan tampil. Semua sajian dingin memakai
+ * bingkai persegi dari foto menu; tidak ada lagi foto cangkir cutout.
  */
-export const BIG_CARDS: ReadonlyArray<{ id: string; cup?: CupImage }> = [
-  {
-    id: "kopi-dingin-americano",
-    cup: { src: "/images/menu/cup-americano.webp", width: 627, height: 1100 },
-  },
-  {
-    id: "kopi-dingin-caramel-latte",
-    cup: {
-      src: "/images/menu/cup-caramel-latte.webp",
-      width: 609,
-      height: 1100,
-    },
-  },
-  {
-    id: "kopi-dingin-cafe-latte",
-    cup: { src: "/images/menu/cup-cafe-latte.webp", width: 659, height: 1100 },
-  },
+export const BIG_CARDS: ReadonlyArray<{ id: string }> = [
+  { id: "kopi-dingin-americano" },
+  { id: "kopi-dingin-caramel-latte" },
+  { id: "kopi-dingin-cafe-latte" },
   { id: "non-kopi-ice-chocolate" },
   { id: "non-kopi-ice-green-matcha-latte" },
 ];
+
+/**
+ * Foto featured hero tetap memakai signature.webp, meskipun foto item Palm
+ * Sugar di grid sudah memakai foto menu yang baru dari backend.
+ */
+const FEATURED_PHOTO_OVERRIDES: Readonly<Record<string, MenuPhoto>> = {
+  "kopi-dingin-palm-sugar-coffee-latte": {
+    src: "/images/menu/signature.webp",
+  },
+};
+
+export function featuredPhoto(item: MenuItem): MenuPhoto | undefined {
+  return FEATURED_PHOTO_OVERRIDES[item.id] ?? item.photo;
+}
 
 /** Tambahan yang ditawarkan di akhir section Kopi; harga dibaca dari katalog. */
 const ADD_ONS: ReadonlyArray<{ id: string; label: string }> = [
@@ -130,15 +129,12 @@ const listed = (items: MenuItem[], ...keywords: string[]): ListedItem[] =>
 
 /** Kartu besar disisipkan tiap empat ubin kecil, bergantian kiri dan kanan. */
 function mosaic(cards: DrinkCard[]): DrinkCard[] {
-  const big = BIG_CARDS.flatMap(({ id, cup }) => {
+  const big = BIG_CARDS.flatMap(({ id }) => {
     const card = cards.find((entry) => entry.key === id);
-    return card ? [{ card, cup }] : [];
-  }).map(({ card, cup }, index): DrinkCard => ({
+    return card ? [card] : [];
+  }).map((card, index): DrinkCard => ({
     ...card,
-    big: {
-      side: index % 2 ? "right" : "left",
-      ...(cup && card.iced ? { cup } : {}),
-    },
+    big: { side: index % 2 ? "right" : "left" },
   }));
   const small = cards.filter(
     (card) => !big.some((entry) => entry.key === card.key),
@@ -219,12 +215,14 @@ export function buildMenuSections(
     hotOnly.filter(isNonCoffee),
     "minuman",
   );
+  // Caption section di halaman /menu: tiga caption kategori dari katalog
+  // disembunyikan di tampilan, data backend tetap utuh.
   const sections: MenuSection[] = [
     {
       id: "kopi",
       kind: "tiles",
       label: "Kopi",
-      description: "Dingin atau hangat, satu kartu untuk dua sajian.",
+      description: "",
       count: coffee.length,
       cards: coffee,
       zone: true,
@@ -238,7 +236,7 @@ export function buildMenuSections(
       id: "non-kopi",
       kind: "tiles",
       label: category("non-kopi")?.label ?? "Non Coffee",
-      description: category("non-kopi")?.description ?? "",
+      description: "",
       count: nonCoffee.length,
       cards: nonCoffee,
       zone: false,
@@ -249,7 +247,7 @@ export function buildMenuSections(
       id: "makanan",
       kind: "list",
       label: category("makanan")?.label ?? "Makanan",
-      description: category("makanan")?.description ?? "",
+      description: "",
       count: itemsOf("makanan").length,
       items: listed(itemsOf("makanan"), "makan"),
       flip: false,
@@ -259,7 +257,7 @@ export function buildMenuSections(
       id: "camilan",
       kind: "list",
       label: category("camilan")?.label ?? "Snacks",
-      description: category("camilan")?.description ?? "",
+      description: "",
       count: itemsOf("camilan").length,
       items: listed(itemsOf("camilan"), "camilan"),
       flip: true,

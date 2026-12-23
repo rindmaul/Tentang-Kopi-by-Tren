@@ -181,10 +181,6 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
-.heroIntro {
-  max-width: 400px;
-  color: var(--secondary);
-}
 .featured {
   display: grid;
   margin-top: 40px;
@@ -818,66 +814,13 @@
   overflow: hidden;
   border-radius: 10px;
   background: #e8dbca;
-  box-shadow:
-    0 0 0 6px var(--card),
-    0 28px 44px -20px #3a241780;
+  box-shadow: 0 28px 44px -20px #3a241780;
   translate: calc(-50% + var(--mx, 0) * -8px) calc(var(--my, 0) * -6px);
   transition:
     translate 500ms ease-out,
     opacity 450ms ease,
     scale 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
     visibility 0s;
-}
-.cup {
-  position: absolute;
-  right: 1%;
-  bottom: calc(-1 * (var(--pad) + 74px));
-  width: auto;
-  max-width: none;
-  height: calc(100% + var(--pad) + 74px);
-  transform-origin: 50% 90%;
-  filter: drop-shadow(0 22px 18px #3a24174d);
-  translate: calc(var(--mx, 0) * -14px)
-    calc(var(--py, 0px) * 2 + var(--my, 0) * -9px);
-  transition:
-    translate 500ms ease-out,
-    opacity 400ms ease,
-    rotate 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    scale 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    visibility 0s;
-}
-/* Kartu bercangkir: dingin = foto cangkir, hangat = foto berbingkai. */
-.hasCup .frame {
-  opacity: 0;
-  scale: 0.9;
-  visibility: hidden;
-  transition:
-    translate 500ms ease-out,
-    opacity 450ms ease,
-    scale 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    visibility 0s linear 450ms;
-}
-.hasCup:has(.optHot:checked) .frame {
-  opacity: 1;
-  scale: 1;
-  visibility: visible;
-  transition:
-    translate 500ms ease-out,
-    opacity 450ms ease,
-    scale 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    visibility 0s;
-}
-.hasCup:has(.optHot:checked) .cup {
-  opacity: 0;
-  rotate: 5deg;
-  translate: 0 16%;
-  visibility: hidden;
-  transition:
-    translate 500ms ease-out,
-    opacity 400ms ease,
-    rotate 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    scale 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    visibility 0s linear 400ms;
 }
 .bigFoot {
   position: relative;
@@ -1258,47 +1201,21 @@
   .tile:hover .sq {
     scale: 1.05;
   }
-  .hasCup:not(:has(.optHot:checked)):hover .cup {
-    rotate: -2.5deg;
-    scale: 1.04;
-  }
 }
-/* Gerak masuk: keadaan diam selalu terlihat; `data-in` dipasang menu-motion.ts
-   saat elemen pertama kali masuk layar lalu dilepas lagi setelah animasi usai. */
+/* Gerak masuk: keadaan awal disembunyikan sebelum paint; menu-motion.ts
+   menganimasikan sekali saat elemen 10% sebelum masuk layar lalu menandai
+   `data-in` permanen. Tanpa JavaScript atau reduced motion semua tetap terlihat. */
 @media (prefers-reduced-motion: no-preference) {
+  :global(html.js) .tile[data-menu-reveal]:not([data-in]),
+  :global(html.js) .row[data-menu-reveal]:not([data-in]),
+  :global(html.js) .extras li[data-menu-reveal]:not([data-in]),
+  :global(html.js) .catSide[data-menu-reveal]:not([data-in]),
+  :global(html.js) .addons[data-menu-reveal]:not([data-in]) {
+    opacity: 0;
+    transform: translateY(16px);
+  }
   .daylight {
     animation: sway 17s ease-in-out infinite alternate;
-  }
-  .tile[data-in] .ph,
-  .big[data-in] {
-    animation: wipe 950ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: var(--d, 0ms);
-  }
-  .tile[data-in] .sq {
-    animation: settle 1300ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: var(--d, 0ms);
-  }
-  .tile[data-in] .meta,
-  .tile[data-in] > .descs,
-  .big[data-in] .bigHead,
-  .big[data-in] .bigFoot {
-    animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: calc(var(--d, 0ms) + 180ms);
-  }
-  .big[data-in] .cup {
-    animation: cupin 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    animation-delay: calc(var(--d, 0ms) + 240ms);
-  }
-  .big[data-in]:not(.hasCup) .frame {
-    animation: framein 1000ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: calc(var(--d, 0ms) + 200ms);
-  }
-  .row[data-in],
-  .extras li[data-in],
-  .catSide[data-in],
-  .addons[data-in] {
-    animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: var(--d, 0ms);
   }
   @keyframes sway {
     from {
@@ -1308,52 +1225,6 @@
     to {
       translate: 1.2% 0.7%;
       rotate: 0.6deg;
-    }
-  }
-  @keyframes wipe {
-    from {
-      clip-path: inset(100% 0 0 0);
-    }
-    to {
-      clip-path: inset(0 0 0 0);
-    }
-  }
-  @keyframes settle {
-    from {
-      scale: 1.22;
-    }
-    to {
-      scale: 1;
-    }
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes cupin {
-    from {
-      opacity: 0;
-      translate: 0 20%;
-    }
-    to {
-      opacity: 1;
-      translate: 0 0;
-    }
-  }
-  @keyframes framein {
-    from {
-      opacity: 0;
-      scale: 0.92;
-    }
-    to {
-      opacity: 1;
-      scale: 1;
     }
   }
 }

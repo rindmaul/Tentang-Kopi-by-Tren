@@ -9,6 +9,7 @@ import { MenuPhoto } from "@/components/MenuPhoto";
 import { ContentNotice } from "@/components/ContentNotice";
 import { rupiah } from "@/content/format";
 import { findMenuItems, getMenu } from "@/content/menu";
+import { featuredPhoto } from "@/content/menu-layout";
 import { getSite } from "@/content/site";
 import s from "./landing.module.css";
 import { TrenProduct } from "@/components/TrenProduct";
@@ -49,6 +50,7 @@ export default async function Home() {
   const featuredReady = !!site && featured.length === site.featuredIds.length;
   const featuredMenu = featured.map((item, i) => ({
     ...item,
+    photo: featuredPhoto(item),
     tag:
       i === 0
         ? `Signature · ${categories.find((category) => category.id === item.categoryId)?.label ?? ""}`
