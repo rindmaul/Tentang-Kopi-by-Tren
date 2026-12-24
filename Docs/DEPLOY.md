@@ -64,7 +64,7 @@ docker compose logs -f --tail=50 api worker proxy
 
 Smoke memeriksa health, menu, site, sesi tamu, ketersediaan, halaman login
 staf, penolakan webhook tanpa tanda tangan, 401 admin, dan 404 `/metrics`
-publik. Pada mode mock, webhook mengembalikan 503 dan smoke memberi peringatan;
+publik. Pada mode mock, endpoint webhook tidak terdaftar (404) dan smoke memberi peringatan;
 deployment sandbox dengan kredensial DOKU **wajib** menghasilkan 401.
 
 ## Backup dan restore

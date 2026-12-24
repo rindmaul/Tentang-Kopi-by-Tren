@@ -7,9 +7,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
- && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
- && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
- && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/admin ./cmd/admin
+  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
+  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
+  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/admin ./cmd/admin \
+  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seed ./cmd/seed
 
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata \
@@ -18,6 +19,9 @@ COPY --from=build /out/api /usr/local/bin/api
 COPY --from=build /out/worker /usr/local/bin/worker
 COPY --from=build /out/migrate /usr/local/bin/migrate
 COPY --from=build /out/admin /usr/local/bin/admin
+COPY --from=build /out/seed /usr/local/bin/seed
 USER 10001
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/api"]
+# CMD, bukan ENTRYPOINT: compose memilih binary lewat `command` (api, worker,
+# migrate, seed), dan `docker compose run api admin ...` harus bisa menggantinya.
+CMD ["/usr/local/bin/api"]

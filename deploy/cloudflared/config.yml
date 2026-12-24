@@ -1,0 +1,21 @@
+# Contoh tunnel yang dikelola lokal (locally-managed).
+#
+# Mode token (disarankan) TIDAK memakai file ini: cloudflared cukup dijalankan
+# dengan TUNNEL_TOKEN dari deploy/.env. Gunakan file ini hanya bila memilih
+# tunnel yang dikelola CLI:
+#
+#   cloudflared tunnel login
+#   cloudflared tunnel create kopi-sandbox
+#   cloudflared tunnel route dns kopi-sandbox sandbox.example.id
+#
+# Lalu jalankan compose dengan override docker-compose.tunnel-local.yml.
+# Ganti <TUNNEL-ID> dan hostname di bawah.
+
+tunnel: kopi-sandbox
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+metrics: 127.0.0.1:20241
+
+ingress:
+  - hostname: sandbox.example.id
+    service: http://proxy:80
+  - service: http_status:404

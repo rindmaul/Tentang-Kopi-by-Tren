@@ -2,6 +2,12 @@ node_modules/
 .next/
 .git/
 .env*
-backend/
+# backend/ sengaja tidak dikecualikan: src/content/reservation-data.ts
+# mengimpor JSON katalog dari backend/internal/catalog/data. Hanya artefak
+# lokal/rahasia backend yang dikecualikan.
+backend/.env*
+backend/bin/
+backend/api
 tests/
 Docs/
+deploy/
