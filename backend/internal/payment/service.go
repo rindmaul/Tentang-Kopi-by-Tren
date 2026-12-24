@@ -1,9 +1,9 @@
-// Package payment memproses pembayaran QRIS: membuat QR lewat worker,
-// menelan notifikasi DOKU ke inbox, menerapkan bukti pembayaran, rekonsiliasi,
-// dan kedaluwarsa reservasi.
+// Package payment memproses pembayaran QRIS via DOKU Checkout: membuat
+// halaman pembayaran lewat worker, menelan notifikasi DOKU ke inbox, menerapkan
+// bukti pembayaran, rekonsiliasi, dan kedaluwarsa reservasi.
 //
 // Aturan yang dijaga:
-//   - hanya bukti terverifikasi yang boleh menghasilkan status paid;
+//   - hanya bukti sukses terverifikasi yang boleh menghasilkan status paid;
 //   - hanya transaksi konfirmasi ini yang boleh menghasilkan confirmed;
 //   - bukti yang datang setelah klaim dilepas menjadi payment_review;
 //   - kegagalan/notifikasi lama tidak boleh menimpa pembayaran yang sudah sah.
@@ -12,25 +12,29 @@ package payment
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/tentang-kopi/backend/internal/qris"
+	"github.com/tentang-kopi/backend/internal/doku"
 )
 
 // Provider adalah nama penyedia di tabel webhook_inbox.
 const Provider = "doku"
 
-// Gateway adalah bagian adapter QRIS yang dipakai service.
+// Gateway adalah adapter DOKU Checkout yang dipakai service.
+//
+// CreateCheckout menerima body JSON yang sudah disusun dan ditandatangani
+// dengan Request-Id yang sama; CheckStatus memakai invoice number.
 type Gateway interface {
-	BuildGenerateRequest(req qris.GenerateRequest) ([]byte, error)
-	GenerateWithBody(ctx context.Context, body []byte, externalRequestID string) (qris.GenerateResult, error)
-	Query(ctx context.Context, req qris.QueryRequest) (qris.QueryResult, error)
+	CreateCheckout(ctx context.Context, requestID string, body []byte) (*doku.CheckoutResult, error)
+	CheckStatus(ctx context.Context, invoiceNo string) (*doku.StatusResponse, error)
 }
 
 // Error yang bisa dipetakan handler HTTP.
@@ -52,11 +56,18 @@ const (
 type Service struct {
 	Pool           *pgxpool.Pool
 	Gateway        Gateway
-	Verifier       *qris.Verifier
+	Verifier       *NotificationVerifier
 	ClientID       string
 	Clock          func() time.Time
 	GraceMinutes   int
 	PaymentMinutes int
+	ReturnURL      string
+	// NotificationURL adalah URL absolut webhook yang dikirim lewat
+	// additional_info.override_notification_url.
+	NotificationURL string
+	// Mock dipakai hanya oleh gateway mock development. Pada mode itu URL
+	// Checkout sengaja tidak dibuat dan validasi URL DOKU dilewati.
+	Mock bool
 }
 
 func (s *Service) now() time.Time {
@@ -73,7 +84,7 @@ func (s *Service) grace() time.Duration {
 	return time.Duration(s.GraceMinutes) * time.Minute
 }
 
-// Generate membuat QR untuk satu payment attempt.
+// Generate membuat halaman DOKU Checkout untuk satu payment attempt.
 //
 // Urutan disengaja: status dan body persis disimpan dan di-commit SEBELUM
 // panggilan jaringan, sehingga worker yang crash bisa dibedakan dari worker
@@ -84,11 +95,14 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 	}
 
 	type attemptRow struct {
-		merchantRef string
-		amount      int64
-		status      string
-		deadline    time.Time
-		resStatus   string
+		merchantRef   string
+		amount        int64
+		status        string
+		deadline      time.Time
+		resStatus     string
+		customerName  string
+		customerEmail string
+		customerPhone string
 	}
 	var a attemptRow
 	tx, err := s.Pool.Begin(ctx)
@@ -98,12 +112,14 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	err = tx.QueryRow(ctx, `
-		SELECT a.merchant_reference, a.amount, a.status, r.payment_deadline, r.status
+		SELECT a.merchant_reference, a.amount, a.status, r.payment_deadline, r.status,
+		       r.customer_name, r.customer_email, r.customer_phone
 		FROM payment_attempts a
 		JOIN reservations r ON r.id = a.reservation_id
 		WHERE a.id = $1::uuid
 		FOR UPDATE OF a, r`, attemptID).
-		Scan(&a.merchantRef, &a.amount, &a.status, &a.deadline, &a.resStatus)
+		Scan(&a.merchantRef, &a.amount, &a.status, &a.deadline, &a.resStatus,
+			&a.customerName, &a.customerEmail, &a.customerPhone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -118,7 +134,7 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 		// jalur normal
 	case "creating":
 		// Worker sebelumnya mencatat mulai lalu mati. Panggilan ke DOKU mungkin
-		// sudah terjadi, jadi jangan membuat invoice kedua: anggap unknown.
+		// sudah terjadi, jadi jangan membuat order kedua: anggap unknown.
 		if _, err := tx.Exec(ctx, `
 			UPDATE payment_attempts SET status = 'unknown', updated_at = now()
 			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
@@ -129,17 +145,38 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 		return nil
 	}
 
-	externalID := numericRequestID()
-	body, err := s.Gateway.BuildGenerateRequest(qris.GenerateRequest{
-		PartnerReferenceNo: a.merchantRef,
-		ExternalRequestID:  externalID,
-		Amount:             qris.Amount{Value: a.amount, Currency: "IDR"},
-		ValidityPeriod:     time.Until(a.deadline),
-	})
+	// DOKU Checkout menerima due date dalam menit dan tidak boleh sudah lewat.
+	minutes := int(math.Ceil(a.deadline.Sub(s.now()).Minutes()))
+	if minutes < 1 {
+		minutes = 1
+	}
+	req := doku.CheckoutRequest{
+		Order: doku.CheckoutOrder{
+			Order:             doku.Order{InvoiceNumber: a.merchantRef, Amount: a.amount},
+			Currency:          "IDR",
+			CallbackURL:       s.ReturnURL,
+			CallbackURLCancel: s.ReturnURL,
+			CallbackURLResult: s.ReturnURL,
+		},
+		Payment: doku.CheckoutPayment{
+			DueDate: minutes,
+			Methods: []string{"QRIS"},
+		},
+		Customer: &doku.Customer{
+			Name:  a.customerName,
+			Email: a.customerEmail,
+			Phone: a.customerPhone,
+		},
+		AdditionalInfo: doku.CheckoutAdditionalInfo{
+			OverrideNotificationURL: s.NotificationURL,
+		},
+	}
+	body, err := json.Marshal(req)
 	if err != nil {
-		return fmt.Errorf("susun permintaan QR: %w", err)
+		return fmt.Errorf("susun permintaan Checkout: %w", err)
 	}
 
+	externalID := doku.NewRequestId()
 	tag, err := tx.Exec(ctx, `
 		UPDATE payment_attempts
 		SET status = 'creating', external_request_id = $2, request_body = $3,
@@ -155,39 +192,96 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 		return fmt.Errorf("commit creating: %w", err)
 	}
 
-	res, err := s.Gateway.GenerateWithBody(ctx, body, externalID)
+	res, err := s.Gateway.CreateCheckout(ctx, externalID, body)
 	if err != nil {
-		return s.recordGenerationFailure(ctx, attemptID, err)
+		return s.recordCheckoutFailure(ctx, attemptID, err)
+	}
+	if res == nil || (!s.Mock && res.Payment.URL == "") {
+		return s.recordCheckoutFailure(ctx, attemptID, errors.New("respons Checkout tidak memuat payment.url"))
 	}
 
-	expires := res.ExpiresAt
-	if expires.After(a.deadline) {
-		expires = a.deadline
+	expires := a.deadline
+	if t, ok := res.Payment.ExpiresAt(); ok && t.Before(expires) {
+		expires = t
 	}
 	if _, err := s.Pool.Exec(ctx, `
 		UPDATE payment_attempts
-		SET status = 'pending', provider_reference = $2, qr_content = $3, expires_at = $4,
-		    updated_at = now()
+		SET status = 'pending', provider_reference = NULLIF($2, ''), checkout_url = NULLIF($3, ''),
+		    expires_at = $4, payment_product = 'doku_checkout_qris', updated_at = now()
 		WHERE id = $1::uuid AND status = 'creating'`,
-		attemptID, res.ProviderReference, res.QRContent, expires); err != nil {
-		return fmt.Errorf("simpan QR: %w", err)
+		attemptID, res.Payment.TokenID, res.Payment.URL, expires); err != nil {
+		return fmt.Errorf("simpan Checkout: %w", err)
 	}
 	return nil
 }
 
-// recordGenerationFailure menangani kegagalan setelah status creating tercatat.
-func (s *Service) recordGenerationFailure(ctx context.Context, attemptID string, callErr error) error {
-	if errors.Is(callErr, qris.ErrToken) {
-		// Gagal sebelum generate: aman diulang, kembalikan ke antrean.
+// checkoutFailureKind mengklasifikasikan kegagalan setelah status creating.
+//
+// "retry"   : masalah auth/konfigurasi; jangan buat pelanggan gagal, biarkan
+//
+//	worker mengulang setelah operator memperbaiki konfigurasi.
+//
+// "terminal": DOKU menolak request secara definitif.
+// "unknown" : hasil ambigu (timeout, 5xx, 409, respons invalid); jangan pernah
+//
+//	membuat order kedua.
+func checkoutFailureKind(err error) string {
+	var de *doku.Error
+	if errors.As(err, &de) {
+		switch de.StatusCode {
+		case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+			return "retry"
+		case http.StatusBadRequest, http.StatusUnprocessableEntity:
+			return "terminal"
+		}
+	}
+	return "unknown"
+}
+
+// recordCheckoutFailure menangani kegagalan setelah status creating tercatat.
+func (s *Service) recordCheckoutFailure(ctx context.Context, attemptID string, callErr error) error {
+	switch checkoutFailureKind(callErr) {
+	case "retry":
 		if _, err := s.Pool.Exec(ctx, `
-			UPDATE payment_attempts SET status = 'queued', updated_at = now()
+			UPDATE payment_attempts
+			SET status = 'queued', external_request_id = NULL, request_body = NULL,
+			    attempt_started_at = NULL, updated_at = now()
 			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
 			return fmt.Errorf("kembalikan ke queued: %w", err)
 		}
 		return callErr
-	}
-	if errors.Is(callErr, qris.ErrAmbiguous) || errors.Is(callErr, qris.ErrInvalidResponse) {
-		// Jangan pernah minta QR kedua untuk hasil yang ambigu.
+	case "terminal":
+		// Penolakan definitif: reservasi gagal bayar dan klaim dilepas.
+		tx, err := s.Pool.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("transaksi gagal bayar: %w", err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts SET status = 'failed', updated_at = now()
+			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
+			return fmt.Errorf("tandai failed: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE reservations SET status = 'payment_failed', updated_at = now()
+			WHERE id = (SELECT reservation_id FROM payment_attempts WHERE id = $1::uuid)
+			  AND status = 'awaiting_payment'`, attemptID); err != nil {
+			return fmt.Errorf("tandai reservasi gagal: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE resource_claims SET active = false, released_at = now()
+			WHERE reservation_id = (SELECT reservation_id FROM payment_attempts WHERE id = $1::uuid)
+			  AND active`, attemptID); err != nil {
+			return fmt.Errorf("lepas klaim: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO audit_log (actor, action, entity_type, entity_id, reason)
+			VALUES ('system', 'payment_generation_failed', 'payment_attempt', $1, $2)`,
+			attemptID, truncateErr(callErr)); err != nil {
+			return fmt.Errorf("audit gagal bayar: %w", err)
+		}
+		return tx.Commit(ctx)
+	default:
 		if _, err := s.Pool.Exec(ctx, `
 			UPDATE payment_attempts SET status = 'unknown', updated_at = now()
 			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
@@ -195,37 +289,6 @@ func (s *Service) recordGenerationFailure(ctx context.Context, attemptID string,
 		}
 		return nil
 	}
-
-	// Penolakan definitif: reservasi gagal bayar dan klaim dilepas.
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("transaksi gagal bayar: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE payment_attempts SET status = 'failed', updated_at = now()
-		WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
-		return fmt.Errorf("tandai failed: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE reservations SET status = 'payment_failed', updated_at = now()
-		WHERE id = (SELECT reservation_id FROM payment_attempts WHERE id = $1::uuid)
-		  AND status = 'awaiting_payment'`, attemptID); err != nil {
-		return fmt.Errorf("tandai reservasi gagal: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE resource_claims SET active = false, released_at = now()
-		WHERE reservation_id = (SELECT reservation_id FROM payment_attempts WHERE id = $1::uuid)
-		  AND active`, attemptID); err != nil {
-		return fmt.Errorf("lepas klaim: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO audit_log (actor, action, entity_type, entity_id, reason)
-		VALUES ('system', 'payment_generation_failed', 'payment_attempt', $1, $2)`, attemptID, truncateErr(callErr)); err != nil {
-		return fmt.Errorf("audit gagal bayar: %w", err)
-	}
-	return tx.Commit(ctx)
 }
 
 // Ingest menerima notifikasi DOKU mentah, memverifikasinya, dan menyimpannya.

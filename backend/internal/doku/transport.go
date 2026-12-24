@@ -17,6 +17,17 @@ import (
 // respons dikembalikan ke caller, context sudah dibatalkan dan reader-nya
 // gagal dengan "context canceled".
 func (c *Client) do(ctx context.Context, method, target string, body []byte) ([]byte, error) {
+	return c.doWithRequestID(ctx, method, target, body, NewRequestId())
+}
+
+// doWithRequestID sama dengan do, tetapi Request-Id ditentukan pemanggil.
+//
+// Checkout memakai Request-Id yang sudah disimpan bersama request body agar
+// retry/korelasi dapat ditelusuri. Request-Id kosong akan dibuat baru.
+func (c *Client) doWithRequestID(ctx context.Context, method, target string, body []byte, requestID string) ([]byte, error) {
+	if requestID == "" {
+		requestID = NewRequestId()
+	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+target, bytes.NewReader(body))
@@ -26,7 +37,7 @@ func (c *Client) do(ctx context.Context, method, target string, body []byte) ([]
 	// Header non-SNAP tidak berawalan X-. DOKU menolak request yang memakai
 	// X-Timestamp dan X-Request-Id.
 	req.Header.Set("Request-Timestamp", time.Now().UTC().Format(time.RFC3339))
-	req.Header.Set("Request-Id", NewRequestId())
+	req.Header.Set("Request-Id", requestID)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

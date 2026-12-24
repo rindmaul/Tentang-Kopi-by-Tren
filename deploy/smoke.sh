@@ -26,12 +26,12 @@ TOMORROW="$(date -d '+1 day' +%F 2>/dev/null || date -v+1d +%F)"
 curl -sS --max-time 20 "$BASE/admin/login" | grep -q "Login staf" || fail "konten login staf"
 WEBHOOK="$(code -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/v1/payments/doku/notification")"
 if [ "$WEBHOOK" != "401" ]; then
-	if [ "$PAYMENT_MODE" = "sandbox" ]; then
+	if [ "$PAYMENT_MODE" = "sandbox" ] || [ "$PAYMENT_MODE" = "production" ]; then
 		fail "webhook harus menolak tanpa tanda tangan (dapat $WEBHOOK)"
 	fi
 	if [ "$WEBHOOK" = "404" ] || [ "$WEBHOOK" = "503" ]; then
 		# Mode mock/disabled tidak mendaftarkan route verifier DOKU (404) atau
-		# mengembalikan 503. Deployment dengan PAYMENT_MODE=sandbox wajib 401.
+		# mengembalikan 503. Deployment dengan PAYMENT_MODE=sandbox/production wajib 401.
 		echo "PERINGATAN: adapter DOKU nonaktif ($WEBHOOK); verifikasi 401 belum berlaku"
 	else
 		fail "webhook harus menolak tanpa tanda tangan (dapat $WEBHOOK)"

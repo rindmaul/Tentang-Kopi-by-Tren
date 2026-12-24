@@ -1,9 +1,6 @@
 package config
 
 import (
-	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -135,39 +132,33 @@ func (c Config) validatePayment() error {
 	switch c.Payment.Mode {
 	case PaymentModeMock:
 		return nil
-	case PaymentModeSandbox:
+	case PaymentModeSandbox, PaymentModeProduction:
 	default:
-		return fmt.Errorf("PAYMENT_MODE harus mock atau sandbox (dapat %q)", c.Payment.Mode)
+		return fmt.Errorf("PAYMENT_MODE harus mock, sandbox, atau production (dapat %q)", c.Payment.Mode)
 	}
 
-	missing := make([]string, 0, 5)
+	missing := make([]string, 0, 2)
 	for _, f := range []struct{ name, value string }{
 		{"DOKU_CLIENT_ID", c.Doku.ClientID},
 		{"DOKU_SECRET_KEY", c.Doku.SecretKey},
-		{"DOKU_MERCHANT_ID", c.Doku.MerchantID},
-		{"DOKU_TERMINAL_ID", c.Doku.TerminalID},
-		{"DOKU_PRIVATE_KEY", c.Doku.PrivateKey},
 	} {
 		if strings.TrimSpace(f.value) == "" {
 			missing = append(missing, f.name)
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("PAYMENT_MODE=sandbox butuh %s", strings.Join(missing, ", "))
+		return fmt.Errorf("PAYMENT_MODE=%s butuh %s", c.Payment.Mode, strings.Join(missing, ", "))
 	}
 
-	// Rilis ini hanya boleh memakai sandbox. Menolak produksi secara eksplisit
-	// mencegah transaksi nyata tidak sengaja.
-	if c.Doku.BaseURL != SandboxBaseURL {
-		return fmt.Errorf("DOKU_BASE_URL harus %s; endpoint lain (termasuk produksi) ditolak pada rilis ini (dapat %q)", SandboxBaseURL, c.Doku.BaseURL)
+	wantBase := SandboxBaseURL
+	if c.Payment.Mode == PaymentModeProduction {
+		if c.Env != EnvProduction {
+			return errors.New("PAYMENT_MODE=production hanya boleh dengan APP_ENV=production")
+		}
+		wantBase = ProductionBaseURL
 	}
-
-	if _, err := parseRSAPrivateKey(c.Doku.PrivateKey); err != nil {
-		return fmt.Errorf("DOKU_PRIVATE_KEY tidak valid: %w", err)
-	}
-
-	if len(c.Doku.PostalCode) != 5 || strings.Trim(c.Doku.PostalCode, "0123456789") != "" {
-		return fmt.Errorf("DOKU_POSTAL_CODE wajib 5 digit (dapat %q)", c.Doku.PostalCode)
+	if c.Doku.BaseURL != wantBase {
+		return fmt.Errorf("DOKU_BASE_URL harus %s untuk PAYMENT_MODE=%s (dapat %q)", wantBase, c.Payment.Mode, c.Doku.BaseURL)
 	}
 	if c.Doku.SignatureSep != "newline" && c.Doku.SignatureSep != "concat" {
 		return fmt.Errorf("DOKU_SIGNATURE_SEPARATOR harus newline atau concat (dapat %q)", c.Doku.SignatureSep)
@@ -225,7 +216,7 @@ func (c Config) validateURLs() []error {
 	}
 
 	pub := check("PUBLIC_BASE_URL", c.PublicBaseURL)
-	check("PAYMENT_RETURN_URL", c.PaymentReturnURL)
+	ret := check("PAYMENT_RETURN_URL", c.PaymentReturnURL)
 
 	if c.Env == EnvProduction {
 		if c.PublicBaseURL == "" {
@@ -234,37 +225,16 @@ func (c Config) validateURLs() []error {
 			errs = append(errs, errors.New("PUBLIC_BASE_URL harus https pada APP_ENV=production"))
 		}
 	}
+	if c.PaymentEnabled() {
+		if c.PublicBaseURL == "" {
+			errs = append(errs, errors.New("PUBLIC_BASE_URL wajib diisi saat pembayaran aktif"))
+		}
+		if c.PaymentReturnURL == "" {
+			errs = append(errs, errors.New("PAYMENT_RETURN_URL wajib diisi saat pembayaran aktif"))
+		}
+		if c.Payment.Mode == PaymentModeProduction && ret != nil && ret.Scheme != "https" {
+			errs = append(errs, errors.New("PAYMENT_RETURN_URL harus https pada PAYMENT_MODE=production"))
+		}
+	}
 	return errs
 }
-
-// parseRSAPrivateKey memakai PKCS#8 atau PKCS#1 dan menolak kunci yang terlalu
-// pendek untuk RSA-SHA256 DOKU.
-func parseRSAPrivateKey(raw string) (*rsa.PrivateKey, error) {
-	block, _ := pem.Decode([]byte(raw))
-	if block == nil {
-		return nil, errors.New("bukan PEM yang valid")
-	}
-	if key, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
-		rsaKey, ok := key.(*rsa.PrivateKey)
-		if !ok {
-			return nil, errors.New("kunci bukan RSA")
-		}
-		return rsaKey, checkRSAKey(rsaKey)
-	}
-	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	if err != nil {
-		return nil, errors.New("tidak bisa dibaca sebagai PKCS#8 atau PKCS#1")
-	}
-	return key, checkRSAKey(key)
-}
-
-func checkRSAKey(key *rsa.PrivateKey) error {
-	if key.N.BitLen() < 2048 {
-		return fmt.Errorf("kunci RSA minimal 2048 bit (dapat %d)", key.N.BitLen())
-	}
-	return nil
-}
-
-// ParseRSAPrivateKey mem-parsing ulang kunci yang sudah divalidasi Load.
-// Dipakai wiring adapter DOKU; nilai mentahnya boleh disimpan di Config.
-func ParseRSAPrivateKey(raw string) (*rsa.PrivateKey, error) { return parseRSAPrivateKey(raw) }

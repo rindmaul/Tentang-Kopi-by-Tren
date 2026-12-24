@@ -40,11 +40,11 @@ var (
 
 // PaymentState adalah status pembayaran yang boleh dilihat tamu.
 type PaymentState struct {
-	Status    string
-	QRContent string
-	ExpiresAt time.Time
-	PaidAt    *time.Time
-	AttemptID string
+	Status      string
+	CheckoutURL string
+	ExpiresAt   time.Time
+	PaidAt      *time.Time
+	AttemptID   string
 }
 
 // Reservation adalah reservasi lengkap seperti yang dibaca klien.

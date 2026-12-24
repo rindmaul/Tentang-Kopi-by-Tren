@@ -2,7 +2,6 @@ package payment
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/tentang-kopi/backend/internal/qris"
+	"github.com/tentang-kopi/backend/internal/doku"
 )
 
 // evidence adalah satu observasi keuangan yang sudah dinormalisasi.
@@ -20,7 +19,6 @@ type evidence struct {
 	Invoice     string
 	Amount      int64
 	Success     bool
-	Failure     bool
 	StatusText  string
 	PaidAt      *time.Time
 	ProviderRef string
@@ -87,6 +85,10 @@ func (s *Service) quarantine(ctx context.Context, tx pgx.Tx, inboxID string, cau
 // applyEvidence adalah satu-satunya tempat status finansial berubah.
 //
 // Dipanggil dengan reservation dan payment attempt sudah dikunci FOR UPDATE.
+// Hanya bukti sukses yang boleh mengubah status finansial. Status non-sukses
+// (PENDING, EXPIRED, FAILED, REFUNDED) sudah dicatat sebagai payment_event,
+// tetapi tidak melepas klaim atau mengonfirmasi reservasi; expiry tetap
+// ditangani sweeper ExpireDue.
 func (s *Service) applyEvidence(ctx context.Context, tx pgx.Tx, ev evidence, requestID string) error {
 	var (
 		attemptID     string
@@ -115,8 +117,6 @@ func (s *Service) applyEvidence(ctx context.Context, tx pgx.Tx, ev evidence, req
 	statusForEvent := ev.StatusText
 	if ev.Success {
 		statusForEvent = "paid"
-	} else if ev.Failure && attemptStatus != "paid" {
-		statusForEvent = "failed"
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO payment_events (payment_attempt_id, source, status, amount, provider_reference, payload)
@@ -125,41 +125,30 @@ func (s *Service) applyEvidence(ctx context.Context, tx pgx.Tx, ev evidence, req
 		return fmt.Errorf("simpan payment event: %w", err)
 	}
 
-	switch {
-	case ev.Success:
-		if attemptStatus == "paid" {
-			return nil // duplikat sukses: jangan kirim tiket/imel lagi
-		}
-		if ev.Amount != attemptAmount {
-			return s.markReview(ctx, tx, reservationID, resStatus, "nominal pembayaran tidak cocok", requestID)
-		}
-		if resStatus != "awaiting_payment" {
-			return s.markReview(ctx, tx, reservationID, resStatus, "pembayaran masuk setelah reservasi tidak aktif", requestID)
-		}
-		var claimActive bool
-		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM resource_claims WHERE reservation_id = $1::uuid AND active)`,
-			reservationID).Scan(&claimActive); err != nil {
-			return fmt.Errorf("cek klaim: %w", err)
-		}
-		if !claimActive || s.now().After(deadline.Add(s.grace())) {
-			return s.markReview(ctx, tx, reservationID, resStatus, "pembayaran masuk setelah tenggang klaim", requestID)
-		}
-		return s.confirm(ctx, tx, attemptID, reservationID, ev, version, requestID)
-
-	case ev.Failure:
-		if attemptStatus == "paid" {
-			return nil // kegagalan tidak boleh menimpa pembayaran sah
-		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE payment_attempts SET status = 'failed', updated_at = now()
-			WHERE id = $1::uuid AND status IN ('queued', 'creating', 'pending', 'unknown')`,
-			attemptID); err != nil {
-			return fmt.Errorf("tandai gagal: %w", err)
-		}
+	if !ev.Success {
+		// Status non-sukses hanya bukti observasi. Jangan pernah menandai paid
+		// atau mengubah status pembayaran dari sini.
 		return nil
 	}
-	return nil // status provider yang belum dikenal: dicatat, state tidak diubah
+	if attemptStatus == "paid" {
+		return nil // duplikat sukses: jangan kirim tiket/imel lagi
+	}
+	if ev.Amount != attemptAmount {
+		return s.markReview(ctx, tx, reservationID, resStatus, "nominal pembayaran tidak cocok", requestID)
+	}
+	if resStatus != "awaiting_payment" {
+		return s.markReview(ctx, tx, reservationID, resStatus, "pembayaran masuk setelah reservasi tidak aktif", requestID)
+	}
+	var claimActive bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM resource_claims WHERE reservation_id = $1::uuid AND active)`,
+		reservationID).Scan(&claimActive); err != nil {
+		return fmt.Errorf("cek klaim: %w", err)
+	}
+	if !claimActive || s.now().After(deadline.Add(s.grace())) {
+		return s.markReview(ctx, tx, reservationID, resStatus, "pembayaran masuk setelah tenggang klaim", requestID)
+	}
+	return s.confirm(ctx, tx, attemptID, reservationID, ev, version, requestID)
 }
 
 func (s *Service) confirm(ctx context.Context, tx pgx.Tx, attemptID, reservationID string, ev evidence, version int, requestID string) error {
@@ -243,20 +232,19 @@ func (s *Service) markReview(ctx context.Context, tx pgx.Tx, reservationID, resS
 	return nil
 }
 
-// Reconcile menanyakan status ke DOKU untuk attempt yang masih terbuka.
+// Reconcile menanyakan status order Checkout ke DOKU untuk attempt terbuka.
 func (s *Service) Reconcile(ctx context.Context, attemptID string) error {
 	if s.Gateway == nil {
 		return errors.New("payment: gateway pembayaran tidak aktif")
 	}
 	var (
 		status      string
-		providerRef string
 		merchantRef string
 	)
 	err := s.Pool.QueryRow(ctx, `
-		SELECT status, COALESCE(provider_reference, ''), merchant_reference
+		SELECT status, merchant_reference
 		FROM payment_attempts WHERE id = $1::uuid`, attemptID).
-		Scan(&status, &providerRef, &merchantRef)
+		Scan(&status, &merchantRef)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -266,36 +254,21 @@ func (s *Service) Reconcile(ctx context.Context, attemptID string) error {
 	if status != "pending" && status != "unknown" {
 		return nil
 	}
-	if providerRef == "" {
-		// Belum ada referenceNo: hasil generate ambigu, serahkan ke staf.
-		return nil
-	}
 
-	res, err := s.Gateway.Query(ctx, qris.QueryRequest{
-		OriginalReferenceNo: providerRef,
-		PartnerReferenceNo:  merchantRef,
-		ExternalRequestID:   numericRequestID(),
-	})
+	res, err := s.Gateway.CheckStatus(ctx, merchantRef)
 	if err != nil {
+		var de *doku.Error
+		// Order belum dikenal DOKU (mis. attempt berstatus unknown dan order
+		// tidak pernah terbuat): bukan kegagalan permanen; coba lagi nanti.
+		if errors.As(err, &de) && de.StatusCode == 404 {
+			return nil
+		}
 		return err
 	}
-	return s.applyQueryResult(ctx, attemptID, res)
-}
-
-func (s *Service) applyQueryResult(ctx context.Context, attemptID string, res qris.QueryResult) error {
-	ev := evidence{
-		Source:      "query",
-		Amount:      res.Amount,
-		StatusText:  res.Status,
-		PaidAt:      res.PaidTime,
-		ProviderRef: res.ProviderReference,
-		Payload:     res.RawBody,
-	}
-	switch res.Status {
-	case "00":
-		ev.Success = true
-	case "03", "04", "05":
-		ev.Failure = true
+	raw, _ := json.Marshal(res)
+	ev, err := evidenceFromStatus("query", merchantRef, res, raw)
+	if err != nil {
+		return err
 	}
 
 	tx, err := s.Pool.Begin(ctx)
@@ -303,13 +276,6 @@ func (s *Service) applyQueryResult(ctx context.Context, attemptID string, res qr
 		return fmt.Errorf("mulai transaksi rekonsiliasi: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-
-	var invoice string
-	if err := tx.QueryRow(ctx, `
-		SELECT merchant_reference FROM payment_attempts WHERE id = $1::uuid`, attemptID).Scan(&invoice); err != nil {
-		return fmt.Errorf("baca invoice: %w", err)
-	}
-	ev.Invoice = invoice
 	if err := s.applyEvidence(ctx, tx, ev, ""); err != nil {
 		return err
 	}
@@ -454,51 +420,52 @@ func (s *Service) EnqueueDueReconciliations(ctx context.Context, limit int) (int
 	return queued, nil
 }
 
-// parseNotificationEvidence mengekstrak bukti dari payload notifikasi QRIS.
+// parseNotificationEvidence mengekstrak bukti dari payload notifikasi
+// DOKU Checkout (non-SNAP).
 func parseNotificationEvidence(raw []byte) (evidence, error) {
-	var payload struct {
-		Order struct {
-			InvoiceNumber string      `json:"invoice_number"`
-			Amount        json.Number `json:"amount"`
-		} `json:"order"`
-		Transaction struct {
-			Status string `json:"status"`
-			Date   string `json:"date"`
-		} `json:"transaction"`
-		Acquirer struct {
-			ID string `json:"id"`
-		} `json:"acquirer"`
-	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.UseNumber()
-	if err := dec.Decode(&payload); err != nil {
+	var payload doku.StatusResponse
+	if err := json.Unmarshal(raw, &payload); err != nil {
 		return evidence{}, fmt.Errorf("payload notifikasi tidak valid: %w", err)
 	}
-	if payload.Order.InvoiceNumber == "" {
-		return evidence{}, errors.New("payload notifikasi tanpa invoice")
+	return evidenceFromStatus("webhook", "", &payload, raw)
+}
+
+// evidenceFromStatus menormalkan respons Check Status atau notifikasi DOKU
+// Checkout. Hanya transaction.status=SUCCESS yang menjadi bukti sukses.
+func evidenceFromStatus(source, expectedInvoice string, res *doku.StatusResponse, raw []byte) (evidence, error) {
+	if res == nil {
+		return evidence{}, errors.New("respons status DOKU kosong")
+	}
+	invoice := res.Order.InvoiceNumber
+	if expectedInvoice != "" && invoice != "" && invoice != expectedInvoice {
+		return evidence{}, fmt.Errorf("invoice status DOKU tidak cocok: %q != %q", invoice, expectedInvoice)
+	}
+	if invoice == "" {
+		invoice = expectedInvoice
+	}
+	if invoice == "" {
+		return evidence{}, errors.New("status DOKU tanpa invoice")
+	}
+	statusText := strings.ToLower(res.Transaction.Status)
+	if statusText == "" {
+		statusText = strings.ToLower(res.Order.Status)
 	}
 	var paidAt *time.Time
-	if payload.Transaction.Date != "" {
-		if t, err := time.Parse(time.RFC3339, payload.Transaction.Date); err == nil {
+	if res.Transaction.Date != "" {
+		if t, err := time.Parse(time.RFC3339, res.Transaction.Date); err == nil {
 			paidAt = &t
 		}
 	}
-	ev := evidence{
-		Source:     "webhook",
-		Invoice:    payload.Order.InvoiceNumber,
-		StatusText: strings.ToLower(payload.Transaction.Status),
-		PaidAt:     paidAt,
-		Payload:    raw,
-	}
-	if payload.Order.Amount.String() != "" {
-		amount, err := qris.ParseAmount(payload.Order.Amount.String())
-		if err != nil {
-			return evidence{}, fmt.Errorf("nominal notifikasi tidak valid: %w", err)
-		}
-		ev.Amount = amount
-	}
-	ev.Success = strings.EqualFold(payload.Transaction.Status, "SUCCESS")
-	return ev, nil
+	return evidence{
+		Source:      source,
+		Invoice:     invoice,
+		Amount:      int64(res.Order.Amount),
+		Success:     strings.EqualFold(res.Transaction.Status, "SUCCESS"),
+		StatusText:  statusText,
+		PaidAt:      paidAt,
+		ProviderRef: res.Transaction.OriginalRequestID,
+		Payload:     raw,
+	}, nil
 }
 
 func truncateErr(err error) string {
@@ -510,19 +477,6 @@ func truncateErr(err error) string {
 		return s[:500]
 	}
 	return s
-}
-
-func numericRequestID() string {
-	const digits = "0123456789"
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return "9999999999999999"
-	}
-	out := make([]byte, len(buf))
-	for i, b := range buf {
-		out[i] = digits[int(b)%10]
-	}
-	return string(out)
 }
 
 // queueEmailJob mengantrekan pengiriman satu notifikasi. Dedupe memakai

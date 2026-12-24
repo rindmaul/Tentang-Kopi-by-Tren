@@ -16,9 +16,9 @@ import (
 
 	"github.com/tentang-kopi/backend/internal/catalog"
 	"github.com/tentang-kopi/backend/internal/config"
+	"github.com/tentang-kopi/backend/internal/doku"
 	"github.com/tentang-kopi/backend/internal/httpapi"
 	"github.com/tentang-kopi/backend/internal/payment"
-	"github.com/tentang-kopi/backend/internal/qris"
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/seed"
 	"github.com/tentang-kopi/backend/internal/session"
@@ -32,16 +32,15 @@ const (
 
 type stubGateway struct{}
 
-func (stubGateway) BuildGenerateRequest(req qris.GenerateRequest) ([]byte, error) {
-	return json.Marshal(map[string]any{"partnerReferenceNo": req.PartnerReferenceNo})
+func (stubGateway) CreateCheckout(ctx context.Context, requestID string, body []byte) (*doku.CheckoutResult, error) {
+	return &doku.CheckoutResult{Payment: doku.CheckoutPayment{
+		URL:     "https://staging.doku.com/checkout-link-v2/test",
+		TokenID: "REF",
+	}}, nil
 }
 
-func (stubGateway) GenerateWithBody(ctx context.Context, body []byte, id string) (qris.GenerateResult, error) {
-	return qris.GenerateResult{ProviderReference: "REF", QRContent: "QR"}, nil
-}
-
-func (stubGateway) Query(ctx context.Context, req qris.QueryRequest) (qris.QueryResult, error) {
-	return qris.QueryResult{Status: "00"}, nil
+func (stubGateway) CheckStatus(ctx context.Context, invoiceNo string) (*doku.StatusResponse, error) {
+	return &doku.StatusResponse{Transaction: doku.Transaction{Status: doku.DokuStatusSuccess}}, nil
 }
 
 func newPaymentHarness(t *testing.T) (*httptest.Server, *http.Client, *pgxpool.Pool) {
@@ -62,7 +61,8 @@ func newPaymentHarness(t *testing.T) (*httptest.Server, *http.Client, *pgxpool.P
 	resSvc.PaymentMinutes = 15
 	resSvc.GraceMinutes = 2
 
-	verifier, err := qris.NewVerifier(testClientID, testSecret, payment.NotificationPath)
+	dokuClient := doku.New(http.DefaultClient, "https://api-sandbox.doku.com", testClientID, testSecret, "newline")
+	verifier, err := payment.NewNotificationVerifier(dokuClient, payment.NotificationPath)
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
@@ -70,6 +70,7 @@ func newPaymentHarness(t *testing.T) (*httptest.Server, *http.Client, *pgxpool.P
 	paySvc := &payment.Service{
 		Pool: pool, Gateway: stubGateway{}, Verifier: verifier,
 		ClientID: testClientID, Clock: clockFn, GraceMinutes: 2, PaymentMinutes: 15,
+		ReturnURL: "https://kopi.test/meeting-room/reservasi", NotificationURL: "https://kopi.test" + payment.NotificationPath,
 	}
 
 	h := &httpapi.Handler{
@@ -98,7 +99,8 @@ func sendSignedNotification(t *testing.T, client *http.Client, srvURL, requestID
 	req.Header.Set("Client-Id", testClientID)
 	req.Header.Set("Request-Id", requestID)
 	req.Header.Set("Request-Timestamp", ts)
-	req.Header.Set("Signature", qris.SignNotification(testSecret, testClientID, requestID, ts, payment.NotificationPath, body))
+	dokuClient := doku.New(http.DefaultClient, "https://api-sandbox.doku.com", testClientID, testSecret, "newline")
+	req.Header.Set("Signature", dokuClient.Sign(requestID, ts, payment.NotificationPath, doku.Digest(body)))
 	res, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("kirim: %v", err)

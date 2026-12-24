@@ -176,19 +176,19 @@ func (s *PostgresStore) CreateReservation(ctx context.Context, params CreatePara
 		return Reservation{}, fmt.Errorf("tandai quote terpakai: %w", err)
 	}
 
-	// 7. Payment attempt antre untuk dibuatkan QR oleh worker.
+	// 7. Payment attempt antre untuk dibuatkan Checkout QRIS oleh worker.
 	var attemptID string
 	merchantRef := "PAY-" + params.Code
 	err = tx.QueryRow(ctx, `INSERT INTO payment_attempts
-			(reservation_id, merchant_reference, amount, status, expires_at)
-		VALUES ($1::uuid, $2, $3, 'queued', $4)
+			(reservation_id, merchant_reference, amount, status, expires_at, payment_product)
+		VALUES ($1::uuid, $2, $3, 'queued', $4, 'doku_checkout_qris')
 		RETURNING id::text`,
 		reservationID, merchantRef, params.Quote.Total, params.PaymentDeadline).Scan(&attemptID)
 	if err != nil {
 		return Reservation{}, fmt.Errorf("simpan payment attempt: %w", err)
 	}
 
-	// 8. Job QR generation (dedupe per attempt).
+	// 8. Job pembuatan Checkout QRIS (dedupe per attempt).
 	if _, err := tx.Exec(ctx, `INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
 		VALUES ('payment_generate', $1::uuid, $2, $3)`,
 		attemptID, "payment_generate:"+attemptID, params.Now); err != nil {
@@ -274,7 +274,7 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id stri
 		packageRaw  []byte
 		paymentID   *string
 		payStatus   *string
-		qrContent   *string
+		checkoutURL *string
 		payExpires  *time.Time
 		paidAt      *time.Time
 		emailStatus *string
@@ -284,7 +284,7 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id stri
 			r.customer_name, r.customer_email, r.customer_phone,
 			COALESCE(r.customer_organization, ''), COALESCE(r.notes, ''),
 			r.total, r.currency, r.version, r.package_snapshot,
-			p.id::text, p.status, p.qr_content, p.expires_at, p.paid_at,
+			p.id::text, p.status, p.checkout_url, p.expires_at, p.paid_at,
 			(SELECT n.status FROM notifications n
 			 WHERE n.reservation_id = r.id AND n.recipient_kind = 'customer'
 			 ORDER BY n.created_at DESC LIMIT 1)
@@ -296,7 +296,7 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id stri
 			&res.Customer.Name, &res.Customer.Email, &res.Customer.Phone,
 			&res.Customer.Organization, &res.Notes,
 			&res.Total, &res.Currency, &res.Version, &packageRaw,
-			&paymentID, &payStatus, &qrContent, &payExpires, &paidAt, &emailStatus)
+			&paymentID, &payStatus, &checkoutURL, &payExpires, &paidAt, &emailStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Reservation{}, ErrNotFound
 	}
@@ -309,8 +309,8 @@ func (s *PostgresStore) getReservationTx(ctx context.Context, q queryer, id stri
 	}
 	if payStatus != nil {
 		res.Payment.Status = *payStatus
-		if qrContent != nil {
-			res.Payment.QRContent = *qrContent
+		if checkoutURL != nil {
+			res.Payment.CheckoutURL = *checkoutURL
 		}
 		if payExpires != nil {
 			res.Payment.ExpiresAt = *payExpires

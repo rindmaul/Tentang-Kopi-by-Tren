@@ -99,7 +99,7 @@ func TestSesiKedaluwarsaIdleDanAbsolut(t *testing.T) {
 	pool := newPool(t)
 	createAdmin(t, pool, "staf@uji.id", "rahasia-staf-123")
 	svc := admin.New(pool)
-	now := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
+	now := time.Now().UTC()
 	svc.Clock = func() time.Time { return now }
 	svc.Limiter = nil
 

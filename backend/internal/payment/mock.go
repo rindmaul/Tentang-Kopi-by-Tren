@@ -7,14 +7,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tentang-kopi/backend/internal/qris"
+	"github.com/tentang-kopi/backend/internal/doku"
 )
 
-// MockGateway meniru DOKU untuk development lokal dan uji browser.
+// MockGateway meniru DOKU Checkout untuk development lokal dan uji browser.
 //
-// QR yang dihasilkan tidak bisa dipindai. Setelah ConfirmAfter, Query
-// melaporkan sukses sehingga alur konfirmasi bisa diuji tanpa akun DOKU.
-// Gateway ini tidak pernah didaftarkan di produksi.
+// URL Checkout sengaja tidak dibuat; UI hanya menampilkan status penyiapan dan
+// tombol Periksa status. Setelah ConfirmAfter, CheckStatus melaporkan sukses
+// sehingga alur konfirmasi dapat diuji tanpa akun DOKU. Gateway ini tidak
+// pernah didaftarkan di produksi.
 type MockGateway struct {
 	mu           sync.Mutex
 	created      map[string]mockPayment
@@ -43,66 +44,58 @@ func (m *MockGateway) clock() time.Time {
 	return time.Now()
 }
 
-// BuildGenerateRequest mengikuti bentuk body DOKU seperlunya.
-func (m *MockGateway) BuildGenerateRequest(req qris.GenerateRequest) ([]byte, error) {
-	body := map[string]any{
-		"partnerReferenceNo": req.PartnerReferenceNo,
-		"amount":             map[string]string{"value": qris.FormatAmount(req.Amount.Value), "currency": "IDR"},
-		"validityPeriod":     m.clock().Add(req.ValidityPeriod).Format(time.RFC3339),
-	}
-	return json.Marshal(body)
-}
-
-// GenerateWithBody membuat QR palsu yang stabil per request id.
-func (m *MockGateway) GenerateWithBody(ctx context.Context, body []byte, externalRequestID string) (qris.GenerateResult, error) {
+// CreateCheckout mencatat invoice dari body Checkout, tanpa membuat URL nyata.
+func (m *MockGateway) CreateCheckout(ctx context.Context, requestID string, body []byte) (*doku.CheckoutResult, error) {
 	var doc struct {
-		PartnerReferenceNo string `json:"partnerReferenceNo"`
-		Amount             struct {
-			Value string `json:"value"`
-		} `json:"amount"`
+		Order struct {
+			InvoiceNumber string      `json:"invoice_number"`
+			Amount        doku.Amount `json:"amount"`
+		} `json:"order"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return qris.GenerateResult{}, fmt.Errorf("mock: body tidak valid: %w", err)
+		return nil, fmt.Errorf("mock: body Checkout tidak valid: %w", err)
 	}
-	amount, err := qris.ParseAmount(doc.Amount.Value)
-	if err != nil {
-		return qris.GenerateResult{}, fmt.Errorf("mock: nominal: %w", err)
+	if doc.Order.InvoiceNumber == "" {
+		return nil, fmt.Errorf("mock: invoice kosong")
 	}
-	reference := "MOCK-" + externalRequestID
 	m.mu.Lock()
-	m.created[reference] = mockPayment{amount: amount, at: m.clock()}
+	m.created[doc.Order.InvoiceNumber] = mockPayment{amount: int64(doc.Order.Amount), at: m.clock()}
 	m.mu.Unlock()
-
-	return qris.GenerateResult{
-		ProviderReference:  reference,
-		PartnerReferenceNo: doc.PartnerReferenceNo,
-		QRContent:          "MOCK-QRIS|" + doc.PartnerReferenceNo + "|" + externalRequestID,
-		ExpiresAt:          m.clock().Add(15 * time.Minute),
-		ResponseCode:       "2004700",
-		RawBody:            []byte(`{"responseCode":"2004700","mock":true}`),
+	return &doku.CheckoutResult{
+		Order: doku.OrderStatus{
+			InvoiceNumber: doc.Order.InvoiceNumber,
+			Amount:        doc.Order.Amount,
+		},
 	}, nil
 }
 
-// Query melaporkan pending sebelum ConfirmAfter, lalu sukses.
-func (m *MockGateway) Query(ctx context.Context, req qris.QueryRequest) (qris.QueryResult, error) {
+// CheckStatus melaporkan pending sebelum ConfirmAfter, lalu sukses.
+func (m *MockGateway) CheckStatus(ctx context.Context, invoice string) (*doku.StatusResponse, error) {
 	m.mu.Lock()
-	payment, ok := m.created[req.OriginalReferenceNo]
+	payment, ok := m.created[invoice]
 	m.mu.Unlock()
 	if !ok {
-		return qris.QueryResult{Status: "01", StatusDescription: "Pending"}, nil
+		return nil, &doku.Error{StatusCode: 404, Message: "order mock tidak ditemukan"}
 	}
 	if m.clock().Before(payment.at.Add(m.ConfirmAfter)) {
-		return qris.QueryResult{
-			Status: "01", StatusDescription: "Pending",
-			Amount: payment.amount, ProviderReference: req.OriginalReferenceNo,
-			RawBody: []byte(`{"latestTransactionStatus":"01","mock":true}`),
+		return &doku.StatusResponse{
+			Order: doku.OrderStatus{
+				InvoiceNumber: invoice,
+				Amount:        doku.Amount(payment.amount),
+			},
+			Transaction: doku.Transaction{Status: doku.DokuStatusPending},
 		}, nil
 	}
 	paidAt := payment.at.Add(m.ConfirmAfter)
-	return qris.QueryResult{
-		Status: "00", StatusDescription: "Success",
-		Amount: payment.amount, PaidTime: &paidAt,
-		ProviderReference: req.OriginalReferenceNo,
-		RawBody:           []byte(`{"latestTransactionStatus":"00","mock":true}`),
+	return &doku.StatusResponse{
+		Order: doku.OrderStatus{
+			InvoiceNumber: invoice,
+			Amount:        doku.Amount(payment.amount),
+			Status:        "ORDER_GENERATED",
+		},
+		Transaction: doku.Transaction{
+			Status: doku.DokuStatusSuccess,
+			Date:   paidAt.UTC().Format(time.RFC3339),
+		},
 	}, nil
 }

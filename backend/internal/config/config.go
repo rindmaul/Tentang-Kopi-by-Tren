@@ -4,8 +4,8 @@
 // request pertama. Karena itu Load() memvalidasi seluruh nilai, termasuk format
 // kunci RSA DOKU dan skema DATABASE_URL.
 //
-// Tidak ada nilai default untuk kredensial. Mode pembayaran dibatasi mock atau
-// sandbox; rilis ini menolak endpoint DOKU produksi secara eksplisit.
+// Tidak ada nilai default untuk kredensial. Mode pembayaran mock, sandbox,
+// atau production; base URL DOKU harus cocok dengan mode yang dipilih.
 package config
 
 import (
@@ -26,8 +26,9 @@ const (
 
 // Mode pembayaran yang didukung rilis ini.
 const (
-	PaymentModeMock    = "mock"
-	PaymentModeSandbox = "sandbox"
+	PaymentModeMock       = "mock"
+	PaymentModeSandbox    = "sandbox"
+	PaymentModeProduction = "production"
 )
 
 // Penyedia email.
@@ -37,8 +38,11 @@ const (
 	EmailResend   = "resend"
 )
 
-// SandboxBaseURL adalah satu-satunya host DOKU yang boleh dipakai.
-const SandboxBaseURL = "https://api-sandbox.doku.com"
+// Host DOKU yang diizinkan untuk masing-masing mode pembayaran.
+const (
+	SandboxBaseURL    = "https://api-sandbox.doku.com"
+	ProductionBaseURL = "https://api.doku.com"
+)
 
 // Config adalah konfigurasi aplikasi yang sudah divalidasi.
 type Config struct {
@@ -92,16 +96,12 @@ type Payment struct {
 	Mode string
 }
 
-// Doku menyimpan kredensial dan endpoint DOKU.
+// Doku menyimpan kredensial dan endpoint DOKU Checkout non-SNAP.
 type Doku struct {
 	ClientID     string
 	SecretKey    string
-	MerchantID   string
-	TerminalID   string
-	PrivateKey   string
 	BaseURL      string
 	SignatureSep string
-	PostalCode   string
 	Timeout      time.Duration
 }
 
@@ -115,7 +115,9 @@ type Email struct {
 }
 
 // PaymentEnabled melaporkan apakah adapter DOKU nyata dipakai.
-func (c Config) PaymentEnabled() bool { return c.Payment.Mode == PaymentModeSandbox }
+func (c Config) PaymentEnabled() bool {
+	return c.Payment.Mode == PaymentModeSandbox || c.Payment.Mode == PaymentModeProduction
+}
 
 // IsProduction melaporkan apakah aplikasi berjalan di produksi.
 func (c Config) IsProduction() bool { return c.Env == EnvProduction }
@@ -153,12 +155,8 @@ func Load() (Config, error) {
 		Doku: Doku{
 			ClientID:     os.Getenv("DOKU_CLIENT_ID"),
 			SecretKey:    os.Getenv("DOKU_SECRET_KEY"),
-			MerchantID:   os.Getenv("DOKU_MERCHANT_ID"),
-			TerminalID:   os.Getenv("DOKU_TERMINAL_ID"),
-			PrivateKey:   unescapePEM(os.Getenv("DOKU_PRIVATE_KEY")),
 			BaseURL:      strings.TrimRight(env("DOKU_BASE_URL", SandboxBaseURL), "/"),
 			SignatureSep: env("DOKU_SIGNATURE_SEPARATOR", "newline"),
-			PostalCode:   os.Getenv("DOKU_POSTAL_CODE"),
 			Timeout:      time.Duration(envInt("DOKU_TIMEOUT_SECONDS", 10)) * time.Second,
 		},
 		Email: Email{
@@ -170,15 +168,6 @@ func Load() (Config, error) {
 		},
 	}
 	return c, c.validate()
-}
-
-// unescapePEM mengubah "\n" literal dari environment menjadi newline nyata,
-// supaya kunci RSA bisa disimpan dalam satu baris .env atau secret manager.
-func unescapePEM(v string) string {
-	if v == "" {
-		return ""
-	}
-	return strings.ReplaceAll(v, "\\n", "\n")
 }
 
 func env(key, fallback string) string {

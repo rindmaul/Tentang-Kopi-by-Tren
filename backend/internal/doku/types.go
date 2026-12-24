@@ -36,6 +36,7 @@ type VirtualAccountInfo struct {
 type Customer struct {
 	Name  string `json:"name,omitempty"`
 	Email string `json:"email,omitempty"`
+	Phone string `json:"phone,omitempty"`
 }
 
 // PaymentResponse adalah respons create payment code.

@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tentang-kopi/backend/internal/config"
-	"github.com/tentang-kopi/backend/internal/qris"
+	"github.com/tentang-kopi/backend/internal/doku"
 )
 
 // NotificationPath adalah path callback yang terdaftar di DOKU. Nilai ini juga
@@ -17,12 +17,11 @@ const NotificationPath = "/v1/payments/doku/notification"
 
 // NewFromConfig merakit service pembayaran dari konfigurasi.
 //
-// Mengembalikan (nil, nil) bila pembayaran berjalan dalam mode mock: tidak ada
-// adapter DOKU, sehingga route notifikasi juga tidak dipasang.
+// Mengembalikan (nil, nil) bila pembayaran berjalan dalam mode mock di
+// production: lebih baik pembayaran mati daripada menerima QR palsu. Di luar
+// production, mock tetap dipakai untuk development/test.
 func NewFromConfig(cfg config.Config, pool *pgxpool.Pool) (*Service, error) {
 	if cfg.Payment.Mode == config.PaymentModeMock {
-		// Mode mock hanya untuk lokal/test. Di produksi tidak ada gateway:
-		// lebih baik pembayaran mati daripada menerima QR palsu.
 		if cfg.IsProduction() {
 			return nil, nil
 		}
@@ -33,40 +32,48 @@ func NewFromConfig(cfg config.Config, pool *pgxpool.Pool) (*Service, error) {
 			Clock:          time.Now,
 			GraceMinutes:   cfg.Reservations.GraceMinutes,
 			PaymentMinutes: cfg.Reservations.PaymentMinutes,
+			ReturnURL:      cfg.PaymentReturnURL,
+			NotificationURL: func() string {
+				if cfg.PublicBaseURL == "" {
+					return ""
+				}
+				return cfg.PublicBaseURL + NotificationPath
+			}(),
+			Mock: true,
 		}, nil
 	}
 	if !cfg.PaymentEnabled() {
 		return nil, nil
 	}
-	key, err := config.ParseRSAPrivateKey(cfg.Doku.PrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("kunci privat DOKU: %w", err)
+
+	timeout := cfg.Doku.Timeout
+	if timeout <= 0 {
+		timeout = 20 * time.Second
 	}
-	client, err := qris.New(qris.Config{
-		ClientID:         cfg.Doku.ClientID,
-		SecretKey:        cfg.Doku.SecretKey,
-		MerchantID:       cfg.Doku.MerchantID,
-		TerminalID:       cfg.Doku.TerminalID,
-		BaseURL:          cfg.Doku.BaseURL,
-		NotificationPath: NotificationPath,
-		PostalCode:       cfg.Doku.PostalCode,
-		PrivateKey:       key,
-		HTTPClient:       &http.Client{Timeout: cfg.Doku.Timeout},
-	})
+	client := doku.New(
+		&http.Client{Timeout: timeout},
+		cfg.Doku.BaseURL,
+		cfg.Doku.ClientID,
+		cfg.Doku.SecretKey,
+		cfg.Doku.SignatureSep,
+	)
+	verifier, err := NewNotificationVerifier(client, NotificationPath)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("verifikator notifikasi DOKU: %w", err)
 	}
-	verifier, err := qris.NewVerifier(cfg.Doku.ClientID, cfg.Doku.SecretKey, NotificationPath)
-	if err != nil {
-		return nil, err
+	notificationURL := ""
+	if cfg.PublicBaseURL != "" {
+		notificationURL = cfg.PublicBaseURL + NotificationPath
 	}
 	return &Service{
-		Pool:           pool,
-		Gateway:        client,
-		Verifier:       verifier,
-		ClientID:       cfg.Doku.ClientID,
-		Clock:          time.Now,
-		GraceMinutes:   cfg.Reservations.GraceMinutes,
-		PaymentMinutes: cfg.Reservations.PaymentMinutes,
+		Pool:            pool,
+		Gateway:         client,
+		Verifier:        verifier,
+		ClientID:        cfg.Doku.ClientID,
+		Clock:           time.Now,
+		GraceMinutes:    cfg.Reservations.GraceMinutes,
+		PaymentMinutes:  cfg.Reservations.PaymentMinutes,
+		ReturnURL:       cfg.PaymentReturnURL,
+		NotificationURL: notificationURL,
 	}, nil
 }

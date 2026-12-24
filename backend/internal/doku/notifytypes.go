@@ -43,6 +43,9 @@ type ServiceID struct {
 type OrderStatus struct {
 	InvoiceNumber string `json:"invoice_number"`
 	Amount        Amount `json:"amount"`
+	// Status dan Date mulai dikirim pada respons/notifikasi Checkout.
+	Status string `json:"status,omitempty"`
+	Date   string `json:"date,omitempty"`
 }
 
 // Transaction adalah status transaksi terakhir beserta waktu completion.

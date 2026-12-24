@@ -2,10 +2,6 @@
 package config
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
 	"strings"
 	"testing"
 )
@@ -17,8 +13,7 @@ var envKeys = []string{
 	"ORDER_EXPIRY_HOUR", "DATABASE_URL", "DB_API_POOL_MAX", "DB_WORKER_POOL_MAX",
 	"DB_STATEMENT_TIMEOUT_MS", "RESERVATIONS_ENABLED", "PAYMENT_MINUTES",
 	"PAYMENT_GRACE_MINUTES", "PAYMENT_MODE", "DOKU_CLIENT_ID", "DOKU_SECRET_KEY",
-	"DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY", "DOKU_BASE_URL",
-	"DOKU_SIGNATURE_SEPARATOR", "DOKU_POSTAL_CODE", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
+	"DOKU_BASE_URL", "DOKU_SIGNATURE_SEPARATOR", "DOKU_TIMEOUT_SECONDS", "EMAIL_PROVIDER",
 	"EMAIL_FROM", "RESEND_API_KEY", "STAFF_EMAIL", "EMAIL_CAPTURE_DIR",
 	"TABLE_ORDERING_ENABLED", "ORDER_PAYMENT_MINUTES", "ORDER_CASHIER_TTL_MINUTES",
 	"ORDER_QRIS_PAYLOAD",
@@ -137,18 +132,10 @@ func TestPortValidation(t *testing.T) {
 // disebut namanya, bukan hanya "invalid config".
 func TestSandboxRequiresCompleteCredentials(t *testing.T) {
 	for _, missing := range []string{
-		"DOKU_CLIENT_ID", "DOKU_SECRET_KEY", "DOKU_MERCHANT_ID", "DOKU_TERMINAL_ID", "DOKU_PRIVATE_KEY",
+		"DOKU_CLIENT_ID", "DOKU_SECRET_KEY",
 	} {
 		t.Run(missing, func(t *testing.T) {
-			clearEnv(t)
-			t.Setenv("APP_ENV", "test")
-			t.Setenv("PAYMENT_MODE", "sandbox")
-			t.Setenv("DOKU_CLIENT_ID", "MCH-1")
-			t.Setenv("DOKU_SECRET_KEY", "secret")
-			t.Setenv("DOKU_MERCHANT_ID", "merchant")
-			t.Setenv("DOKU_TERMINAL_ID", "terminal")
-			t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
-			t.Setenv("DOKU_POSTAL_CODE", "15413")
+			setValidSandboxEnv(t)
 			t.Setenv(missing, "")
 
 			_, err := Load()
@@ -171,16 +158,9 @@ func TestSandboxRejectsProductionEndpoint(t *testing.T) {
 	}
 }
 
-// TestSandboxAcceptsValidKey juga memastikan kunci yang dikirim dengan "\n"
-// escaped (satu baris .env) tetap diterima.
-func TestSandboxAcceptsValidKey(t *testing.T) {
+func TestSandboxAcceptsValidConfig(t *testing.T) {
 	clearEnv(t)
 	setValidSandboxEnv(t)
-	escaped := strings.ReplaceAll(testKeyPEM(t), "\n", "\\n")
-	if !strings.Contains(escaped, "\\n") || strings.Count(escaped, "\n") != 0 {
-		t.Fatalf("setup test salah: %q", escaped)
-	}
-	t.Setenv("DOKU_PRIVATE_KEY", escaped)
 
 	c, err := Load()
 	if err != nil {
@@ -189,19 +169,71 @@ func TestSandboxAcceptsValidKey(t *testing.T) {
 	if !c.PaymentEnabled() {
 		t.Error("mode sandbox harus mengaktifkan pembayaran")
 	}
-	if !strings.Contains(c.Doku.PrivateKey, "BEGIN PRIVATE KEY") {
-		t.Error("kunci harus sudah di-unescape menjadi multiline")
+	if c.Doku.BaseURL != SandboxBaseURL {
+		t.Errorf("base url sandbox: %s", c.Doku.BaseURL)
+	}
+	if c.Doku.ClientID != "MCH-1" || c.Doku.SecretKey != "secret" {
+		t.Errorf("kredensial tidak terbaca: %+v", c.Doku)
 	}
 }
 
-func TestInvalidRSAKeyRejected(t *testing.T) {
+func TestPaymentModeRequiresURLs(t *testing.T) {
 	clearEnv(t)
 	setValidSandboxEnv(t)
-	t.Setenv("DOKU_PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----\nbukan-kunci\n-----END PRIVATE KEY-----")
+	t.Setenv("PUBLIC_BASE_URL", "")
+	t.Setenv("PAYMENT_RETURN_URL", "")
 
 	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "DOKU_PRIVATE_KEY") {
-		t.Fatalf("kunci rusak harus ditolak, dapat: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "PUBLIC_BASE_URL") || !strings.Contains(err.Error(), "PAYMENT_RETURN_URL") {
+		t.Fatalf("mode pembayaran harus mewajibkan URL publik dan return: %v", err)
+	}
+}
+
+func TestProductionPaymentMode(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/kopi")
+	t.Setenv("PUBLIC_BASE_URL", "https://kopi.test")
+	t.Setenv("PAYMENT_RETURN_URL", "https://kopi.test/meeting-room/reservasi")
+	t.Setenv("PAYMENT_MODE", "production")
+	t.Setenv("DOKU_CLIENT_ID", "MCH-PROD")
+	t.Setenv("DOKU_SECRET_KEY", "secret-prod")
+	t.Setenv("DOKU_BASE_URL", ProductionBaseURL)
+
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("load production: %v", err)
+	}
+	if !c.PaymentEnabled() {
+		t.Error("mode production harus mengaktifkan pembayaran")
+	}
+	if c.Doku.BaseURL != ProductionBaseURL {
+		t.Errorf("base url production: %s", c.Doku.BaseURL)
+	}
+}
+
+func TestProductionPaymentModeConstraints(t *testing.T) {
+	// production hanya boleh dengan APP_ENV production.
+	clearEnv(t)
+	setValidSandboxEnv(t)
+	t.Setenv("PAYMENT_MODE", "production")
+	t.Setenv("DOKU_BASE_URL", ProductionBaseURL)
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "APP_ENV=production") {
+		t.Fatalf("production di luar APP_ENV production harus ditolak: %v", err)
+	}
+
+	// production tidak boleh memakai endpoint sandbox.
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/kopi")
+	t.Setenv("PUBLIC_BASE_URL", "https://kopi.test")
+	t.Setenv("PAYMENT_RETURN_URL", "https://kopi.test/meeting-room/reservasi")
+	t.Setenv("PAYMENT_MODE", "production")
+	t.Setenv("DOKU_CLIENT_ID", "MCH-PROD")
+	t.Setenv("DOKU_SECRET_KEY", "secret-prod")
+	t.Setenv("DOKU_BASE_URL", SandboxBaseURL)
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DOKU_BASE_URL") {
+		t.Fatalf("base URL sandbox untuk production harus ditolak: %v", err)
 	}
 }
 
@@ -283,31 +315,8 @@ func setValidSandboxEnv(t *testing.T) {
 	t.Setenv("PAYMENT_MODE", "sandbox")
 	t.Setenv("DOKU_CLIENT_ID", "MCH-1")
 	t.Setenv("DOKU_SECRET_KEY", "secret")
-	t.Setenv("DOKU_MERCHANT_ID", "merchant")
-	t.Setenv("DOKU_TERMINAL_ID", "terminal")
-	t.Setenv("DOKU_PRIVATE_KEY", testKeyPEM(t))
-	t.Setenv("DOKU_POSTAL_CODE", "15413")
-}
-
-// testKeyPEM membuat kunci RSA 2048 sekali per test supaya lambatnya generate
-// tidak terulang di setiap subtest.
-var cachedKey string
-
-func testKeyPEM(t *testing.T) string {
-	t.Helper()
-	if cachedKey != "" {
-		return cachedKey
-	}
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatalf("generate key: %v", err)
-	}
-	der, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
-		t.Fatalf("marshal key: %v", err)
-	}
-	cachedKey = string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
-	return cachedKey
+	t.Setenv("PUBLIC_BASE_URL", "https://kopi.test")
+	t.Setenv("PAYMENT_RETURN_URL", "https://kopi.test/meeting-room/reservasi")
 }
 
 // TestPesananMejaDiluarBatasDitolak memastikan batas waktu yang tidak masuk

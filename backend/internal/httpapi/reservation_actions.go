@@ -33,11 +33,11 @@ type createReservationRequest struct {
 }
 
 type paymentDTO struct {
-	Status    string `json:"status"`
-	AttemptID string `json:"attemptId,omitempty"`
-	QRContent string `json:"qrContent,omitempty"`
-	ExpiresAt string `json:"expiresAt"`
-	PaidAt    string `json:"paidAt,omitempty"`
+	Status      string `json:"status"`
+	AttemptID   string `json:"attemptId,omitempty"`
+	CheckoutURL string `json:"checkoutUrl,omitempty"`
+	ExpiresAt   string `json:"expiresAt"`
+	PaidAt      string `json:"paidAt,omitempty"`
 }
 
 type notificationsDTO struct {
@@ -257,8 +257,8 @@ func reservationToDTO(res reservation.Reservation) reservationResponse {
 		Total:   res.Total, Currency: res.Currency,
 		Payment: paymentDTO{
 			Status: res.Payment.Status, AttemptID: res.Payment.AttemptID,
-			QRContent: res.Payment.QRContent,
-			ExpiresAt: res.Payment.ExpiresAt.UTC().Format(time.RFC3339),
+			CheckoutURL: res.Payment.CheckoutURL,
+			ExpiresAt:   res.Payment.ExpiresAt.UTC().Format(time.RFC3339),
 		},
 		Notifications: notificationsDTO{EmailStatus: res.EmailStatus},
 		ServerTime:    res.ServerTime.UTC().Format(time.RFC3339),

@@ -4,15 +4,17 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/tentang-kopi/backend/internal/doku"
 	"github.com/tentang-kopi/backend/internal/payment"
-	"github.com/tentang-kopi/backend/internal/qris"
 	"github.com/tentang-kopi/backend/internal/reservation"
 	"github.com/tentang-kopi/backend/internal/seed"
 	"github.com/tentang-kopi/backend/internal/testsupport"
@@ -24,39 +26,46 @@ const (
 	notifPath = "/v1/payments/doku/notification"
 )
 
-var clockNow = time.Date(2026, 11, 3, 16, 30, 0, 0, time.FixedZone("WIB", 7*3600))
+var (
+	wib      = time.FixedZone("WIB", 7*3600)
+	clockNow = time.Date(2026, 11, 3, 16, 30, 0, 0, wib)
+)
+
+const (
+	testReturnURL       = "https://kopi.test/meeting-room/reservasi"
+	testNotificationURL = "https://kopi.test/v1/payments/doku/notification"
+	testCheckoutURL     = "https://staging.doku.com/checkout-link-v2/test-token"
+)
 
 type fakeGateway struct {
-	generateResult qris.GenerateResult
-	generateErr    error
-	generateCalls  int
-	queryResult    qris.QueryResult
-	queryErr       error
-	queryCalls     int
+	createResult    *doku.CheckoutResult
+	createErr       error
+	createCalls     int
+	createRequestID string
+	createBody      []byte
+	statusResult    *doku.StatusResponse
+	statusErr       error
+	statusCalls     int
+	statusInvoice   string
 }
 
-func (f *fakeGateway) BuildGenerateRequest(req qris.GenerateRequest) ([]byte, error) {
-	return json.Marshal(map[string]any{
-		"partnerReferenceNo": req.PartnerReferenceNo,
-		"validityPeriod":     clockNow.Add(req.ValidityPeriod).Format(time.RFC3339),
-		"amount":             map[string]string{"value": qris.FormatAmount(req.Amount.Value), "currency": "IDR"},
-	})
-}
-
-func (f *fakeGateway) GenerateWithBody(ctx context.Context, body []byte, externalID string) (qris.GenerateResult, error) {
-	f.generateCalls++
-	if f.generateErr != nil {
-		return qris.GenerateResult{}, f.generateErr
+func (f *fakeGateway) CreateCheckout(ctx context.Context, requestID string, body []byte) (*doku.CheckoutResult, error) {
+	f.createCalls++
+	f.createRequestID = requestID
+	f.createBody = append([]byte(nil), body...)
+	if f.createErr != nil {
+		return nil, f.createErr
 	}
-	return f.generateResult, nil
+	return f.createResult, nil
 }
 
-func (f *fakeGateway) Query(ctx context.Context, req qris.QueryRequest) (qris.QueryResult, error) {
-	f.queryCalls++
-	if f.queryErr != nil {
-		return qris.QueryResult{}, f.queryErr
+func (f *fakeGateway) CheckStatus(ctx context.Context, invoiceNo string) (*doku.StatusResponse, error) {
+	f.statusCalls++
+	f.statusInvoice = invoiceNo
+	if f.statusErr != nil {
+		return nil, f.statusErr
 	}
-	return f.queryResult, nil
+	return f.statusResult, nil
 }
 
 type fixture struct {
@@ -64,7 +73,7 @@ type fixture struct {
 	res         *reservation.Service
 	pay         *payment.Service
 	gateway     *fakeGateway
-	verifier    *qris.Verifier
+	doku        *doku.Client
 	clock       *time.Time
 	reservation string
 	attempt     string
@@ -88,31 +97,35 @@ func newFixture(t *testing.T) *fixture {
 	resSvc.PaymentMinutes = 15
 	resSvc.GraceMinutes = 2
 
-	verifier, err := qris.NewVerifier(clientID, secretKey, notifPath)
+	client := doku.New(http.DefaultClient, "https://api-sandbox.doku.com", clientID, secretKey, "newline")
+	verifier, err := payment.NewNotificationVerifier(client, notifPath)
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
 	verifier.Clock = clockFn
 
 	gateway := &fakeGateway{
-		generateResult: qris.GenerateResult{
-			ProviderReference: "DOKU-REF-1",
-			QRContent:         "0002010102122667QRIS-CONTENT",
-			ExpiresAt:         clock.Add(15 * time.Minute),
-			ResponseCode:      "2004700",
-		},
-		queryResult: qris.QueryResult{
-			Status: "00", Amount: 500_000, ProviderReference: "DOKU-REF-1",
-			PaidTime: func() *time.Time { t := clock.Add(2 * time.Minute); return &t }(),
-			RawBody:  []byte("{}"),
+		createResult: &doku.CheckoutResult{
+			Payment: doku.CheckoutPayment{
+				URL:         testCheckoutURL,
+				ExpiredDate: clock.Add(20 * time.Minute).Format("20060102150405"),
+				TokenID:     "TOKEN-1",
+			},
 		},
 	}
 	paySvc := &payment.Service{
-		Pool: pool, Gateway: gateway, Verifier: verifier,
-		ClientID: clientID, Clock: clockFn, GraceMinutes: 2, PaymentMinutes: 15,
+		Pool:            pool,
+		Gateway:         gateway,
+		Verifier:        verifier,
+		ClientID:        clientID,
+		Clock:           clockFn,
+		GraceMinutes:    2,
+		PaymentMinutes:  15,
+		ReturnURL:       testReturnURL,
+		NotificationURL: testNotificationURL,
 	}
 
-	f := &fixture{pool: pool, res: resSvc, pay: paySvc, gateway: gateway, verifier: verifier, clock: &clock}
+	f := &fixture{pool: pool, res: resSvc, pay: paySvc, gateway: gateway, doku: client, clock: &clock}
 	f.reservation, f.attempt, f.merchantRef = f.seedReservation(t)
 	return f
 }
@@ -177,12 +190,19 @@ func (f *fixture) status(t *testing.T) (resStatus, payStatus string) {
 }
 
 func notificationBody(invoice, amount, status, date string) []byte {
+	orderStatus := "ORDER_GENERATED"
+	switch status {
+	case "EXPIRED":
+		orderStatus = "ORDER_EXPIRED"
+	case "FAILED":
+		orderStatus = "ORDER_GENERATED"
+	}
 	return []byte(fmt.Sprintf(`{
-  "service": {"id": "QRIS", "name": "QRIS"},
-  "channel": {"id": "QRIS_DOKU"},
-  "order": {"invoice_number": %q, "amount": %s},
+  "service": {"id": "SCAN_CODE", "name": "SCAN_CODE"},
+  "channel": {"id": "QRIS"},
+  "order": {"invoice_number": %q, "amount": %s, "status": %q},
   "transaction": {"status": %q, "date": %q}
-}`, invoice, amount, status, date))
+}`, invoice, amount, orderStatus, status, date))
 }
 
 func (f *fixture) sendNotification(t *testing.T, requestID string, body []byte) payment.IngestStatus {
@@ -192,7 +212,7 @@ func (f *fixture) sendNotification(t *testing.T, requestID string, body []byte) 
 	header.Set("Client-Id", clientID)
 	header.Set("Request-Id", requestID)
 	header.Set("Request-Timestamp", ts)
-	header.Set("Signature", qris.SignNotification(secretKey, clientID, requestID, ts, notifPath, body))
+	header.Set("Signature", f.doku.Sign(requestID, ts, notifPath, doku.Digest(body)))
 	status, err := f.pay.Ingest(context.Background(), header, body)
 	if err != nil {
 		t.Fatalf("ingest: %v", err)
@@ -221,57 +241,122 @@ func (f *fixture) confirm(t *testing.T) {
 	f.processInbox(t, "req-1")
 }
 
-func TestGenerateMenyimpanQR(t *testing.T) {
+func (f *fixture) successStatus() *doku.StatusResponse {
+	paidAt := (*f.clock).Add(2 * time.Minute)
+	return &doku.StatusResponse{
+		Order: doku.OrderStatus{
+			InvoiceNumber: f.merchantRef,
+			Amount:        doku.Amount(500_000),
+			Status:        "ORDER_GENERATED",
+		},
+		Transaction: doku.Transaction{
+			Status: doku.DokuStatusSuccess,
+			Date:   paidAt.Format(time.RFC3339),
+		},
+	}
+}
+
+func TestGenerateMenyimpanCheckout(t *testing.T) {
 	f := newFixture(t)
 	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 	var (
-		status, qr, providerRef string
-		bodyStored              bool
-		externalID              string
+		status, product, checkoutURL, qr, providerRef, externalID string
+		bodyStored                                                bool
+		expiresAt                                                 time.Time
 	)
 	if err := f.pool.QueryRow(context.Background(), `
-		SELECT status, COALESCE(qr_content, ''), COALESCE(provider_reference, ''),
-		       request_body IS NOT NULL, COALESCE(external_request_id, '')
+		SELECT status, payment_product, COALESCE(checkout_url, ''), COALESCE(qr_content, ''),
+		       COALESCE(provider_reference, ''), request_body IS NOT NULL, COALESCE(external_request_id, ''),
+		       expires_at
 		FROM payment_attempts WHERE id = $1::uuid`, f.attempt).
-		Scan(&status, &qr, &providerRef, &bodyStored, &externalID); err != nil {
+		Scan(&status, &product, &checkoutURL, &qr, &providerRef, &bodyStored, &externalID, &expiresAt); err != nil {
 		t.Fatalf("baca attempt: %v", err)
 	}
-	if status != "pending" || qr == "" || providerRef != "DOKU-REF-1" {
-		t.Fatalf("status=%s qr=%q ref=%q", status, qr, providerRef)
+	if status != "pending" || product != "doku_checkout_qris" {
+		t.Fatalf("status=%q product=%q", status, product)
 	}
-	if !bodyStored || externalID == "" {
-		t.Fatalf("body harus tersimpan sebelum panggilan; body=%v ext=%q", bodyStored, externalID)
+	if checkoutURL != testCheckoutURL || qr != "" || providerRef != "TOKEN-1" {
+		t.Fatalf("checkout=%q qr=%q ref=%q", checkoutURL, qr, providerRef)
+	}
+	if !bodyStored || externalID == "" || f.gateway.createRequestID != externalID {
+		t.Fatalf("body=%v ext=%q gatewayExt=%q", bodyStored, externalID, f.gateway.createRequestID)
+	}
+	if f.gateway.createCalls != 1 {
+		t.Fatalf("create calls: %d", f.gateway.createCalls)
+	}
+	if !expiresAt.Equal(clockNow.Add(15 * time.Minute)) {
+		t.Fatalf("expires_at harus di-clamp ke deadline reservasi, dapat %s", expiresAt)
+	}
+
+	var req doku.CheckoutRequest
+	if err := json.Unmarshal(f.gateway.createBody, &req); err != nil {
+		t.Fatalf("body bukan JSON valid: %v", err)
+	}
+	if req.Order.InvoiceNumber != f.merchantRef || req.Order.Amount != 500_000 || req.Order.Currency != "IDR" {
+		t.Fatalf("order body salah: %+v", req.Order)
+	}
+	if len(req.Payment.Methods) != 1 || req.Payment.Methods[0] != "QRIS" {
+		t.Fatalf("metode harus QRIS-only: %v", req.Payment.Methods)
+	}
+	if req.Payment.DueDate != 15 {
+		t.Fatalf("payment_due_date: %d", req.Payment.DueDate)
+	}
+	if req.Order.CallbackURL != testReturnURL || req.Order.CallbackURLResult != testReturnURL ||
+		req.Order.CallbackURLCancel != testReturnURL {
+		t.Fatalf("callback body salah: %+v", req.Order)
+	}
+	if req.AdditionalInfo.OverrideNotificationURL != testNotificationURL {
+		t.Fatalf("override_notification_url: %q", req.AdditionalInfo.OverrideNotificationURL)
+	}
+	if req.Customer == nil || req.Customer.Name != "Rani Putri" || req.Customer.Email != "rani@example.com" ||
+		req.Customer.Phone != "+6281234567890" {
+		t.Fatalf("customer body salah: %+v", req.Customer)
 	}
 }
 
-func TestGenerateAmbiguMenjadiUnknownTanpaMengulang(t *testing.T) {
+func TestGenerateResponsKosongMenjadiUnknown(t *testing.T) {
 	f := newFixture(t)
-	f.gateway.generateErr = fmt.Errorf("%w: timeout", qris.ErrAmbiguous)
+	f.gateway.createResult = &doku.CheckoutResult{}
 
 	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
 		t.Fatalf("generate: %v", err)
-	}
-	if f.gateway.generateCalls != 1 {
-		t.Fatalf("panggilan gateway: %d", f.gateway.generateCalls)
 	}
 	_, payStatus := f.status(t)
 	if payStatus != "unknown" {
 		t.Fatalf("status: %s", payStatus)
 	}
-	// Pemanggilan kedua tidak boleh membuat QR baru karena status bukan queued.
+	if f.gateway.createCalls != 1 {
+		t.Fatalf("create calls: %d", f.gateway.createCalls)
+	}
+}
+
+func TestGenerateAmbiguMenjadiUnknownTanpaMengulang(t *testing.T) {
+	f := newFixture(t)
+	f.gateway.createErr = errors.New("call doku: timeout")
+
+	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if f.gateway.createCalls != 1 {
+		t.Fatalf("panggilan gateway: %d", f.gateway.createCalls)
+	}
+	_, payStatus := f.status(t)
+	if payStatus != "unknown" {
+		t.Fatalf("status: %s", payStatus)
+	}
 	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
 		t.Fatalf("generate kedua: %v", err)
 	}
-	if f.gateway.generateCalls != 1 {
-		t.Fatalf("tidak boleh ada panggilan kedua, dapat %d", f.gateway.generateCalls)
+	if f.gateway.createCalls != 1 {
+		t.Fatalf("tidak boleh ada panggilan kedua, dapat %d", f.gateway.createCalls)
 	}
 }
 
 func TestGenerateDitolakMelepasKlaim(t *testing.T) {
 	f := newFixture(t)
-	f.gateway.generateErr = fmt.Errorf("%w: merchant salah", qris.ErrRejected)
+	f.gateway.createErr = &doku.Error{StatusCode: 400, Message: "invoice tidak valid"}
 
 	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
 		t.Fatalf("generate: %v", err)
@@ -282,6 +367,9 @@ func TestGenerateDitolakMelepasKlaim(t *testing.T) {
 	}
 	if got := count(t, f.pool, "SELECT count(*) FROM resource_claims WHERE reservation_id = $1::uuid AND active", f.reservation); got != 0 {
 		t.Fatalf("klaim harus dilepas, masih %d", got)
+	}
+	if got := count(t, f.pool, "SELECT count(*) FROM audit_log WHERE entity_type = 'payment_attempt' AND action = 'payment_generation_failed'"); got != 1 {
+		t.Fatalf("audit gagal bayar: %d", got)
 	}
 }
 
@@ -306,7 +394,6 @@ func TestNotifikasiSuksesMengonfirmasiSekali(t *testing.T) {
 		t.Fatalf("job email harus 2 (customer+staff), dapat %d", got)
 	}
 
-	// Notifikasi duplikat: tidak menambah event atau notifikasi.
 	body := notificationBody(f.merchantRef, "500000.00", "SUCCESS", (*f.clock).Format(time.RFC3339))
 	if got := f.sendNotification(t, "req-1", body); got != payment.IngestDuplicate {
 		t.Fatalf("duplikat harus terdeteksi, dapat %s", got)
@@ -355,7 +442,6 @@ func TestNominalTidakCocokMenjadiReview(t *testing.T) {
 
 func TestPembayaranSetelahKlaimDilepasMenjadiReview(t *testing.T) {
 	f := newFixture(t)
-	// Waktu dimajukan melewati deadline + tenggang, lalu expiry dijalankan.
 	*f.clock = clockNow.Add(30 * time.Minute)
 	if n, err := f.pay.ExpireDue(context.Background(), 10); err != nil || n != 1 {
 		t.Fatalf("expire: n=%d err=%v", n, err)
@@ -373,6 +459,29 @@ func TestPembayaranSetelahKlaimDilepasMenjadiReview(t *testing.T) {
 	}
 	if payStatus == "paid" {
 		t.Fatal("pembayaran terlambat tidak boleh paid")
+	}
+}
+
+func TestStatusNonSuksesTidakMengubahState(t *testing.T) {
+	f := newFixture(t)
+	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	for i, status := range []string{"PENDING", "EXPIRED", "FAILED"} {
+		body := notificationBody(f.merchantRef, "500000.00", status, (*f.clock).Format(time.RFC3339))
+		reqID := fmt.Sprintf("req-%s", strings.ToLower(status))
+		if got := f.sendNotification(t, reqID, body); got != payment.IngestAccepted {
+			t.Fatalf("ingest %s: %s", status, got)
+		}
+		f.processInbox(t, reqID)
+		_ = i
+	}
+	resStatus, payStatus := f.status(t)
+	if resStatus != "awaiting_payment" || payStatus != "pending" {
+		t.Fatalf("status non-sukses tidak boleh mengubah state: res=%s pay=%s", resStatus, payStatus)
+	}
+	if got := count(t, f.pool, "SELECT count(*) FROM payment_events WHERE payment_attempt_id = $1::uuid", f.attempt); got != 3 {
+		t.Fatalf("event non-sukses harus tercatat 3, dapat %d", got)
 	}
 }
 
@@ -394,26 +503,35 @@ func TestKegagalanTidakMenimpaPembayaranSah(t *testing.T) {
 
 func TestRekonsiliasiMemulihkanCallbackHilang(t *testing.T) {
 	f := newFixture(t)
-	f.gateway.generateErr = fmt.Errorf("%w: timeout", qris.ErrAmbiguous)
 	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	// Beri referenceNo supaya rekonsiliasi bisa query.
-	if _, err := f.pool.Exec(context.Background(),
-		"UPDATE payment_attempts SET provider_reference = 'DOKU-REF-1', status = 'pending' WHERE id = $1::uuid",
-		f.attempt); err != nil {
-		t.Fatalf("siapkan: %v", err)
-	}
+	f.gateway.statusResult = f.successStatus()
 
 	if err := f.pay.Reconcile(context.Background(), f.attempt); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
-	if f.gateway.queryCalls != 1 {
-		t.Fatalf("query calls: %d", f.gateway.queryCalls)
+	if f.gateway.statusCalls != 1 || f.gateway.statusInvoice != f.merchantRef {
+		t.Fatalf("status calls=%d invoice=%q", f.gateway.statusCalls, f.gateway.statusInvoice)
 	}
 	resStatus, payStatus := f.status(t)
 	if resStatus != "confirmed" || payStatus != "paid" {
 		t.Fatalf("rekonsiliasi harus mengonfirmasi: res=%s pay=%s", resStatus, payStatus)
+	}
+}
+
+func TestRekonsiliasiOrderBelumAdaTidakError(t *testing.T) {
+	f := newFixture(t)
+	if err := f.pay.Generate(context.Background(), f.attempt); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	f.gateway.statusErr = &doku.Error{StatusCode: 404, Message: "order belum ada"}
+	if err := f.pay.Reconcile(context.Background(), f.attempt); err != nil {
+		t.Fatalf("reconcile 404 tidak boleh error: %v", err)
+	}
+	resStatus, payStatus := f.status(t)
+	if resStatus != "awaiting_payment" || payStatus != "pending" {
+		t.Fatalf("state berubah: res=%s pay=%s", resStatus, payStatus)
 	}
 }
 

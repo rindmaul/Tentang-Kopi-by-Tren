@@ -99,11 +99,7 @@ ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
 PAYMENT_MODE=${PAYMENT_MODE:-}
 DOKU_CLIENT_ID=${DOKU_CLIENT_ID:-}
 DOKU_SECRET_KEY=${DOKU_SECRET_KEY:-}
-DOKU_MERCHANT_ID=${DOKU_MERCHANT_ID:-}
-DOKU_TERMINAL_ID=${DOKU_TERMINAL_ID:-}
-DOKU_PRIVATE_KEY=${DOKU_PRIVATE_KEY:-}
 DOKU_BASE_URL=${DOKU_BASE_URL:-}
-DOKU_POSTAL_CODE=${DOKU_POSTAL_CODE:-}
 EMAIL_PROVIDER=${EMAIL_PROVIDER:-}
 EMAIL_FROM=${EMAIL_FROM:-}
 STAFF_EMAIL=${STAFF_EMAIL:-}
@@ -184,32 +180,28 @@ esac
 
 # --- Pembayaran -------------------------------------------------------------
 case "$PAYMENT_MODE" in
-	mock) warn "PAYMENT_MODE=mock: QR palsu, cocok untuk demo/sandbox" ;;
-	sandbox)
+	mock) warn "PAYMENT_MODE=mock: tidak memanggil DOKU; cocok hanya untuk development/test" ;;
+	sandbox|production)
 		missing=""
 		[ -n "$DOKU_CLIENT_ID" ] || missing="$missing DOKU_CLIENT_ID"
 		[ -n "$DOKU_SECRET_KEY" ] || missing="$missing DOKU_SECRET_KEY"
-		[ -n "$DOKU_MERCHANT_ID" ] || missing="$missing DOKU_MERCHANT_ID"
-		[ -n "$DOKU_TERMINAL_ID" ] || missing="$missing DOKU_TERMINAL_ID"
-		[ -n "$DOKU_PRIVATE_KEY" ] || missing="$missing DOKU_PRIVATE_KEY"
-		[ -n "$DOKU_POSTAL_CODE" ] || missing="$missing DOKU_POSTAL_CODE"
 		if [ -n "$missing" ]; then
-			fail "PAYMENT_MODE=sandbox kurang:$missing"
+			fail "PAYMENT_MODE=$PAYMENT_MODE kurang:$missing"
 		else
-			pass "kredensial DOKU sandbox terisi"
+			pass "kredensial DOKU $PAYMENT_MODE terisi"
 		fi
-		if [ "$DOKU_BASE_URL" = "https://api-sandbox.doku.com" ]; then
-			pass "DOKU_BASE_URL sandbox"
+		if [ "$PAYMENT_MODE" = "sandbox" ]; then
+			want_base="https://api-sandbox.doku.com"
 		else
-			fail "DOKU_BASE_URL harus https://api-sandbox.doku.com (dapat ${DOKU_BASE_URL:-kosong})"
+			want_base="https://api.doku.com"
 		fi
-		if printf '%s' "$DOKU_POSTAL_CODE" | grep -Eq '^[0-9]{5}$'; then
-			pass "DOKU_POSTAL_CODE 5 digit"
+		if [ "$DOKU_BASE_URL" = "$want_base" ]; then
+			pass "DOKU_BASE_URL $PAYMENT_MODE"
 		else
-			fail "DOKU_POSTAL_CODE harus 5 digit"
+			fail "DOKU_BASE_URL harus $want_base untuk PAYMENT_MODE=$PAYMENT_MODE (dapat ${DOKU_BASE_URL:-kosong})"
 		fi
 		;;
-	*) fail "PAYMENT_MODE harus mock atau sandbox (dapat ${PAYMENT_MODE:-kosong})" ;;
+	*) fail "PAYMENT_MODE harus mock, sandbox, atau production (dapat ${PAYMENT_MODE:-kosong})" ;;
 esac
 
 # --- Email ------------------------------------------------------------------

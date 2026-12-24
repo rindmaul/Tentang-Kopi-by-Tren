@@ -12,6 +12,7 @@ import (
 // dan header yang berbeda dan tidak boleh bercampur dengan yang di sini.
 const (
 	pathCreateVA = "/doku-virtual-account/v2/payment-code"
+	pathCheckout = "/checkout/v1/payment"
 	pathVAStatus = "/orders/v1/status/"
 )
 
