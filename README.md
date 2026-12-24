@@ -1,13 +1,14 @@
 # Tentang Kopi by TREN
 
 Situs kedai kopi di Tangerang Selatan sekaligus sistem reservasi meeting room
-(QRIS DOKU sandbox) dan pemesanan dari meja (scan QR, QRIS statis kafe) berbasis
+(DOKU Checkout QRIS) dan pemesanan dari meja (scan QR, QRIS statis kafe) berbasis
 PostgreSQL.
-Frontend Next.js hanya menampilkan data dari backend Go: harga, ketersediaan,
-status pembayaran, dan QR seluruhnya berasal dari server.
+Frontend Next.js membaca data dari backend Go: harga, ketersediaan, status
+pembayaran, dan QR check-in tiket berasal dari server.
 
-**Status rilis:** aplikasi siap sandbox. Transaksi QRIS DOKU asli dan deployment
-VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
+**Status rilis:** aplikasi berjalan di VPS di balik Cloudflare Tunnel. Pembayaran
+reservasi memakai DOKU Checkout QRIS; bukti E2E sandbox dan persiapan production
+dicatat di [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md).
 
 ## Daftar isi
 
@@ -84,19 +85,25 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 
 ### Pembayaran QRIS
 
-- Adapter DOKU non-SNAP: token B2B RSA-SHA256, generate/query QRIS, signature
-  SNAP HMAC-SHA512, dan verifier callback terpisah (HMAC-SHA256 non-SNAP).
-- Callback menggunakan path tetap `/v1/payments/doku/notification`.
-- Nominal dan merchant diverifikasi sebelum bukti diterapkan.
+- Reservasi memakai **DOKU Checkout API** (`POST /checkout/v1/payment`) dengan
+  `payment_method_types: ["QRIS"]`. Pelanggan diarahkan ke halaman Checkout DOKU;
+  QR ditampilkan oleh DOKU, bukan dirender di aplikasi.
+- Auth Checkout: Client ID + Secret Key dan signature HMAC-SHA256 non-SNAP.
+  QRIS Direct (B2B token RSA, generate/query SNAP) sudah tidak dipakai.
+- Backend menyimpan `checkout_url`, `payment_product`, Request-Id, body persis,
+  dan expiry pada `payment_attempts`; URL dirender sebagai tombol menuju DOKU.
+- Callback menggunakan path tetap `/v1/payments/doku/notification`; signature
+  diverifikasi sebelum parsing. Hanya `transaction.status=SUCCESS` yang dapat
+  mengubah state finansial.
 - Hasil ambigu dari provider ditandai `unknown`, tidak dianggap sukses.
 - Webhook masuk ke inbox idempoten; event ganda/balapan menghasilkan satu
   keputusan.
 - Rekonsiliasi manual dan otomatis tersedia; pembayaran telat saat slot sudah
   hilang masuk ke `payment_review` untuk diputuskan staf.
-- QR dirender lokal dari payload DOKU; browser tidak dapat membuat payload
-  pembayaran sendiri.
-- Mode `mock` hanya untuk development/test dan tidak pernah aktif di produksi;
-  endpoint DOKU produksi ditolak konfigurasi.
+- Mode `mock` hanya untuk development/test dan tidak pernah aktif di produksi.
+- QR check-in pada tiket tetap ada; ini bukan QR pembayaran. Lihat
+  [Docs/doku-checkout.md](Docs/doku-checkout.md) dan
+  [ADR 0001](Docs/adr/0001-doku-checkout-qris.md).
 
 ### Dashboard staf
 
@@ -141,9 +148,9 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 
 ### Operasional
 
-- Migrasi SQL berversi (11 migrasi) dan seed idempoten.
-- API dan worker terpisah; worker menangani pembuatan QR, inbox webhook,
-  rekonsiliasi, expiry, dan email dengan lease/heartbeat.
+- Migrasi SQL berversi (12 migrasi) dan seed idempoten.
+- API dan worker terpisah; worker menangani pembuatan halaman Checkout,
+  inbox webhook, rekonsiliasi, expiry, dan email dengan lease/heartbeat.
 - Graceful shutdown, konfigurasi tervalidasi saat start, dan mode eksplisit.
 - Metrik internal `/metrics` untuk pool DB, job, payment review, email gagal,
   pembayaran lewat deadline, heartbeat worker, dan umur backup.
@@ -155,29 +162,31 @@ VPS belum dijalankan karena akun/akses belum tersedia (lihat bagian Status).
 ## Alur reservasi dan pembayaran
 
 ```
-Browser                 API Go                    PostgreSQL / Worker
-   |  guest-session       |                              |
-   |--------------------->|  cookie tk_guest + CSRF      |
-   |  availability        |                              |
-   |--------------------->|  klaim aktif + blokir        |
-   |  quote               |                              |
-   |--------------------->|  harga server + snapshot     |
-   |  create reservation  |                              |
-   |--------------------->|  klaim slot (EXCLUDE)        |
-   |                      |  quote hangus + attempt      |
-   |                      |  job payment_generate ------>|
-   |  poll status/QR      |                              |  DOKU generate
-   |<---------------------|                              |  simpan QR
-   |                      |<---------- webhook/reconcile |
-   |                      |  bukti + konfirmasi + email   |
-   |  confirmed + tiket   |                              |
+Browser                 API Go                    PostgreSQL / Worker              DOKU
+   |  guest-session       |                              |                           |
+   |--------------------->|  cookie tk_guest + CSRF      |                           |
+   |  availability        |                              |                           |
+   |--------------------->|  klaim aktif + blokir        |                           |
+   |  quote               |                              |                           |
+   |--------------------->|  harga server + snapshot     |                           |
+   |  create reservation  |                              |                           |
+   |--------------------->|  klaim slot (EXCLUDE)        |                           |
+   |                      |  quote hangus + attempt      |                           |
+   |                      |  job payment_generate ------>|  Checkout QRIS ---------->|
+   |  poll status         |                              |<---- payment.url --------|
+   |<-- payment.checkoutUrl                              |  simpan checkout_url      |
+   |  buka halaman DOKU -------------------------------------------------------------------->|
+   |  bayar QRIS di halaman DOKU                                                         |
+   |                      |<---------- webhook/reconcile |<--------------------------|
+   |                      |  bukti + konfirmasi + email   |                           |
+   |  kembali -> tiket    |                              |                           |
 ```
 
 Status reservasi: `awaiting_payment`, `confirmed`, `payment_review`,
 `expired`, `cancelled`, `payment_failed`.
 
-Status pembayaran: `unpaid`, `pending`, `paid`, `failed`, `expired`,
-`unknown`, `review`.
+Status pembayaran (attempt): `queued`, `creating`, `pending`, `unknown`,
+`paid`, `failed`, `expired`.
 
 ## Keamanan dan konsistensi data
 
@@ -338,9 +347,9 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
   keranjang dan status pesanan meja.
 - `src/components` — header, footer, komponen visual yang sudah ada.
 - `backend/cmd` — `api`, `worker`, `migrate`, `seed`, `admin`, `loadtest`.
-- `backend/internal` — catalog, reservation, tableorder, payment, qris, email,
-  admin, jobs, worker, httpapi, session.
-- `backend/migrations` — 11 migrasi SQL.
+- `backend/internal` — catalog, reservation, tableorder, payment, doku,
+  dokunotify, email, admin, jobs, worker, httpapi, session.
+- `backend/migrations` — 12 migrasi SQL.
 - `deploy` — Compose, Caddy, backup/restore, smoke, alert.
 - `tests` — e2e Playwright reservasi, pesan dari meja, dan dashboard staf.
 - `openapi` — kontrak API dan skrip generator tipe.
@@ -353,19 +362,21 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 | 9    | Selesai: autentikasi staf, aksi teraudit, dashboard                                                             |
 | 10   | Selesai: email durabel, template, retry, capture                                                                |
 | 11   | Selesai: uji beban 100 ribu, indeks, uji DB mati                                                                |
-| 12   | Artefak siap + smoke Caddy + restore drill lokal; **eksekusi VPS belum**                                        |
-| 13   | **Terblokir**: menunggu akun/kredensial DOKU sandbox asli                                                       |
+| 12   | VPS + Cloudflare Tunnel berjalan; smoke Caddy dan backup scripts tersedia                                        |
+| 13   | **Beralih ke DOKU Checkout QRIS**: sandbox E2E + aktivasi QRIS production sedang berjalan                        |
 | 14   | Selesai: README, runbook, dokumentasi handoff                                                                   |
 
 Batasan yang diketahui:
 
-- Belum ada transaksi QRIS DOKU asli untuk reservasi; jangan memberi label
-  “DOKU sandbox verified”.
+- Status verifikasi DOKU Checkout sandbox/production harus merujuk bukti di
+  `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan memberi label production
+  verified sebelum transaksi production diuji.
 - Pesanan meja memakai QRIS statis kafe yang dicek manual oleh kasir. Belum
   dicoba dengan QRIS kafe asli dan e-wallet sungguhan.
 - Tambahan per kategori menu di `backend/internal/tableorder/rules.go` masih
   tebakan dan perlu dicocokkan dengan kedai.
-- Deployment VPS, HTTPS/ACME, dan backup ke remote nyata belum dijalankan.
+- Backup off-site (`RCLONE_REMOTE`) belum aktif di server; backup manual ke disk
+  server tersedia. Aktifkan off-site sebelum go-live production.
 - Pengiriman Resend belum diverifikasi dengan akun nyata; yang diuji adalah
   capture dan kontrak HTTP.
 - Refund hanya catatan manual, bukan transfer otomatis.
@@ -379,5 +390,8 @@ Batasan yang diketahui:
 - [Docs/HANDOFF.md](Docs/HANDOFF.md) — runbook operator dan diagnosis.
 - [Docs/DEPLOY.md](Docs/DEPLOY.md) — deployment, backup, restore, rollback.
 - [Docs/performance.md](Docs/performance.md) — uji beban dan rencana query.
-- [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD rilis.
+- [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD rilis (lihat addendum DOKU Checkout).
+- [Docs/adr/0001-doku-checkout-qris.md](Docs/adr/0001-doku-checkout-qris.md) — keputusan DOKU Checkout QRIS-only.
+- [Docs/doku-checkout.md](Docs/doku-checkout.md) — integrasi pembayaran reservasi.
+- [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md) — rencana dan bukti eksekusi.
 - [openapi/openapi.yaml](openapi/openapi.yaml) — kontrak API.

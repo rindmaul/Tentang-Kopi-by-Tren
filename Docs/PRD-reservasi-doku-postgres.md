@@ -7,6 +7,8 @@
 **Target release:** Complete sandbox integration on a single VPS  
 **Planning date:** 3 November 2026
 
+> **Addendum 24 Desember 2026 — DOKU Checkout QRIS-only.** Keputusan produk berubah: QRIS Direct/SNAP dan QR pembayaran yang dirender di halaman reservasi digantikan **DOKU Checkout hosted page dengan channel QRIS saja**. Bagian PRD ini yang bertentangan dengan keputusan tersebut dianggap superseded; lihat `Docs/adr/0001-doku-checkout-qris.md` dan `Docs/doku-checkout.md`.
+
 ## 1. Product requirements and completion criteria
 
 ### 1.1 Objective
@@ -25,8 +27,8 @@ Staff must have a protected dashboard for managing reservations, blocked periods
 |---|---|
 | Purchases | Meeting reservations only |
 | Payment method | QRIS only |
-| Payment interface | QR displayed inside the existing reservation page |
-| Gateway environment | DOKU sandbox |
+| Payment interface | QRIS-only via DOKU Checkout hosted page (lihat ADR 0001) |
+| Gateway environment | DOKU Checkout sandbox → production |
 | Availability | One reservation occupies the entire meeting area |
 | Room selection | Indoor/outdoor expresses a preference; it does not create separate inventory |
 | Package | Rp500,000 for two hours |

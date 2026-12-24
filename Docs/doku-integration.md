@@ -1,6 +1,8 @@
 # Integrasi DOKU
 
-Status: memakai **DOKU Direct API non-SNAP** untuk channel **virtual account**.
+> **Catatan 24 Desember 2026:** dokumen ini menjelaskan integrasi legacy `/v1/orders` (VA/DOKU Wallet). Pembayaran reservasi kini memakai **DOKU Checkout QRIS-only**; lihat `Docs/doku-checkout.md` dan `Docs/adr/0001-doku-checkout-qris.md`.
+
+Status: memakai **DOKU Direct API non-SNAP** untuk channel **virtual account** (legacy).
 Kode ada di `backend/internal/doku/`.
 
 Dokumen ini dirangkum dari dokumentasi resmi DOKU:

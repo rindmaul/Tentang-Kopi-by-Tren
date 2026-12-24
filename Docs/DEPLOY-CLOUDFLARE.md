@@ -162,7 +162,7 @@ Edit `deploy/.env`. Nilai minimum yang harus benar:
 | `PUBLIC_BASE_URL` | `https://kopi.domain-anda.id` | Tanpa path/trailing slash |
 | `PAYMENT_RETURN_URL` | `https://kopi.domain-anda.id/meeting-room/reservasi` | Halaman kembali setelah bayar |
 | `ALLOWED_ORIGINS` | `https://kopi.domain-anda.id` | Boleh dipisah koma |
-| `PAYMENT_MODE` | `mock` | Ganti `sandbox` setelah kredensial DOKU lengkap |
+| `PAYMENT_MODE` | `mock` | `mock` untuk demo; `sandbox`/`production` untuk DOKU Checkout |
 | `EMAIL_PROVIDER` | `disabled` atau `resend` | `resend` butuh `RESEND_API_KEY`, `EMAIL_FROM`, `STAFF_EMAIL` |
 | `RCLONE_REMOTE` | `s3:kopi-backup` | Kosong = backup off-server mati (hanya demo) |
 
@@ -556,6 +556,11 @@ docker compose logs --tail=200 api worker
 - [ ] `RCLONE_REMOTE` terisi, backup sukses, restore drill pernah lulus.
 - [ ] `IMAGE_TAG` menunjuk rilis tertentu (bukan `sandbox`).
 - [ ] Pemantauan log/disk dan pengingat rotasi token tunnel.
-- [ ] Bila pembayaran aktif: kredensial DOKU sandbox, callback URL
-      `https://<DOMAIN>/v1/payments/doku/notification`, dan verifikasi 401
-      tanpa tanda tangan.
+- [ ] Bila pembayaran aktif: `PAYMENT_MODE=sandbox` atau `production`,
+      Client ID + Secret Key DOKU sesuai environment, base URL cocok,
+      callback URL `https://<DOMAIN>/v1/payments/doku/notification`, verifikasi
+      401 tanpa tanda tangan, dan satu transaksi uji (sandbox: QRIS simulator;
+      production: nominal kecil yang disetujui).
+- [ ] Untuk production: layanan QRIS aktif di dashboard DOKU production,
+      `PAYMENT_RETURN_URL`/`PUBLIC_BASE_URL` memakai domain production, dan data
+      uji sudah dibersihkan.

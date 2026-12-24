@@ -8,17 +8,20 @@ Spesifikasi lengkap ada di AIMEMORY.md dan openapi/openapi.yaml.
 | Fase | Status        | Catatan                                                                                                       |
 | ---- | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | 0–11 | Selesai       | Baseline, kontrak, DB, katalog, reservasi, worker, DOKU adapter, pembayaran, pelanggan, staf, email, performa |
-| 12   | Artefak siap  | Compose/Caddy/backup/metrics + smoke via Caddy + restore drill lokal; VPS belum dieksekusi                    |
-| 13   | **Terblokir** | Menunggu kredensial DOKU sandbox asli dan hostname HTTPS publik                                               |
+| 12   | Berjalan      | VPS + Cloudflare Tunnel + Caddy; smoke; backup lokal manual (off-site belum aktif)                              |
+| 13   | **Berjalan**  | DOKU Checkout QRIS-only sandbox E2E + aktivasi layanan QRIS production                                        |
 | 14   | Selesai       | Dokumen handoff ini                                                                                           |
 
 ## 2. Yang dibutuhkan sebelum go-live
 
-- VPS 4 vCPU/8 GB, DNS, akses SSH, port 80/443.
-- Kredensial DOKU sandbox: client id/secret, merchant/terminal id, private key,
-  public key, postal code, dan URL callback terdaftar.
-- Resend API key + alamat pengirim terverifikasi + email staf.
-- Tujuan backup off-site (rclone remote) dan passphrase backup.
+- VPS, DNS, akses SSH, Cloudflare Tunnel; jangan buka port 80/443 di host.
+- DOKU Production: layanan QRIS aktif, Client ID + Secret Key production,
+  `DOKU_BASE_URL=https://api.doku.com`, notification URL terdaftar, dan
+  `PAYMENT_MODE=production`.
+- Sandbox DOKU: Client ID + Secret Key sandbox, QRIS aktif, `PAYMENT_MODE=sandbox`.
+- Tujuan backup off-site (rclone remote) dan passphrase backup; jangan go-live
+  tanpa backup off-site.
+- Resend API key + alamat pengirim terverifikasi + email staf (bila email aktif).
 - Keputusan jam operasional/harga final dari pemilik bisnis.
 
 ## 3. Lingkungan
@@ -29,10 +32,13 @@ Variabel penting (template: `deploy/.env.example`, lokal: `backend/.env.example`
 | ------------------------ | ----------------------------------------------------------- |
 | `APP_ENV`                | `development` atau `production`; produksi menolak mode mock |
 | `DATABASE_URL`           | PostgreSQL; password wajib di produksi                      |
-| `PAYMENT_MODE`           | `mock` (lokal) atau `sandbox` (DOKU)                        |
-| `PUBLIC_BASE_URL`        | URL publik untuk callback/QR                                |
+| `PAYMENT_MODE`           | `mock` (development/test), `sandbox`, atau `production`     |
+| `PUBLIC_BASE_URL`        | origin publik untuk callback/override notification          |
+| `PAYMENT_RETURN_URL`     | halaman kembali setelah Checkout (`/meeting-room/reservasi`)|
 | `ALLOWED_ORIGINS`        | origin dashboard tambahan di belakang proxy                 |
-| `DOKU_*`                 | kredensial sandbox, jangan pernah commit                    |
+| `DOKU_CLIENT_ID`         | Client ID DOKU Checkout (sandbox/production)                |
+| `DOKU_SECRET_KEY`        | Secret Key DOKU Checkout; jangan pernah commit              |
+| `DOKU_BASE_URL`          | `https://api-sandbox.doku.com` atau `https://api.doku.com`  |
 | `EMAIL_PROVIDER`         | `disabled`, `capture`, atau `resend`                        |
 | `STAFF_EMAIL`            | penerima alert staf                                         |
 | `BACKUP_PASSPHRASE_FILE` | lokasi file passphrase backup (secret)                      |
@@ -46,7 +52,8 @@ Rahasia tidak masuk Git: `deploy/.env`, `deploy/secrets/*` di-ignore.
 2. Quote dihitung server dari katalog/paket; harga klien tidak dipercaya.
 3. Reservasi dibuat dalam transaksi: klaim slot (`EXCLUDE`), quote hangus,
    payment attempt, job `payment_generate`.
-4. Worker memanggil DOKU (sandbox), menyimpan QR; browser hanya merender QR.
+4. Worker memanggil DOKU Checkout, menyimpan `checkout_url`; browser membuka
+   halaman pembayaran DOKU. Setelah bayar, pelanggan kembali ke halaman reservasi.
 5. Webhook/rekonsiliasi menulis bukti; konfirmasi + notifikasi email terjadi
    dalam satu transaksi. Slot tidak tersedia saat pembayaran masuk →
    `payment_review` + alert staf.
@@ -98,7 +105,7 @@ Endpoint operasional:
 
 | Gejala                                           | Periksa                                            | Tindakan                                                  |
 | ------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------- |
-| QR tidak muncul                                  | job `payment_generate` queued/failed, log worker   | pastikan worker hidup; retry lewat antrean/rekonsiliasi   |
+| Tombol/URL pembayaran tidak muncul               | job `payment_generate` queued/failed, log worker, `checkout_url` | pastikan worker hidup; cek DOKU Checkout/waktu; rekonsiliasi |
 | Pembayaran sukses tapi reservasi belum confirmed | `payment_events`, `payment_attempts.status`, inbox | jalankan rekonsiliasi dari dashboard                      |
 | Slot bentrok saat pembayaran                     | status `payment_review`                            | hubungi tamu; refund/batalkan; audit wajib                |
 | Email tidak terkirim                             | `notifications.status/last_error`, provider        | perbaiki kredensial; tombol resend                        |
@@ -122,8 +129,10 @@ rahasia, atau isi QR.
 
 ## 10. Batasan dan risiko
 
-- **Fase 13 belum verified**: jangan memberi label “DOKU sandbox verified”.
-- Deployment VPS/HTTPS/backup remote belum dijalankan.
+- **Verifikasi pembayaran:** status DOKU sandbox/production harus mengikuti bukti
+  di `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan klaim verified tanpa bukti.
+- VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
+  belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.
 - Image belum dipin digest immutable.
 - Tidak ada rate limit HTTP; uji 200 rps lokal tidak menggantikan uji VPS.
