@@ -6,9 +6,12 @@ PostgreSQL.
 Frontend Next.js membaca data dari backend Go: harga, ketersediaan, status
 pembayaran, dan QR check-in tiket berasal dari server.
 
-**Status rilis:** aplikasi berjalan di VPS di balik Cloudflare Tunnel. Pembayaran
-reservasi memakai DOKU Checkout QRIS; bukti E2E sandbox dan persiapan production
-dicatat di [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md).
+**Status rilis:** aplikasi staging berjalan di VPS di balik Cloudflare Tunnel
+dengan DOKU Checkout QRIS. E2E sandbox lulus pada 24 Desember 2026 (reservasi
+`TK-1224-KA5` confirmed/paid, webhook, tiket + QR check-in). **Production belum
+diaktifkan:** layanan QRIS production masih `UPDATING`, domain production dan
+backup off-site belum siap. Bukti dan sisa langkah ada di
+[Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md).
 
 ## Daftar isi
 
@@ -363,7 +366,7 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 | 10   | Selesai: email durabel, template, retry, capture                                                                |
 | 11   | Selesai: uji beban 100 ribu, indeks, uji DB mati                                                                |
 | 12   | VPS + Cloudflare Tunnel berjalan; smoke Caddy dan backup scripts tersedia                                        |
-| 13   | **Beralih ke DOKU Checkout QRIS**: sandbox E2E + aktivasi QRIS production sedang berjalan                        |
+| 13   | **DOKU Checkout QRIS**: sandbox E2E lulus; QRIS production masih UPDATING; cutover production belum dilakukan     |
 | 14   | Selesai: README, runbook, dokumentasi handoff                                                                   |
 
 Batasan yang diketahui:
@@ -371,6 +374,9 @@ Batasan yang diketahui:
 - Status verifikasi DOKU Checkout sandbox/production harus merujuk bukti di
   `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan memberi label production
   verified sebelum transaksi production diuji.
+- Production cutover belum dilakukan: layanan QRIS production masih `UPDATING`
+  (diajukan 24 Des 2026 20:25 WIB), domain `tentangkopibytren.web.id` belum
+  di-route, kredensial production belum diambil, dan backup off-site belum aktif.
 - Pesanan meja memakai QRIS statis kafe yang dicek manual oleh kasir. Belum
   dicoba dengan QRIS kafe asli dan e-wallet sungguhan.
 - Tambahan per kategori menu di `backend/internal/tableorder/rules.go` masih

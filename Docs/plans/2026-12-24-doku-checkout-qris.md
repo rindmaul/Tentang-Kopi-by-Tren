@@ -762,7 +762,7 @@ Backup tambahan:
 - Halaman `payment.url` → QRIS-only (`Scan QR Code to Pay`, NMID, invoice, total).
 - `GET /orders/v1/status/{invoice}` sandbox → HTTP 200, `order.status=ORDER_GENERATED`, `transaction.status=PENDING`, `service.id=SCAN_CODE`, `channel.id=QRIS`.
 - QRIS simulator → UI `SCAN QR`/`UPLOAD QR`/`INPUT QR`.
-- Belum ada pembayaran sandbox penuh yang dijalankan; status order di atas adalah order yang belum dibayar.
+- Pembaruan 24 Des 2026: pembayaran sandbox penuh via QRIS simulator berhasil; lihat §11.
 
 ### D. Prinsip yang tidak boleh dilanggar
 
@@ -773,3 +773,38 @@ Backup tambahan:
 - Jangan log secret, token, signature, atau URL pembayaran lengkap.
 - Jangan menghapus data/seed lama tanpa backup dan persetujuan.
 - Jangan reset working tree server yang berisi overlay deployment.
+
+## 11. Status eksekusi — 24 Desember 2026
+
+### Selesai
+
+- Branch `fitur/doku-checkout-qris` dari `main` `da065e9`; overlay server di-commit `3ad58e4`; backend `1d05101`; frontend `503f78e`; docs `cc94558` + commit status ini. Source server sudah di branch ini; image staging `kopi-backend/kopi-web:20261224-503f78e`.
+- Backend: DOKU Checkout `POST /checkout/v1/payment` + Check Status, QRIS-only, Request-Id+body disimpan sebelum network, `checkout_url`/`payment_product`/migrasi 000012, webhook verifier non-SNAP, hanya SUCCESS yang mengubah state, reconcile/expiry/queue refresh, mock gateway, classifier error; paket `internal/qris` dihapus.
+- Frontend/OpenAPI: `PaymentState.checkoutUrl`, `api-types` sinkron, CTA DOKU di StepReview, QR pembayaran dihapus, QR check-in tetap, copy payment, test reservasi; ditambah guard hidrasi draft di `ReservationFlow` agar reload/return tidak menimpa draft dengan `emptyDraft`.
+- Test: backend `go test -count=1 -p 1 ./...` hijau + `go vet`; frontend `api:types:check`, `typecheck`, `lint`, `npm test` 31/31, `build` lulus. `format:check` tetap merah karena baseline EOL CRLF repo-wide (bukan error isi).
+- Deploy staging: preflight 0 error (warning email/off-site), build, migrasi schema 12, seed, smoke publik lulus, webhook tanpa signature 401, `/metrics` 404.
+- E2E sandbox (24 Des 2026): reservasi `TK-1224-KA5` → Checkout QRIS-only DOKU invoice `PAY-TK-1224-KA5` Rp500.000 → QRIS Simulator referensi `TW20261224210013015331` → webhook `processed` (inbox) → reservasi `confirmed`/attempt `paid` 21:00:13 WIB, audit `payment_confirmed`, notifikasi customer+staff dibuat `disabled`, klaim slot aktif. `GO TO MERCHANT` kembali ke `/meeting-room/reservasi`; tiket + QR check-in tampil.
+- Dokumen: ADR 0001, `Docs/doku-checkout.md`, PRD addendum, README, HANDOFF, DEPLOY, AIMEMORY.
+
+### Belum / menunggu
+
+- **QRIS production**: diajukan 24 Des 2026 20:25 WIB; status dashboard masih `UPDATING` per 21:05 WIB. Perlu approval/aktivasi DOKU.
+- **Domain production**: `tentangkopibytren.web.id` belum memiliki A/CNAME tunnel; route Cloudflare perlu ditambahkan. Domain sandbox masih dipakai staging.
+- **Kredensial production**: Client ID `BRN-0236-1795255711356` terlihat; Active Secret Key perlu Reveal/OTP di dashboard production. Belum diambil.
+- **Backup off-site**: `secrets/rclone.conf` tidak ada dan `RCLONE_REMOTE` kosong; backup lokal manual pre-change ada di `/home/serverops/backups/doku-checkout-20261224-202259`. Preflight mengeluarkan warning.
+- **Email production**: `EMAIL_PROVIDER=disabled`; Resend belum dikonfigurasi. Tiket tetap tampil di layar; notifikasi email tidak terkirim.
+- **Data test staging**: DB saat ini berisi 1 reservasi uji (`TK-1224-KA5`) beserta attempt/event/job/notifikasi; 6 guest session lama. Wajib dibersihkan/di-restore sebelum production.
+- **Production cutover BELUM dijalankan** sesuai instruksi user (server sama; sandbox dihapus dan DB dibersihkan nanti saat production; jangan switch ke production sebelum diminta).
+
+### Keputusan / akses yang dibutuhkan
+
+1. Aktivasi QRIS production (approval DOKU) — status `UPDATING`.
+2. Konfirmasi domain production dan akses/route Cloudflare untuk `tentangkopibytren.web.id` (atau domain lain).
+3. OTP Reveal Key / Secret Key DOKU production (atau user mengambil sendiri dan memasang di `.env`).
+4. Target backup off-site (rclone remote/bucket) + kredensial.
+5. Apakah email production tetap `disabled` atau diaktifkan dengan Resend.
+6. Izin final untuk cutover production dan transaksi uji nyata kecil; data test akan dibersihkan setelah backup.
+
+### Langkah cutover (setelah gate di atas)
+
+Ikuti §7.3; ringkas: backup DB+env terbaru → siapkan domain/kredensial/off-site → set `PAYMENT_MODE=production`, base URL production, domain production, image tag baru → deploy → healthz/smoke/webhook 401 → bersihkan data test (setelah backup) → transaksi QRIS produksi kecil + verifikasi tiket/admin → aktifkan backup off-site → monitor.

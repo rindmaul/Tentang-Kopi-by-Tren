@@ -121,3 +121,11 @@ Baris lama tidak diubah; `qr_content` tetap tersimpan untuk audit. Tidak ada bac
 - Backup DB sebelum migrasi/cutover dan sebelum membersihkan data test. Wajibkan backup off-site untuk production.
 - Metrik internal: `/metrics` (jangan publik). Pantau job payment, payment review, pembayaran lewat deadline, heartbeat worker.
 - Dry-run sandbox: buat reservasi → buka Checkout → bayar via QRIS Simulator → cek tiket/DB/webhook.
+
+## 7. Bukti E2E sandbox — 24 Desember 2026
+
+- Branch `fitur/doku-checkout-qris`, image staging `20261224-503f78e`, schema v12.
+- Reservasi `TK-1224-KA5` dibuat lewat UI staging; CTA membuka halaman DOKU Checkout QRIS-only invoice `PAY-TK-1224-KA5` total Rp500.000.
+- Pembayaran via QRIS Simulator (referensi `TW20261224210013015331`); webhook masuk inbox `processed`; reservasi `confirmed`, attempt `paid` pada 21:00:13 WIB; audit `payment_confirmed`; klaim aktif.
+- `GO TO MERCHANT` kembali ke `/meeting-room/reservasi`; tiket confirmed + QR check-in tampil. Notifikasi email tercatat `disabled`.
+- Belum: transaksi production (QRIS production masih `UPDATING`) dan cutover domain/kredensial/off-site.

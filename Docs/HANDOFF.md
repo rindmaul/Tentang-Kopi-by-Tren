@@ -9,7 +9,7 @@ Spesifikasi lengkap ada di AIMEMORY.md dan openapi/openapi.yaml.
 | ---- | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | 0–11 | Selesai       | Baseline, kontrak, DB, katalog, reservasi, worker, DOKU adapter, pembayaran, pelanggan, staf, email, performa |
 | 12   | Berjalan      | VPS + Cloudflare Tunnel + Caddy; smoke; backup lokal manual (off-site belum aktif)                              |
-| 13   | **Berjalan**  | DOKU Checkout QRIS-only sandbox E2E + aktivasi layanan QRIS production                                        |
+| 13   | **Sebagian**  | Sandbox E2E Checkout QRIS lulus; QRIS production masih UPDATING; cutover production belum dilakukan             |
 | 14   | Selesai       | Dokumen handoff ini                                                                                           |
 
 ## 2. Yang dibutuhkan sebelum go-live
@@ -83,9 +83,9 @@ Konvensi:
 - Mutasi reservasi memakai `Idempotency-Key`; retry dengan key sama tidak
   menggandakan reservasi.
 - Error selalu `{"error":{"code","message","fields?","requestId"}}`.
-- Status pembayaran: `unpaid`, `pending`, `paid`, `failed`, `expired`,
-  `unknown`, `review`; status reservasi: `awaiting_payment`, `confirmed`,
-  `payment_review`, `expired`, `cancelled`, `payment_failed`.
+- Status pembayaran (attempt): `queued`, `creating`, `pending`, `unknown`,
+  `paid`, `failed`, `expired`; status reservasi: `awaiting_payment`,
+  `confirmed`, `payment_review`, `expired`, `cancelled`, `payment_failed`.
 
 Endpoint operasional:
 
@@ -116,7 +116,26 @@ Endpoint operasional:
 Log JSON dari API/worker memuat `request_id`; jangan pernah mencatat token,
 rahasia, atau isi QR.
 
-## 9. Bukti pengujian terakhir (3 November 2026)
+## 9. Bukti pengujian
+
+### 24 Desember 2026 — DOKU Checkout QRIS (staging sandbox)
+
+- Backend `go test -count=1 -p 1 ./...` hijau; `go vet ./...` bersih.
+- Frontend `api:types:check`, `typecheck`, `lint`, `npm test` (31/31), dan `build`
+  lulus; `format:check` masih gagal baseline line-ending CRLF repo, bukan error isi.
+- Deploy staging: image `20261224-503f78e`, schema v12, smoke publik lulus,
+  webhook tanpa signature 401, `/metrics` 404.
+- E2E sandbox: reservasi `TK-1224-KA5` → halaman DOKU Checkout QRIS-only
+  (`PAY-TK-1224-KA5`, Rp500.000) → QRIS Simulator (referensi
+  `TW20261224210013015331`) → webhook `processed` → reservasi `confirmed` dan
+  attempt `paid` pada 21:00:13 WIB. Audit `payment_confirmed`; 2 notifikasi
+  dibuat dalam status `disabled` (email belum aktif); klaim slot tetap aktif.
+- `GO TO MERCHANT` kembali ke `/meeting-room/reservasi`; tiket confirmed dan QR
+  check-in `Kode check-in TK-1224-KA5` tampil.
+- Belum: transaksi QRIS production, cutover domain/kredensial production, backup
+  off-site, dan email production.
+
+### 3 November 2026 — baseline
 
 - `go test ./...` hijau; `go vet` bersih.
 - Frontend `typecheck`, `lint`, `format:check`, `build` hijau.
@@ -131,6 +150,9 @@ rahasia, atau isi QR.
 
 - **Verifikasi pembayaran:** status DOKU sandbox/production harus mengikuti bukti
   di `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan klaim verified tanpa bukti.
+- Production belum aktif: QRIS production masih `UPDATING` (diajukan 24 Des 2026
+  20:25 WIB), domain `tentangkopibytren.web.id` belum di-route, kredensial
+  production belum diambil, backup off-site belum aktif, email masih `disabled`.
 - VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
   belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.
@@ -142,5 +164,8 @@ rahasia, atau isi QR.
 
 1. Isi kredensial dan jalankan deployment sesuai Docs/DEPLOY.md.
 2. Jalankan smoke + restore drill di VPS; simpan bukti.
-3. Lanjutkan Fase 13 dengan transaksi DOKU sandbox asli dan bukti redacted.
+3. Setelah QRIS production ACTIVE: siapkan domain production + route Cloudflare,
+   kredensial production, dan backup off-site; jalankan cutover sesuai
+   `Docs/plans/2026-12-24-doku-checkout-qris.md` §7.3 lalu uji transaksi production
+   kecil.
 4. Perbarui AIMEMORY.md setiap perubahan status.
