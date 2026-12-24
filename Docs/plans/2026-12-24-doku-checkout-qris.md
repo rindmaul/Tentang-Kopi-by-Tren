@@ -822,3 +822,11 @@ Ikuti §7.3; ringkas: backup DB+env terbaru → siapkan domain/kredensial/off-si
 - Gate yang tersisa: QRIS production ACTIVE. Paket minimum uji live adalah `meeting-room-2-jam` Rp500.000 (F&B min spend Rp1.250.000); perlu konfirmasi user sebelum pembayaran nyata.
 - Skrip cutover siap-jalan: `/home/serverops/backups/doku-checkout-20261224-precutover/run-cutover.sh` (gate probe Checkout 200 → stop api/worker → backup final → cleanup SQL → pasang `.env` production → `deploy.sh` → verifikasi health/webhook/schema). Script akan membatalkan diri bila probe masih `PAYMENT CHANNEL IS INACTIVE`.
 - Pembayaran QRIS production harus dilakukan user dengan aplikasi QRIS nyata (QRIS Simulator hanya untuk sandbox); agent dapat membuat reservasi/order dan menyiapkan QR, tetapi tidak dapat membayar atas nama user.
+
+## 13. Bukti live test video & restore drill — 25 Desember 2026
+
+- Video live test alur reservasi (76 dtk, 1440×900, MP4) direkam di domain live `tentangkopibytren.web.id` dalam mode sandbox: beranda → scroll bagian Meeting Room → klik CTA “Cek ketersediaan & reservasi” → pilih jadwal (27 Des 2026 10.00–12.00) → isi data → pilih 5 minuman (2 Affogato, Americano, Cafe Latte, Cappuccino) → tinjau → setujui → konfirmasi → halaman DOKU Checkout QRIS-only invoice `PAY-TK-1225-AN7` Rp500.000. Loading DOKU (~12 dtk) dipotong dari video; file `tmp/reservasi-live-test-final.mp4` di workspace.
+- Rekaman membuat reservasi uji `TK-1225-AN7`; DB live kemudian dibersihkan kembali (semua tabel transaksi 0; seed/admin utuh).
+- Temuan UX pra-ada: link “Reservasi” di dropdown “Tentang Kopi” terhalang overlay hero di viewport 1440×900 dan Chrome yang diuji; jalur CTA bagian Meeting Room berfungsi. Tidak diubah dalam scope pembayaran; perlu perbaikan terpisah.
+- Restore drill: `db-staging-precutover.dump` dipulihkan ke DB sementara `kopi_restore_drill` → schema 12, `TK-1224-KA5` confirmed/paid, seed utuh; DB drill dihapus. Bukti di `/home/serverops/backups/doku-checkout-20261224-precutover/restore-drill.txt`.
+- Watcher cutover tetap berjalan; QRIS production masih `UPDATING` saat bukti ini dicatat.
