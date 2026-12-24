@@ -808,3 +808,14 @@ Backup tambahan:
 ### Langkah cutover (setelah gate di atas)
 
 Ikuti §7.3; ringkas: backup DB+env terbaru → siapkan domain/kredensial/off-site → set `PAYMENT_MODE=production`, base URL production, domain production, image tag baru → deploy → healthz/smoke/webhook 401 → bersihkan data test (setelah backup) → transaksi QRIS produksi kecil + verifikasi tiket/admin → aktifkan backup off-site → monitor.
+
+## 12. Pembaruan persiapan cutover — 24 Desember 2026 (~23:00 WIB)
+
+- Domain `tentangkopibytren.web.id` sudah di-route Cloudflare ke tunnel; `/healthz` 200. Karena Caddy menerima host apa pun, domain production sementara menyajikan staging mode `sandbox` sampai cutover.
+- Secret Key production berhasil diambil via OTP dan disimpan di `deploy/secrets/doku-production.json` (600) + salinan backup. Validasi CheckStatus read-only ke `api.doku.com` → 404 `data_not_found` (kredensial/signature/base URL diterima).
+- Probe `POST /checkout/v1/payment` production (Rp1.000, tidak dibayar) → HTTP 400 `PAYMENT CHANNEL IS INACTIVE`; QRIS production masih `UPDATING` (diajukan 20:25 WIB). Order probe tidak dibayar dan akan kedaluwarsa.
+- Backup pre-cutover: `/home/serverops/backups/doku-checkout-20261224-precutover` (`db-staging-precutover.dump`, `deploy.env.precutover`, `secrets.tgz`, status git/image/ps).
+- DB staging sudah dibersihkan: semua tabel transaksi 0; seed/admin tetap `admin_users=1`, `menu_categories=6`, `menu_items=77`, `reservation_packages=2`, `reservation_options=11`, `resources=1`, `site_settings=1`, `schema_migrations=1` (v12).
+- `.env` production pending ada di backup dir (`deploy.env.production.pending`) dengan domain/URL production, `PAYMENT_MODE=production`, `DOKU_BASE_URL=https://api.doku.com`, Client ID/Secret production, `IMAGE_TAG=20261224-prod-503f78e`; dry-run preflight production lulus 0 error. `.env` aktif tetap mode sandbox.
+- Keputusan user: domain production `tentangkopibytren.web.id` (route ditambahkan user); backup off-site ditunda (cukup lokal untuk sekarang); email tetap `disabled`; cutover boleh otomatis setelah gate siap, tetapi user dikabari sebelum transaksi QRIS nyata.
+- Gate yang tersisa: QRIS production ACTIVE. Paket minimum uji live adalah `meeting-room-2-jam` Rp500.000 (F&B min spend Rp1.250.000); perlu konfirmasi user sebelum pembayaran nyata.

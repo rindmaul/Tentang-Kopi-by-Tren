@@ -6,11 +6,14 @@ PostgreSQL.
 Frontend Next.js membaca data dari backend Go: harga, ketersediaan, status
 pembayaran, dan QR check-in tiket berasal dari server.
 
-**Status rilis:** aplikasi staging berjalan di VPS di balik Cloudflare Tunnel
-dengan DOKU Checkout QRIS. E2E sandbox lulus pada 24 Desember 2026 (reservasi
-`TK-1224-KA5` confirmed/paid, webhook, tiket + QR check-in). **Production belum
-diaktifkan:** layanan QRIS production masih `UPDATING`, domain production dan
-backup off-site belum siap. Bukti dan sisa langkah ada di
+**Status rilis:** implementasi DOKU Checkout QRIS selesai dan E2E sandbox lulus
+pada 24 Desember 2026 (reservasi `TK-1224-KA5` confirmed/paid, webhook, tiket +
+QR check-in). Domain production `tentangkopibytren.web.id` sudah di-route,
+kredensial production sudah tervalidasi, backup pre-cutover tersedia, dan DB
+staging sudah bersih. **Cutover production belum dilakukan** karena layanan QRIS
+production masih `UPDATING` (probe Checkout production: `PAYMENT CHANNEL IS
+INACTIVE`); production domain sementara menyajikan staging mode sandbox. Bukti
+dan sisa langkah ada di
 [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md).
 
 ## Daftar isi
@@ -375,8 +378,11 @@ Batasan yang diketahui:
   `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan memberi label production
   verified sebelum transaksi production diuji.
 - Production cutover belum dilakukan: layanan QRIS production masih `UPDATING`
-  (diajukan 24 Des 2026 20:25 WIB), domain `tentangkopibytren.web.id` belum
-  di-route, kredensial production belum diambil, dan backup off-site belum aktif.
+  (diajukan 24 Des 2026 20:25 WIB; probe Checkout production menjawab `PAYMENT
+  CHANNEL IS INACTIVE`). Domain production sudah di-route dan kredensial
+  production sudah tervalidasi; DB staging sudah dibersihkan dan backup tersedia.
+  Production domain sementara menyajikan staging sandbox. Backup off-site belum
+  aktif (user memilih backup lokal untuk sekarang).
 - Pesanan meja memakai QRIS statis kafe yang dicek manual oleh kasir. Belum
   dicoba dengan QRIS kafe asli dan e-wallet sungguhan.
 - Tambahan per kategori menu di `backend/internal/tableorder/rules.go` masih

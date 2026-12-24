@@ -9,7 +9,7 @@ Spesifikasi lengkap ada di AIMEMORY.md dan openapi/openapi.yaml.
 | ---- | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | 0–11 | Selesai       | Baseline, kontrak, DB, katalog, reservasi, worker, DOKU adapter, pembayaran, pelanggan, staf, email, performa |
 | 12   | Berjalan      | VPS + Cloudflare Tunnel + Caddy; smoke; backup lokal manual (off-site belum aktif)                              |
-| 13   | **Sebagian**  | Sandbox E2E Checkout QRIS lulus; QRIS production masih UPDATING; cutover production belum dilakukan             |
+| 13   | **Sebagian**  | Sandbox E2E lulus; domain/secret/backup/DB siap; QRIS production masih UPDATING; cutover belum dilakukan            |
 | 14   | Selesai       | Dokumen handoff ini                                                                                           |
 
 ## 2. Yang dibutuhkan sebelum go-live
@@ -132,7 +132,12 @@ rahasia, atau isi QR.
   dibuat dalam status `disabled` (email belum aktif); klaim slot tetap aktif.
 - `GO TO MERCHANT` kembali ke `/meeting-room/reservasi`; tiket confirmed dan QR
   check-in `Kode check-in TK-1224-KA5` tampil.
-- Belum: transaksi QRIS production, cutover domain/kredensial production, backup
+- Kesiapan cutover: domain production di-route (`/healthz` 200); Secret Key
+  production tervalidasi via CheckStatus; probe Checkout production menjawab
+  `PAYMENT CHANNEL IS INACTIVE`; DB staging dibersihkan (seed/admin utuh); backup
+  pre-cutover di `/home/serverops/backups/doku-checkout-20261224-precutover`;
+  `.env` production pending + dry-run preflight lulus 0 error.
+- Belum: transaksi QRIS production (channel belum aktif), live QRIS test, backup
   off-site, dan email production.
 
 ### 3 November 2026 — baseline
@@ -151,8 +156,11 @@ rahasia, atau isi QR.
 - **Verifikasi pembayaran:** status DOKU sandbox/production harus mengikuti bukti
   di `Docs/plans/2026-12-24-doku-checkout-qris.md`; jangan klaim verified tanpa bukti.
 - Production belum aktif: QRIS production masih `UPDATING` (diajukan 24 Des 2026
-  20:25 WIB), domain `tentangkopibytren.web.id` belum di-route, kredensial
-  production belum diambil, backup off-site belum aktif, email masih `disabled`.
+  20:25 WIB) dan probe Checkout production menjawab `PAYMENT CHANNEL IS INACTIVE`.
+  Domain production sudah di-route, kredensial production tervalidasi (CheckStatus
+  404 `data_not_found`), DB staging sudah bersih, dan backup pre-cutover tersedia.
+  Production domain sementara menyajikan staging sandbox. Backup off-site belum
+  aktif (user memilih backup lokal) dan email masih `disabled`.
 - VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
   belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.
