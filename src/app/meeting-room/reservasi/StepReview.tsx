@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   CheckCircleIcon,
   QrCodeIcon,
   TimerIcon,
@@ -28,6 +29,8 @@ import {
 } from "@/lib/reservation-client";
 import {
   idempotencyKeyFor,
+  jakartaDateISO,
+  jakartaTime,
   listLabel,
   normalizePhone,
   formatPhone,
@@ -39,7 +42,6 @@ import {
   type Picked,
   type Step,
 } from "@/lib/reservation-draft";
-import { QrImage } from "./QrImage";
 import { PriceLines, Steps } from "./parts";
 import s from "./reservasi.module.css";
 
@@ -91,6 +93,15 @@ function pickedLines(quote: QuoteResponse, kind: "drink" | "extra"): Picked[] {
     .map((item) => ({ name: item.name, qty: item.quantity }));
 }
 
+function pickedFromReservation(
+  reservation: Reservation,
+  kind: "drink" | "extra",
+): Picked[] {
+  return reservation.items
+    .filter((item) => item.selection === kind && item.quantity > 0)
+    .map((item) => ({ name: item.name, qty: item.quantity }));
+}
+
 export function StepReview({
   draft,
   config,
@@ -128,14 +139,19 @@ export function StepReview({
     ? paymentPhase(reservation)
     : null;
 
-  const isFnb = packageKind === "fnb";
-  const duration = pkg.durationMinutes / 60;
+  const isFnb = reservation
+    ? reservation.package.minSpend > 0
+    : packageKind === "fnb";
+  const duration =
+    (reservation?.package.durationMinutes ?? pkg.durationMinutes) / 60;
 
   // Quote awal untuk ditinjau. Klik bayar tetap meminta quote baru.
   useEffect(() => {
     if (reservation) return;
     let cancelled = false;
-    withSession((csrf) => createQuote(buildQuoteInput(draft, config, pkg.id), csrf))
+    withSession((csrf) =>
+      createQuote(buildQuoteInput(draft, config, pkg.id), csrf),
+    )
       .then((fresh) => {
         if (!cancelled) setQuote(fresh);
       })
@@ -241,6 +257,8 @@ export function StepReview({
     clockReady &&
     remaining === 0 &&
     reservation !== null;
+  const checkoutUrl = reservation?.payment.checkoutUrl;
+  const openCheckout = !expired && checkoutUrl ? checkoutUrl : null;
 
   async function startPayment() {
     setBusy(true);
@@ -278,25 +296,6 @@ export function StepReview({
     }
   }
 
-  async function downloadQr() {
-    const value = reservation?.payment.qrContent;
-    if (!value) return;
-    try {
-      const QR = await import("qrcode");
-      const url = await QR.toDataURL(value, {
-        margin: 2,
-        width: 640,
-        errorCorrectionLevel: "M",
-      });
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `qris-${reservation.code}.png`;
-      link.click();
-    } catch {
-      setError("Gagal mengunduh QR.");
-    }
-  }
-
   async function checkStatus() {
     if (!reservation) return;
     setChecking(true);
@@ -312,12 +311,46 @@ export function StepReview({
     }
   }
 
-  const phone = normalizePhone(draft.phone);
+  const phone = normalizePhone(reservation?.customer?.phone ?? draft.phone);
   const copy = phase ? paymentCopy(phase) : null;
+
+  // Saat reservasi sudah ada (dibuat atau dipulihkan setelah kembali dari
+  // DOKU), data server menjadi sumber tampilan. Draft lokal bisa saja sudah
+  // kosong setelah halaman dimuat ulang.
+  const scheduleLabel = reservation
+    ? `${shortDate(jakartaDateISO(reservation.startAt))} · ${jakartaTime(
+        reservation.startAt,
+        { hour: "2-digit", minute: "2-digit" },
+      )}–${jakartaTime(reservation.endAt, { hour: "2-digit", minute: "2-digit" })}`
+    : draft.date
+      ? `${shortDate(draft.date)} · ${timeRange(draft.start ?? 8, duration)}`
+      : "—";
+  const guestCount = reservation?.guestCount ?? draft.guests;
+  const tableLayout = reservation?.tableLayout || draft.layout || "—";
+  const customerName = (reservation?.customer?.name ?? draft.name).trim();
+  const customerEmail = (reservation?.customer?.email ?? draft.email).trim();
+  const customerOrg = (reservation?.customer?.organization ?? draft.org).trim();
+  const customerPurpose = reservation?.purpose ?? draft.purpose;
+  const customerNotes = (reservation?.notes ?? draft.notes).trim();
+  const platterCount = reservation
+    ? reservation.items
+        .filter((item) => item.selection === "platter")
+        .reduce((sum, item) => sum + item.quantity, 0)
+    : draft.platters;
+  const drinkLines = reservation
+    ? pickedFromReservation(reservation, "drink")
+    : quote
+      ? pickedLines(quote, "drink")
+      : [];
+  const extraLines = reservation
+    ? pickedFromReservation(reservation, "extra")
+    : quote
+      ? pickedLines(quote, "extra")
+      : [];
 
   return (
     <>
-      <Steps current="review" packageKind={packageKind} />
+      <Steps current="review" packageKind={isFnb ? "fnb" : "paid"} />
       <button
         type="button"
         className={s.back}
@@ -348,25 +381,22 @@ export function StepReview({
                   ? `F&B · Free Meeting Room By TREN ${duration} jam`
                   : `Area meeting · ${duration} jam`,
               ],
-              [
-                "Tanggal & jam",
-                `${shortDate(draft.date)} · ${timeRange(draft.start ?? 8, duration)}`,
-              ],
-              ["Jumlah tamu", `${draft.guests} orang`],
-              ["Susunan meja", draft.layout],
+              ["Tanggal & jam", scheduleLabel],
+              ["Jumlah tamu", `${guestCount} orang`],
+              ["Susunan meja", tableLayout],
             ]}
           />
           <ReviewCard
             title="Pemesan"
             onEdit={() => onEdit("details")}
             rows={[
-              ["Nama", draft.name.trim()],
+              ["Nama", customerName || "—"],
               ["WhatsApp", phone ? formatPhone(phone) : "—"],
-              ["Email", draft.email.trim()],
-              ...(draft.org.trim()
-                ? [["Instansi", draft.org.trim()] as [string, string]]
+              ["Email", customerEmail || "—"],
+              ...(customerOrg
+                ? [["Instansi", customerOrg] as [string, string]]
                 : []),
-              ["Keperluan", draft.purpose],
+              ["Keperluan", customerPurpose || "—"],
             ]}
           />
           <ReviewCard
@@ -374,23 +404,23 @@ export function StepReview({
             onEdit={() => onEdit(isFnb ? "menu" : "details")}
             rows={
               isFnb
-                ? ([["Menu", quote ? listLabel(pickedLines(quote, "extra")) : "—"]] as [string, string][])
+                ? ([["Menu", listLabel(extraLines)]] as [string, string][])
                 : [
                     [
                       "Platter",
-                      draft.platters > 0 ? `${draft.platters} piring` : "—",
+                      platterCount > 0 ? `${platterCount} piring` : "—",
                     ],
-                    ["Minuman", quote ? listLabel(pickedLines(quote, "drink")) : "—"],
-                    ...(quote && pickedLines(quote, "extra").length
+                    ["Minuman", listLabel(drinkLines)],
+                    ...(extraLines.length
                       ? [
-                          ["Tambahan", listLabel(pickedLines(quote, "extra"))] as [
+                          ["Tambahan", listLabel(extraLines)] as [
                             string,
                             string,
                           ],
                         ]
                       : []),
-                    ...(draft.notes.trim()
-                      ? [["Catatan", draft.notes.trim()] as [string, string]]
+                    ...(customerNotes
+                      ? [["Catatan", customerNotes] as [string, string]]
                       : []),
                   ]
             }
@@ -431,7 +461,8 @@ export function StepReview({
               )}
               <p className={s.info}>
                 <QrCodeIcon size={18} aria-hidden="true" />
-                Bayar via QRIS. Slot dikunci saat pembayaran dimulai.
+                Bayar QRIS di halaman DOKU. Slot dikunci saat pembayaran
+                dimulai.
               </p>
               <label className={s.agree}>
                 <input
@@ -498,22 +529,9 @@ export function StepReview({
                 </p>
               ) : (
                 <>
-                  <div className={s.qrHead}>
+                  <div className={s.payHead}>
                     <span>QRIS</span>
                     <span>{reservation.code}</span>
-                  </div>
-                  <div className={s.qrBox} data-expired={expired || undefined}>
-                    <div className={s.qr}>
-                      {reservation.payment.qrContent ? (
-                        <QrImage
-                          value={reservation.payment.qrContent}
-                          alt="Kode QRIS pembayaran"
-                        />
-                      ) : (
-                        <p className={s.qrSkeleton} />
-                      )}
-                      {expired && <p>QR kedaluwarsa</p>}
-                    </div>
                   </div>
                   <p className={s.grandTotal}>
                     <span>Total bayar</span>
@@ -529,21 +547,36 @@ export function StepReview({
                       ? "Waktu pembayaran habis, memeriksa status akhir…"
                       : `Bayar dalam ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}
                   </p>
+                  {openCheckout ? (
+                    <>
+                      <a
+                        className={s.primary}
+                        href={openCheckout}
+                        aria-describedby="checkout-doku-note"
+                      >
+                        <ArrowRightIcon size={18} aria-hidden="true" />
+                        Buka halaman pembayaran QRIS
+                      </a>
+                      <p id="checkout-doku-note" className={s.small}>
+                        Halaman pembayaran QRIS DOKU terbuka di tab ini. Setelah
+                        membayar, Anda akan kembali ke halaman reservasi ini.
+                      </p>
+                    </>
+                  ) : (
+                    <p className={s.info} role="status">
+                      <QrCodeIcon size={18} aria-hidden="true" />
+                      {expired
+                        ? "Batas waktu pembayaran tercapai. Kami sedang memeriksa status akhir pembayaran."
+                        : "Halaman pembayaran QRIS sedang disiapkan. Anda dapat memeriksa status pembayaran di bawah ini."}
+                    </p>
+                  )}
                   <button
                     type="button"
-                    className={s.primary}
+                    className={openCheckout ? s.ghost : s.primary}
                     onClick={checkStatus}
-                    disabled={checking || expired}
+                    disabled={checking}
                   >
                     {checking ? "Memeriksa…" : "Periksa status pembayaran"}
-                  </button>
-                  <button
-                    type="button"
-                    className={s.ghost}
-                    onClick={downloadQr}
-                    disabled={!reservation.payment.qrContent}
-                  >
-                    Unduh QR untuk dibayar di ponsel ini
                   </button>
                   <p className={s.small}>
                     Status diperbarui otomatis. Jangan menutup halaman sebelum

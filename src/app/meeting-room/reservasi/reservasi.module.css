@@ -1004,12 +1004,12 @@
   margin: 0;
   accent-color: var(--gold);
 }
-.qrHead {
+.payHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.qrHead span {
+.payHead span {
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--gold-soft);
@@ -1018,47 +1018,10 @@
   font-weight: 700;
   letter-spacing: 0.12em;
 }
-.qrBox {
-  padding: 16px;
-  border-radius: 14px;
-  background: #fff;
-  color: #111;
-  text-align: center;
-}
-.merchant {
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.merchant small {
-  display: block;
-  margin-top: 2px;
-  color: #777;
-  font-size: 11px;
-  font-weight: 400;
-}
-.qr {
-  position: relative;
-  max-width: 240px;
-  margin: 0 auto;
-}
-.qr svg,
 .ticketQr svg {
   display: block;
   width: 100%;
   height: auto;
-}
-.qr p {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(255 255 255 / 0.92);
-  font-weight: 700;
-}
-.qrBox[data-expired] svg {
-  filter: blur(3px);
 }
 .timer {
   display: inline-flex;

@@ -269,7 +269,7 @@ export type PaymentReviewListResponse = {
 export type PaymentState = {
   status: PaymentStatus;
   attemptId?: string;
-  qrContent?: string;
+  checkoutUrl?: string;
   expiresAt: string;
   paidAt?: string;
   lastCheckedAt?: string;

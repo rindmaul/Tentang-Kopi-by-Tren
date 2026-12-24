@@ -264,7 +264,7 @@ paths:
               $ref: "#/components/schemas/CreateReservationRequest"
       responses:
         "202":
-          description: Reservasi tertahan, QR sedang disiapkan worker
+          description: Reservasi tertahan; halaman pembayaran QRIS DOKU sedang disiapkan worker
           content:
             application/json:
               schema:
@@ -337,7 +337,7 @@ paths:
     get:
       tags: [reservasi]
       operationId: getReservation
-      summary: Status reservasi dan payload QR milik tamu
+      summary: Status reservasi dan URL pembayaran milik tamu
       parameters:
         - $ref: "#/components/parameters/ReservationId"
       responses:
@@ -362,7 +362,7 @@ paths:
     post:
       tags: [reservasi]
       operationId: refreshPayment
-      summary: Meminta rekonsiliasi pembayaran (deduplikasi)
+      summary: Meminta rekonsiliasi status pembayaran DOKU Checkout (deduplikasi)
       parameters:
         - $ref: "#/components/parameters/ReservationId"
       responses:
@@ -2227,9 +2227,13 @@ components:
         attemptId:
           type: string
           format: uuid
-        qrContent:
+        checkoutUrl:
           type: string
-          description: Payload QRIS persis dari DOKU. Hanya ada saat pembayaran masih bisa dipakai.
+          format: uri
+          description: |
+            URL halaman pembayaran DOKU Checkout (QRIS-only) untuk pelanggan.
+            Hanya ada saat status pembayaran pending dan URL dari DOKU sudah
+            tersimpan. Mode mock tidak mengembalikan URL ini.
         expiresAt:
           type: string
           format: date-time

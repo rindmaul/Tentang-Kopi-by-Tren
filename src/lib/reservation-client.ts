@@ -252,15 +252,15 @@ export function paymentCopy(phase: PaymentPhase): {
     case "queued":
     case "preparing":
       return {
-        title: "Menyiapkan QRIS",
+        title: "Menyiapkan halaman pembayaran",
         message:
-          "Kode pembayaran sedang dibuat. Halaman ini akan diperbarui otomatis.",
+          "Halaman pembayaran QRIS sedang disiapkan. Halaman ini akan diperbarui otomatis.",
       };
     case "pending":
       return {
         title: "Menunggu pembayaran",
         message:
-          "Pindai QRIS dengan aplikasi bank atau e-wallet, lalu tunggu konfirmasi.",
+          "Selesaikan pembayaran QRIS di halaman pembayaran DOKU, lalu kembali ke halaman ini. Status akan diperbarui otomatis.",
       };
     case "unknown":
       return {

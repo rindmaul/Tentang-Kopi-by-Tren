@@ -79,6 +79,9 @@ export function ReservationFlow({
   const [step, setStep] = useState<Step>("schedule");
   const [packageId] = useState(initialPackageId);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  // Jangan tulis draft kosong sebelum localStorage selesai dibaca; kalau tidak,
+  // reload di tengah pengisian menghapus isian yang sebenarnya tersimpan.
+  const [draftReady, setDraftReady] = useState(false);
   const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
@@ -117,9 +120,13 @@ export function ReservationFlow({
         setSite(siteData);
         const stored = readDraft();
         if (stored) setDraft(stored);
+        setDraftReady(true);
       })
       .catch((error) => {
-        if (!cancelled) setLoadError(messageOf(error));
+        if (!cancelled) {
+          setLoadError(messageOf(error));
+          setDraftReady(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -157,8 +164,8 @@ export function ReservationFlow({
 
   // Simpan draft (bukan tiket) supaya refresh tidak menghilangkan isian.
   useEffect(() => {
-    if (typeof window !== "undefined") saveDraft(draft);
-  }, [draft]);
+    if (draftReady && typeof window !== "undefined") saveDraft(draft);
+  }, [draft, draftReady]);
 
   const update = (patch: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...patch }));
