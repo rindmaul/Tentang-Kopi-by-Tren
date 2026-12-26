@@ -72,10 +72,21 @@ export function ItemSheet({
       }}
     >
       <div className={s.sheetInner}>
+        <button
+          type="button"
+          className={s.sheetClose}
+          onClick={() => dialog.current?.close()}
+          aria-label="Tutup"
+        >
+          <XIcon size={20} aria-hidden="true" />
+        </button>
         <div className={s.sheetScroll}>
           {item.photo && (
             <div className={s.sheetPhoto}>
-              <div>
+              <div
+                className={s.sheetPhotoFrame}
+                data-tile={item.photo.tile !== undefined || undefined}
+              >
                 <MenuPhotoImage
                   key={item.id}
                   photo={item.photo}
@@ -86,14 +97,6 @@ export function ItemSheet({
               </div>
             </div>
           )}
-          <button
-            type="button"
-            className={s.sheetClose}
-            onClick={() => dialog.current?.close()}
-            aria-label="Tutup"
-          >
-            <XIcon size={20} aria-hidden="true" />
-          </button>
           <div className={s.sheetBody}>
             {card.signature && <p className={s.eyebrow}>Signature kedai</p>}
             <h2 id="menu-sheet-title">{card.name}</h2>
