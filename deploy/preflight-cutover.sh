@@ -72,7 +72,7 @@ sb_q() {
 printf '\n-- Database production --\n'
 PROD_SCHEMA=$(prod_q "SELECT version FROM schema_migrations LIMIT 1")
 if [ "$PROD_SCHEMA" = "13" ]; then pass "schema production v13"; else fail "schema production: ${PROD_SCHEMA:-tidak terbaca} (harap 13)"; fi
-PROD_DIRTY=$(prod_q "(SELECT count(*) FROM reservations)+(SELECT count(*) FROM table_orders)+(SELECT count(*) FROM payment_attempts)+(SELECT count(*) FROM webhook_inbox)")
+PROD_DIRTY=$(prod_q "SELECT (SELECT count(*) FROM reservations)+(SELECT count(*) FROM table_orders)+(SELECT count(*) FROM payment_attempts)+(SELECT count(*) FROM webhook_inbox)")
 case "$PROD_DIRTY" in
 	0) pass "DB production bersih (0 transaksi/reservasi/payment/inbox)" ;;
 	"") fail "tidak bisa membaca jumlah transaksi DB production" ;;
