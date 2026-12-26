@@ -111,12 +111,15 @@ cd "$DEPLOY"
    `deploy-prod.sh` build, migrasi, seed, menyalakan cloudflared production,
    dan smoke production. Hanya satu cloudflared yang boleh hidup.
 6. **Verifikasi production:**
-   - `https://tentangkopibytren.web.id/healthz` 200; `/metrics` 404;
-     webhook tanpa signature 401; `/meja/<token>` 200;
-     `/v1/tables/<token>` `payment.qris=true`.
-   - `/v1/payments/doku/notification` menerima webhook production.
-   - `https://sandbox.tentangkopibytren.web.id/healthz` harus 404 (host-guard
-     production); sandbox hanya lewat Tailscale.
+   ```sh
+   TABLE_TOKEN=<token-meja> CHECK_DB=1 sh verify-prod.sh
+   ```
+   Skrip memeriksa: production `/healthz` 200, `/metrics` 404, webhook tanpa
+   signature 401, `/meja/<token>` 200, `payment.qris=true`, host sandbox publik
+   404, sandbox Tailscale 200, dan schema/counts production. Manual:
+   `https://tentangkopibytren.web.id/healthz` 200;
+   `https://sandbox.tentangkopibytren.web.id/healthz` 404; sandbox hanya lewat
+   Tailscale.
 7. **Uji pembayaran QRIS production nyata** (setelah QRIS ACTIVE dan user
    setuju nominal): buat pesanan meja kecil, user membayar dengan aplikasi QRIS,
    verifikasi webhook `processed`, order `queued`, attempt `paid`, audit
