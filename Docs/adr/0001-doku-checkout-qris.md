@@ -1,9 +1,16 @@
-# ADR 0001 — DOKU Checkout QRIS-only untuk Pembayaran Reservasi
+# ADR 0001 — DOKU Checkout QRIS-only untuk Pembayaran Reservasi dan Pesanan Meja
 
 - **Status:** Accepted
 - **Tanggal:** 24 Desember 2026
 - **Pengganti:** persyaratan QRIS Direct/SNAP dan QR pembayaran di dalam halaman reservasi pada `Docs/PRD-reservasi-doku-postgres.md`
 - **Terkait:** `Docs/doku-checkout.md`, `Docs/plans/2026-12-24-doku-checkout-qris.md`
+
+> **Addendum 26 Desember 2026:** keputusan DOKU Checkout QRIS-only diperluas ke
+> **pesanan dari meja** (`/meja/<token>`) untuk pesanan QRIS baru; opsi bayar
+> di kasir tetap. QRIS statis kafe tidak dipakai untuk pesanan baru dan hanya
+> dipertahankan untuk baris lama. `payment_attempts` kini melayani reservasi
+> dan pesanan meja (migrasi `000013`, `table_order_id`); detail alur, bukti
+> E2E sandbox, dan gate production ada di `Docs/plans/2026-12-24-doku-checkout-qris.md` §14.
 
 ## Konteks
 
@@ -35,14 +42,14 @@ Tidak ada transaksi QRIS Direct nyata di production. Target produk adalah produc
    - `payment_product` (`qris_direct` untuk baris lama, `doku_checkout_qris` untuk baris baru);
    - `checkout_url`.
 6. Webhook tetap di `/v1/payments/doku/notification`, diverifikasi dengan signature non-SNAP DOKU sebelum parsing. Hanya `transaction.status=SUCCESS` yang dapat mengubah state finansial; status lain dicatat sebagai event dan expiry tetap ditangani sweeper.
-7. QR check-in pada tiket (`StepDone`) **tidak** berubah. Pesanan dari meja dengan QRIS statis kafe **tidak** berubah. Legacy `/v1/orders` (VA/DOKU Wallet) berada di luar cakupan dan tidak dipakai UI reservasi.
+7. QR check-in pada tiket (`StepDone`) **tidak** berubah. Pesanan dari meja awalnya tetap memakai QRIS statis kafe; **diubah 26 Desember 2026** menjadi DOKU Checkout QRIS-only untuk pesanan QRIS baru (opsi kasir tetap; QRIS statis hanya untuk baris lama). Legacy `/v1/orders` (VA/DOKU Wallet) berada di luar cakupan dan tidak dipakai UI reservasi.
 8. DOKU MCP dan Payment Link manual (produk no-integration) tidak dipakai untuk integrasi.
 
 ## Konsekuensi
 
 - Pelanggan menyelesaikan pembayaran di halaman DOKU; QR pembayaran tidak lagi dirender di dalam aplikasi. Ini mengubah persyaratan UX pada PRD lama.
 - Production perlu **mengaktifkan layanan QRIS** di dashboard DOKU production dan menyiapkan Client ID/Secret production. Sandbox sudah aktif.
-- Satu `payment_attempt` tetap satu reservasi. Tidak ada pembuatan link kedua secara otomatis; kegagalan ambigu menjadi `unknown` dan direkonsiliasi berdasarkan invoice.
+- Satu `payment_attempt` menargetkan tepat satu reservasi atau satu pesanan meja. Tidak ada pembuatan link kedua secara otomatis; kegagalan ambigu menjadi `unknown` dan direkonsiliasi berdasarkan invoice.
 - `docs/doku-integration.md` tetap berlaku untuk legacy VA/DOKU Wallet; reservasi dijelaskan di `Docs/doku-checkout.md`.
 - Kode QRIS Direct dan kredensialnya tidak boleh dipakai lagi setelah cutover; kredensial lama yang pernah terekspos harus dirotasi/dipensiunkan.
 
