@@ -136,8 +136,15 @@ rahasia, atau isi QR.
   signature 401, `/meja/<token>` 200, `payment.qris=true`.
 - **Sandbox:** data utuh (10 meja, 4 reservasi, 1 order Taya, 4 attempt);
   proxy dipublikasikan di `127.0.0.1:18080`; `ALLOWED_ORIGINS` ditambah
-  `https://trenserver.tail5b64a2.ts.net`. Tailscale Serve belum aktif karena
-  fitur Serve belum diizinkan di tailnet (perlu login admin tailnet).
+  `https://trenserver.tail5b64a2.ts.net`. Tailscale Serve belum aktif.
+- **Temuan tailnet:** `trenserver` dimiliki tailnet `eightgpt8080@gmail.com`
+  (tailnet ID `TLz8ZbMvCk11CNTRL`), sedangkan laptop user berada di tailnet
+  `akbarrudinkr@gmail.com` (`100.87.114.48`, laptop `laptop-o2cdccqo`);
+  `trenserver` hanya di-share ke tailnet user. Chrome login sebagai
+  `akbarrudinkr@gmail.com` sudah berhasil mengaktifkan Serve untuk tailnet-nya,
+  tetapi CLI di server tetap menolak karena Serve harus diaktifkan di tailnet
+  pemilik `trenserver` (`eightgpt8080@gmail.com`). MagicDNS
+  `trenserver.tail5b64a2.ts.net` bisa di-resolve dari laptop ke `100.91.143.101`.
 - **Belum / gate:** QRIS production masih `UPDATING` (probe Checkout 400
   `PAYMENT CHANNEL IS INACTIVE`), Tailscale Serve belum aktif, dan cutover
   publik belum dilakukan — domain production/sandbox masih menyajikan staging.

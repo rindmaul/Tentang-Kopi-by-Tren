@@ -66,9 +66,15 @@ sh tailscale-sandbox.sh   # hanya untuk sandbox
   `127.0.0.1:18080`; ALLOWED_ORIGINS sandbox ditambah URL Tailscale.
 - Backup persiapan: `/home/serverops/backups/doku-checkout-20261226-prodprep`
   (dump sandbox, env sandbox/production, cleanup SQL, verifikasi).
-- **Belum:** aktivasi Tailscale Serve (menunggu login admin tailnet) dan QRIS
-  production (masih `UPDATING`/`PAYMENT CHANNEL IS INACTIVE`). Cloudflared
-  production belum dijalankan; domain publik masih menyajikan staging.
+- **Belum:** aktivasi Tailscale Serve dan QRIS production (masih
+  `UPDATING`/`PAYMENT CHANNEL IS INACTIVE`). Cloudflared production belum
+  dijalankan; domain publik masih menyajikan staging.
+- **Catatan tailnet:** `trenserver` dimiliki tailnet `eightgpt8080@gmail.com`
+  (tailnet ID `TLz8ZbMvCk11CNTRL`), sedangkan laptop user ada di tailnet
+  `akbarrudinkr@gmail.com` dan melihat `trenserver` sebagai shared machine.
+  Serve harus diaktifkan di tailnet **pemilik** `trenserver`
+  (`eightgpt8080@gmail.com`); MagicDNS `trenserver.tail5b64a2.ts.net` resolve
+  ke `100.91.143.101` dari laptop.
 
 ## 4. Gate cutover
 
