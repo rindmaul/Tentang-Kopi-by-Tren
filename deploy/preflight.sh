@@ -3,12 +3,15 @@
 #
 #   sh deploy/preflight.sh [--mode tunnel|public]
 #
-# Memeriksa deploy/.env, rahasia backup, Docker, dan DNS sebelum deploy.
-# Tidak mengubah apa pun (kecuali chmod 600 pada .env bila memungkinkan).
+# Memeriksa env deploy, rahasia backup, Docker, dan DNS sebelum deploy.
+# ENV_FILE memilih file env (default .env; production: .env.production).
+# Tidak mengubah apa pun (kecuali chmod 600 pada env bila memungkinkan).
 set -u
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR" || exit 1
+
+ENV_FILE=${ENV_FILE:-.env}
 
 MODE=tunnel
 while [ $# -gt 0 ]; do
@@ -69,18 +72,18 @@ if ! command -v curl >/dev/null 2>&1; then
 	fail "curl tidak ada di PATH (dibutuhkan smoke test)"
 fi
 
-if [ ! -f .env ]; then
-	fail "deploy/.env belum ada; jalankan: cp deploy/.env.example deploy/.env"
+if [ ! -f "$ENV_FILE" ]; then
+	fail "deploy/$ENV_FILE belum ada; siapkan dari deploy/.env.example"
 	exit 1
 fi
-if grep -q "$(printf '\r')" .env 2>/dev/null; then
-	fail "deploy/.env memakai CRLF; jalankan: sed -i 's/\r$//' deploy/.env"
+if grep -q "$(printf '\r')" "$ENV_FILE" 2>/dev/null; then
+	fail "deploy/$ENV_FILE memakai CRLF; jalankan: sed -i 's/\r$//' deploy/$ENV_FILE"
 fi
-chmod 600 .env 2>/dev/null || true
+chmod 600 "$ENV_FILE" 2>/dev/null || true
 
 set -a
 # shellcheck disable=SC1091
-. ./.env
+. "./$ENV_FILE"
 set +a
 
 DOMAIN=${DOMAIN:-}

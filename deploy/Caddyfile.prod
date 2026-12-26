@@ -1,0 +1,82 @@
+# Caddy production — hanya menerima Host domain production.
+#
+# Stack production berjalan di project Compose terpisah (tentang-kopi-prod).
+# Cloudflare Tunnel production tetap memakai hostname `tentangkopibytren.web.id`;
+# hostname sandbox (jika masih ada di ingress tunnel) akan mendapat 404 di sini,
+# sehingga sandbox tidak dapat diakses publik dan hanya tersedia lewat Tailscale.
+#
+# TLS publik diakhiri Cloudflare; cloudflared meneruskan HTTP ke Caddy.
+{
+	admin off
+	auto_https off
+
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	@production host {$DOMAIN}
+	handle @production {
+		# Metrik hanya untuk jaringan internal, tidak lewat proxy publik.
+		handle /metrics {
+			respond 404
+		}
+
+		handle /healthz {
+			reverse_proxy api:8080 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+				}
+			}
+		}
+
+		handle /v1/* {
+			reverse_proxy api:8080 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+					response_header_timeout 450ms
+				}
+			}
+		}
+
+		handle {
+			reverse_proxy web:3000 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+				}
+			}
+		}
+	}
+
+	# Host selain domain production (mis. sandbox) ditolak.
+	handle {
+		respond 404
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -6,12 +6,20 @@
 # - tunnel (default): Cloudflare Tunnel, tanpa port publik.
 # - public: Caddy membuka 80/443 dan menerbitkan sertifikat ACME.
 #
-# Profil backup diaktifkan otomatis bila RCLONE_REMOTE di deploy/.env terisi.
+# Profil backup diaktifkan otomatis bila RCLONE_REMOTE terisi.
+# Variabel opsional untuk stack lain (mis. production):
+#   ENV_FILE=.env.production COMPOSE_PROJECT=tentang-kopi-prod \
+#   COMPOSE_OVERRIDE=docker-compose.prod.yml sh deploy/deploy.sh
+#
 # Semua perintah dijalankan dari direktori deploy/.
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR" || exit 1
+
+ENV_FILE=${ENV_FILE:-.env}
+COMPOSE_PROJECT=${COMPOSE_PROJECT:-}
+COMPOSE_OVERRIDE=${COMPOSE_OVERRIDE:-}
 
 MODE=tunnel
 SKIP_SMOKE=0
@@ -38,16 +46,23 @@ case "$MODE" in
 		;;
 esac
 
-sh ./preflight.sh --mode "$MODE"
+ENV_FILE="$ENV_FILE" sh ./preflight.sh --mode "$MODE"
 
 set -a
 # shellcheck disable=SC1091
-. ./.env
+. "./$ENV_FILE"
 set +a
 
 # Selalu sebut file compose secara eksplisit agar mode public memakai override
-# ports/ACME. Tanpa -f, Compose juga membaca .env di direktori ini.
-COMPOSE_ARGS="-f docker-compose.yml"
+# ports/ACME. --env-file memilih env untuk interpolasi (production memakai
+# .env.production); COMPOSE_OVERRIDE menambah override khusus stack.
+COMPOSE_ARGS="--env-file $ENV_FILE -f docker-compose.yml"
+if [ -n "$COMPOSE_PROJECT" ]; then
+	COMPOSE_ARGS="-p $COMPOSE_PROJECT $COMPOSE_ARGS"
+fi
+if [ -n "$COMPOSE_OVERRIDE" ]; then
+	COMPOSE_ARGS="$COMPOSE_ARGS -f $COMPOSE_OVERRIDE"
+fi
 if [ "$MODE" = public ]; then
 	COMPOSE_ARGS="$COMPOSE_ARGS -f docker-compose.public.yml"
 fi

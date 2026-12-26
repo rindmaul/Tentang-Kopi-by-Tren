@@ -1,0 +1,30 @@
+# Override stack production (project terpisah dari sandbox).
+#
+# Pakai lewat deploy/deploy-prod.sh:
+#   ENV_FILE=.env.production COMPOSE_PROJECT=tentang-kopi-prod \
+#   COMPOSE_OVERRIDE=docker-compose.prod.yml
+#
+# - env_file service backend diganti ke .env.production (bukan .env sandbox);
+# - Caddy memakai Caddyfile.prod yang hanya menerima host domain production;
+# - volume/network terpisah karena project Compose berbeda
+#   (tentang-kopi-prod_pgdata, tentang-kopi-prod_internal, dst).
+name: tentang-kopi-prod
+
+services:
+  migrate:
+    env_file: !override
+      - .env.production
+  api:
+    env_file: !override
+      - .env.production
+  worker:
+    env_file: !override
+      - .env.production
+  backup:
+    env_file: !override
+      - .env.production
+  proxy:
+    volumes: !override
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config

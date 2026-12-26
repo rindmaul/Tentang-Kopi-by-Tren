@@ -1,0 +1,9 @@
+# Override akses sandbox lewat Tailscale.
+#
+# Caddy sandbox tetap internal untuk cloudflared; port loopback ini dipakai
+# `tailscale serve` agar sandbox dapat diakses dari perangkat di tailnet tanpa
+# membuka port ke internet. Project tetap tentang-kopi (sandbox).
+services:
+  proxy:
+    ports:
+      - "127.0.0.1:${SANDBOX_LOOPBACK_PORT:-18080}:80"
