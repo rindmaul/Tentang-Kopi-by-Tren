@@ -2,8 +2,8 @@
 # terpasang di mesin ini; jangan memakai Go sistem (1.24.1) yang gagal build.
 
 GO ?= GOTOOLCHAIN=go1.25.7 go
-DB_URL ?= postgres://kopi@127.0.0.1:55432/kopi?sslmode=disable
-TEST_DB_URL ?= postgres://kopi@127.0.0.1:55432/kopi_test?sslmode=disable
+DB_URL ?= postgres://kopi@127.0.0.1:15432/kopi?sslmode=disable
+TEST_DB_URL ?= postgres://kopi@127.0.0.1:15432/kopi_test?sslmode=disable
 
 .PHONY: build test test-db vet fmt db-start db-stop migrate seed
 
