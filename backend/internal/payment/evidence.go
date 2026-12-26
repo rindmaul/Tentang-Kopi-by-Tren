@@ -84,12 +84,36 @@ func (s *Service) quarantine(ctx context.Context, tx pgx.Tx, inboxID string, cau
 
 // applyEvidence adalah satu-satunya tempat status finansial berubah.
 //
-// Dipanggil dengan reservation dan payment attempt sudah dikunci FOR UPDATE.
+// Bukti diteruskan ke target payment attempt: reservasi atau pesanan meja.
 // Hanya bukti sukses yang boleh mengubah status finansial. Status non-sukses
 // (PENDING, EXPIRED, FAILED, REFUNDED) sudah dicatat sebagai payment_event,
-// tetapi tidak melepas klaim atau mengonfirmasi reservasi; expiry tetap
-// ditangani sweeper ExpireDue.
+// tetapi tidak melepas klaim atau mengonfirmasi pesanan; expiry tetap ditangani
+// sweeper masing-masing.
 func (s *Service) applyEvidence(ctx context.Context, tx pgx.Tx, ev evidence, requestID string) error {
+	var reservationID, tableOrderID *string
+	err := tx.QueryRow(ctx, `
+		SELECT reservation_id::text, table_order_id::text
+		FROM payment_attempts WHERE merchant_reference = $1`, ev.Invoice).
+		Scan(&reservationID, &tableOrderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvoiceTidakDikenal
+	}
+	if err != nil {
+		return fmt.Errorf("baca target bukti: %w", err)
+	}
+	if reservationID != nil {
+		return s.applyReservationEvidence(ctx, tx, ev, requestID)
+	}
+	if tableOrderID != nil {
+		return s.applyTableOrderEvidence(ctx, tx, *tableOrderID, ev, requestID)
+	}
+	return ErrInvoiceTidakDikenal
+}
+
+// applyReservationEvidence menerapkan bukti untuk payment attempt reservasi.
+//
+// Dipanggil dengan reservation dan payment attempt sudah dikunci FOR UPDATE.
+func (s *Service) applyReservationEvidence(ctx context.Context, tx pgx.Tx, ev evidence, requestID string) error {
 	var (
 		attemptID     string
 		reservationID string
@@ -149,6 +173,165 @@ func (s *Service) applyEvidence(ctx context.Context, tx pgx.Tx, ev evidence, req
 		return s.markReview(ctx, tx, reservationID, resStatus, "pembayaran masuk setelah tenggang klaim", requestID)
 	}
 	return s.confirm(ctx, tx, attemptID, reservationID, ev, version, requestID)
+}
+
+// applyTableOrderEvidence menerapkan bukti untuk payment attempt pesanan meja.
+//
+// Urutan kunci: pesanan meja lalu payment attempt, sama dengan jalur
+// pembatalan/konfirmasi pesanan.
+func (s *Service) applyTableOrderEvidence(ctx context.Context, tx pgx.Tx, orderID string, ev evidence, requestID string) error {
+	var (
+		orderStatus  string
+		orderVersion int
+		orderPaidAt  *time.Time
+		orderTotal   int64
+	)
+	err := tx.QueryRow(ctx, `
+		SELECT status, version, paid_at, total
+		FROM table_orders WHERE id = $1::uuid FOR UPDATE`, orderID).
+		Scan(&orderStatus, &orderVersion, &orderPaidAt, &orderTotal)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvoiceTidakDikenal
+	}
+	if err != nil {
+		return fmt.Errorf("kunci pesanan meja untuk bukti: %w", err)
+	}
+
+	var (
+		attemptID     string
+		attemptAmount int64
+		attemptStatus string
+	)
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, amount, status
+		FROM payment_attempts WHERE merchant_reference = $1 FOR UPDATE`, ev.Invoice).
+		Scan(&attemptID, &attemptAmount, &attemptStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvoiceTidakDikenal
+	}
+	if err != nil {
+		return fmt.Errorf("kunci attempt pesanan meja untuk bukti: %w", err)
+	}
+
+	statusForEvent := ev.StatusText
+	if ev.Success {
+		statusForEvent = "paid"
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO payment_events (payment_attempt_id, source, status, amount, provider_reference, payload)
+		VALUES ($1::uuid, $2, $3, $4, NULLIF($5, ''), $6)`,
+		attemptID, ev.Source, statusForEvent, ev.Amount, ev.ProviderRef, ev.Payload); err != nil {
+		return fmt.Errorf("simpan payment event pesanan meja: %w", err)
+	}
+	if !ev.Success {
+		return nil
+	}
+
+	// Sudah lunas: webhook/rekonsiliasi ganda tidak boleh mengubah apa pun.
+	if attemptStatus == "paid" || orderPaidAt != nil {
+		if attemptStatus != "paid" {
+			if _, err := tx.Exec(ctx, `
+				UPDATE payment_attempts
+				SET status = 'paid', paid_at = COALESCE(paid_at, $2),
+				    provider_reference = COALESCE(NULLIF($3, ''), provider_reference), updated_at = now()
+				WHERE id = $1::uuid`, attemptID, paidAtOr(ev, s.now()), ev.ProviderRef); err != nil {
+				return fmt.Errorf("sinkronkan attempt pesanan meja yang sudah lunas: %w", err)
+			}
+		}
+		return nil
+	}
+	if ev.Amount != orderTotal || ev.Amount != attemptAmount {
+		return s.markTableOrderReview(ctx, tx, attemptID, orderID, orderStatus, orderVersion,
+			ev, "nominal pembayaran tidak cocok", requestID)
+	}
+	if orderStatus == "awaiting_payment" {
+		return s.confirmTableOrder(ctx, tx, attemptID, orderID, orderVersion, ev, requestID)
+	}
+	if orderStatus == "queued" || orderStatus == "preparing" ||
+		orderStatus == "delivering" || orderStatus == "completed" {
+		return s.markTableOrderReview(ctx, tx, attemptID, orderID, orderStatus, orderVersion,
+			ev, "pembayaran masuk setelah pesanan tidak aktif", requestID)
+	}
+	return s.markTableOrderReview(ctx, tx, attemptID, orderID, orderStatus, orderVersion,
+		ev, "pembayaran masuk setelah pesanan tidak aktif", requestID)
+}
+
+func paidAtOr(ev evidence, fallback time.Time) time.Time {
+	if ev.PaidAt != nil {
+		return *ev.PaidAt
+	}
+	return fallback
+}
+
+// confirmTableOrder menandai pesanan meja lunas dan memasukkannya ke antrean
+// barista. Hanya dipanggil saat pesanan masih awaiting_payment.
+func (s *Service) confirmTableOrder(ctx context.Context, tx pgx.Tx, attemptID, orderID string, version int, ev evidence, requestID string) error {
+	paidAt := paidAtOr(ev, s.now())
+	if _, err := tx.Exec(ctx, `
+		UPDATE payment_attempts
+		SET status = 'paid', paid_at = $2, provider_reference = COALESCE(NULLIF($3, ''), provider_reference),
+		    updated_at = now()
+		WHERE id = $1::uuid AND status <> 'paid'`,
+		attemptID, paidAt, ev.ProviderRef); err != nil {
+		return fmt.Errorf("tandai attempt pesanan meja paid: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE table_orders
+		SET status = 'queued', paid_at = COALESCE(paid_at, $2), paid_by = 'doku',
+		    queued_at = COALESCE(queued_at, now()), version = version + 1, updated_at = now()
+		WHERE id = $1::uuid AND status = 'awaiting_payment'`, orderID, paidAt)
+	if err != nil {
+		return fmt.Errorf("konfirmasi pesanan meja: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("konfirmasi pesanan meja: status berubah saat dikunci")
+	}
+	before, _ := json.Marshal(map[string]any{"status": "awaiting_payment", "version": version})
+	after, _ := json.Marshal(map[string]any{"status": "queued", "paymentStatus": "paid", "version": version + 1})
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO audit_log (actor, action, entity_type, entity_id, before, after, request_id)
+		VALUES ('system', 'table_order_qris_confirmed', 'table_order', $1::uuid, $2, $3, NULLIF($4, ''))`,
+		orderID, before, after, requestID); err != nil {
+		return fmt.Errorf("audit konfirmasi pesanan meja: %w", err)
+	}
+	return nil
+}
+
+// markTableOrderReview membuka telaah staf untuk pembayaran DOKU yang datang
+// saat pesanan sudah tidak aktif atau nominalnya tidak cocok. Attempt ditandai
+// paid agar rekonsiliasi berhenti; pesanan masuk jalur Cek QRIS kasir dengan
+// payment_claimed_at terisi supaya tetap memenuhi constraint lama.
+func (s *Service) markTableOrderReview(ctx context.Context, tx pgx.Tx, attemptID, orderID, orderStatus string, version int, ev evidence, reason, requestID string) error {
+	paidAt := paidAtOr(ev, s.now())
+	if _, err := tx.Exec(ctx, `
+		UPDATE payment_attempts
+		SET status = 'paid', paid_at = COALESCE(paid_at, $2),
+		    provider_reference = COALESCE(NULLIF($3, ''), provider_reference), updated_at = now()
+		WHERE id = $1::uuid`, attemptID, paidAt, ev.ProviderRef); err != nil {
+		return fmt.Errorf("tandai attempt pesanan meja untuk review: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE table_orders
+		SET status = 'payment_review', payment_claimed_at = COALESCE(payment_claimed_at, now()),
+		    paid_at = COALESCE(paid_at, $2), version = version + 1, updated_at = now()
+		WHERE id = $1::uuid
+		  AND status IN ('awaiting_payment', 'awaiting_cashier', 'payment_review', 'expired', 'cancelled')`,
+		orderID, paidAt)
+	if err != nil {
+		return fmt.Errorf("tandai pesanan meja review: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	before, _ := json.Marshal(map[string]any{"status": orderStatus, "version": version})
+	after, _ := json.Marshal(map[string]any{"status": "payment_review", "paymentStatus": "paid", "version": version + 1})
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO audit_log (actor, action, entity_type, entity_id, before, after, reason, request_id)
+		VALUES ('system', 'table_order_payment_review_opened', 'table_order', $1::uuid, $2, $3, $4, NULLIF($5, ''))`,
+		orderID, before, after, reason, requestID); err != nil {
+		return fmt.Errorf("audit review pesanan meja: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) confirm(ctx context.Context, tx pgx.Tx, attemptID, reservationID string, ev evidence, version int, requestID string) error {
@@ -370,6 +553,34 @@ func (s *Service) QueueRefresh(ctx context.Context, reservationID, sessionID str
 		ON CONFLICT (dedupe_key) DO NOTHING`, attemptID, dedupe)
 	if err != nil {
 		return false, fmt.Errorf("antre rekonsiliasi: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// QueueTableOrderRefresh mengantrekan rekonsiliasi pembayaran pesanan meja
+// milik sesi tamu. Dikoaleskan per 10 detik seperti tombol periksa status
+// reservasi.
+func (s *Service) QueueTableOrderRefresh(ctx context.Context, orderID, sessionID string) (bool, error) {
+	var attemptID string
+	err := s.Pool.QueryRow(ctx, `
+		SELECT a.id::text
+		FROM payment_attempts a
+		JOIN table_orders o ON o.id = a.table_order_id
+		WHERE o.id = $1::uuid AND o.session_id = $2::uuid`, orderID, sessionID).Scan(&attemptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("cari attempt refresh pesanan meja: %w", err)
+	}
+	bucket := s.now().Unix() / 10
+	dedupe := fmt.Sprintf("reconcile:%s:%d", attemptID, bucket)
+	tag, err := s.Pool.Exec(ctx, `
+		INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
+		VALUES ('payment_reconcile', $1::uuid, $2, now())
+		ON CONFLICT (dedupe_key) DO NOTHING`, attemptID, dedupe)
+	if err != nil {
+		return false, fmt.Errorf("antre rekonsiliasi pesanan meja: %w", err)
 	}
 	return tag.RowsAffected() > 0, nil
 }

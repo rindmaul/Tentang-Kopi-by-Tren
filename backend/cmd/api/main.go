@@ -75,10 +75,10 @@ func run() error {
 		return err
 	}
 	orders.Enabled = cfg.Ordering.Enabled
-	// QRIS pesanan meja adalah QRIS statis kafe, terpisah dari DOKU reservasi.
-	if orders.QRIS, err = cfg.StaticQRIS(); err != nil {
-		return err
-	}
+	// QRIS pesanan meja memakai DOKU Checkout yang sama dengan reservasi.
+	// QRIS statis kafe tidak dipakai untuk pesanan baru; hanya baris lama yang
+	// masih dibaca lewat fallback legacy.
+	orders.QRISEnabled = paySvc != nil
 	orders.PaymentMinutes = cfg.Ordering.PaymentMinutes
 	orders.CashierTTL = time.Duration(cfg.Ordering.CashierTTLMinute) * time.Minute
 

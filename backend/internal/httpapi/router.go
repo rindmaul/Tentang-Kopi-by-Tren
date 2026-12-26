@@ -30,6 +30,7 @@ func NewRouter(h *Handler, cfg config.Config, notify *dokunotify.Handler) http.H
 	mux.HandleFunc("GET /v1/table-orders", h.ListTableOrders)
 	mux.HandleFunc("GET /v1/table-orders/{id}", h.GetTableOrder)
 	mux.HandleFunc("POST /v1/table-orders/{id}/payment-claim", h.ClaimTableOrderPayment)
+	mux.HandleFunc("POST /v1/table-orders/{id}/payment-refresh", h.RefreshTableOrderPayment)
 	mux.HandleFunc("POST /v1/table-orders/{id}/cancel", h.CancelTableOrder)
 	mux.HandleFunc("POST /v1/admin/login", h.AdminLogin)
 	mux.HandleFunc("POST /v1/admin/logout", h.AdminLogout)

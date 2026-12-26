@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -62,6 +63,9 @@ type Service struct {
 	GraceMinutes   int
 	PaymentMinutes int
 	ReturnURL      string
+	// PublicBaseURL adalah origin publik untuk return URL pesanan meja
+	// (/meja/<token>?v=status).
+	PublicBaseURL string
 	// NotificationURL adalah URL absolut webhook yang dikirim lewat
 	// additional_info.override_notification_url.
 	NotificationURL string
@@ -84,12 +88,35 @@ func (s *Service) grace() time.Duration {
 	return time.Duration(s.GraceMinutes) * time.Minute
 }
 
-// Generate membuat halaman DOKU Checkout untuk satu payment attempt.
+// Generate membuat halaman DOKU Checkout untuk satu payment attempt, baik
+// milik reservasi maupun pesanan dari meja.
+func (s *Service) Generate(ctx context.Context, attemptID string) error {
+	if s.Gateway == nil {
+		return errors.New("payment: gateway pembayaran tidak aktif")
+	}
+	var tableOrderID *string
+	err := s.Pool.QueryRow(ctx, `
+		SELECT table_order_id::text FROM payment_attempts WHERE id = $1::uuid`,
+		attemptID).Scan(&tableOrderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("baca target attempt: %w", err)
+	}
+	if tableOrderID != nil {
+		return s.generateTableOrder(ctx, attemptID, *tableOrderID)
+	}
+	return s.generateReservation(ctx, attemptID)
+}
+
+// generateReservation membuat halaman DOKU Checkout untuk satu payment attempt
+// reservasi.
 //
 // Urutan disengaja: status dan body persis disimpan dan di-commit SEBELUM
 // panggilan jaringan, sehingga worker yang crash bisa dibedakan dari worker
 // yang belum pernah memanggil DOKU.
-func (s *Service) Generate(ctx context.Context, attemptID string) error {
+func (s *Service) generateReservation(ctx context.Context, attemptID string) error {
 	if s.Gateway == nil {
 		return errors.New("payment: gateway pembayaran tidak aktif")
 	}
@@ -215,6 +242,160 @@ func (s *Service) Generate(ctx context.Context, attemptID string) error {
 	return nil
 }
 
+// generateTableOrder membuat halaman DOKU Checkout untuk pesanan dari meja.
+// Kunci diambil berurutan: pesanan meja dulu, lalu payment attempt, sama
+// seperti jalur pembatalan/konfirmasi pesanan agar tidak saling mengunci.
+func (s *Service) generateTableOrder(ctx context.Context, attemptID, orderID string) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("mulai transaksi generate pesanan meja: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var (
+		orderStatus  string
+		deadline     time.Time
+		customerName string
+		token        string
+	)
+	err = tx.QueryRow(ctx, `
+		SELECT o.status, o.payment_deadline, o.customer_name, t.token
+		FROM table_orders o
+		JOIN dining_tables t ON t.id = o.table_id
+		WHERE o.id = $1::uuid
+		FOR UPDATE OF o`, orderID).Scan(&orderStatus, &deadline, &customerName, &token)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("baca pesanan meja: %w", err)
+	}
+
+	var (
+		merchantRef   string
+		amount        int64
+		attemptStatus string
+	)
+	err = tx.QueryRow(ctx, `
+		SELECT merchant_reference, amount, status
+		FROM payment_attempts WHERE id = $1::uuid FOR UPDATE`, attemptID).
+		Scan(&merchantRef, &amount, &attemptStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("baca attempt pesanan meja: %w", err)
+	}
+	if orderStatus != "awaiting_payment" {
+		return nil
+	}
+	switch attemptStatus {
+	case "queued":
+		// jalur normal
+	case "creating":
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts SET status = 'unknown', updated_at = now()
+			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
+			return fmt.Errorf("pulihkan creating pesanan meja ke unknown: %w", err)
+		}
+		return tx.Commit(ctx)
+	default:
+		return nil
+	}
+
+	minutes := int(math.Ceil(deadline.Sub(s.now()).Minutes()))
+	if minutes < 1 {
+		minutes = 1
+	}
+	returnURL := s.tableOrderReturnURL(token)
+	req := doku.CheckoutRequest{
+		Order: doku.CheckoutOrder{
+			Order:             doku.Order{InvoiceNumber: merchantRef, Amount: amount},
+			Currency:          "IDR",
+			CallbackURL:       returnURL,
+			CallbackURLCancel: returnURL,
+			CallbackURLResult: returnURL,
+		},
+		Payment: doku.CheckoutPayment{
+			DueDate: minutes,
+			Methods: []string{"QRIS"},
+		},
+		// Pesanan meja hanya mengumpulkan nama; DOKU menerima customer tanpa
+		// email/telepon (field kosong di-omit).
+		Customer: &doku.Customer{Name: customerName},
+		AdditionalInfo: doku.CheckoutAdditionalInfo{
+			OverrideNotificationURL: s.NotificationURL,
+		},
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("susun permintaan Checkout pesanan meja: %w", err)
+	}
+
+	externalID := doku.NewRequestId()
+	tag, err := tx.Exec(ctx, `
+		UPDATE payment_attempts
+		SET status = 'creating', external_request_id = $2, request_body = $3,
+		    attempt_started_at = now(), updated_at = now()
+		WHERE id = $1::uuid AND status = 'queued'`, attemptID, externalID, body)
+	if err != nil {
+		return fmt.Errorf("tandai creating pesanan meja: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit creating pesanan meja: %w", err)
+	}
+
+	res, err := s.Gateway.CreateCheckout(ctx, externalID, body)
+	if err != nil {
+		return s.recordCheckoutFailure(ctx, attemptID, err)
+	}
+	if res == nil || (!s.Mock && res.Payment.URL == "") {
+		return s.recordCheckoutFailure(ctx, attemptID, errors.New("respons Checkout tidak memuat payment.url"))
+	}
+
+	expires := deadline
+	if t, ok := res.Payment.ExpiresAt(); ok && t.Before(expires) {
+		expires = t
+	}
+	tx2, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("mulai transaksi simpan Checkout pesanan meja: %w", err)
+	}
+	defer func() { _ = tx2.Rollback(ctx) }()
+	if _, err := tx2.Exec(ctx, `
+		UPDATE payment_attempts
+		SET status = 'pending', provider_reference = NULLIF($2, ''), checkout_url = NULLIF($3, ''),
+		    expires_at = $4, payment_product = 'doku_checkout_qris', updated_at = now()
+		WHERE id = $1::uuid AND status = 'creating'`,
+		attemptID, res.Payment.TokenID, res.Payment.URL, expires); err != nil {
+		return fmt.Errorf("simpan Checkout pesanan meja: %w", err)
+	}
+	// Deadline pesanan mengikuti expiry DOKU bila DOKU lebih cepat, supaya
+	// penghitung waktu pelanggan dan sweeper tetap sejalan.
+	if _, err := tx2.Exec(ctx, `
+		UPDATE table_orders
+		SET payment_deadline = LEAST(payment_deadline, $2), updated_at = now()
+		WHERE id = $1::uuid AND status = 'awaiting_payment'`, orderID, expires); err != nil {
+		return fmt.Errorf("selaraskan deadline pesanan meja: %w", err)
+	}
+	if err := tx2.Commit(ctx); err != nil {
+		return fmt.Errorf("commit simpan Checkout pesanan meja: %w", err)
+	}
+	return nil
+}
+
+// tableOrderReturnURL mengarahkan pelanggan kembali ke halaman status meja.
+func (s *Service) tableOrderReturnURL(token string) string {
+	base := strings.TrimRight(s.PublicBaseURL, "/")
+	if base == "" {
+		return ""
+	}
+	return base + "/meja/" + token + "?v=status"
+}
+
 // checkoutFailureKind mengklasifikasikan kegagalan setelah status creating.
 //
 // "retry"   : masalah auth/konfigurasi; jangan buat pelanggan gagal, biarkan
@@ -240,6 +421,16 @@ func checkoutFailureKind(err error) string {
 
 // recordCheckoutFailure menangani kegagalan setelah status creating tercatat.
 func (s *Service) recordCheckoutFailure(ctx context.Context, attemptID string, callErr error) error {
+	var tableOrderID *string
+	err := s.Pool.QueryRow(ctx, `
+		SELECT table_order_id::text FROM payment_attempts WHERE id = $1::uuid`, attemptID).
+		Scan(&tableOrderID)
+	if err == nil && tableOrderID != nil {
+		return s.recordTableOrderCheckoutFailure(ctx, attemptID, *tableOrderID, callErr)
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("baca target gagal Checkout: %w", err)
+	}
 	switch checkoutFailureKind(callErr) {
 	case "retry":
 		if _, err := s.Pool.Exec(ctx, `
@@ -286,6 +477,50 @@ func (s *Service) recordCheckoutFailure(ctx context.Context, attemptID string, c
 			UPDATE payment_attempts SET status = 'unknown', updated_at = now()
 			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
 			return fmt.Errorf("tandai unknown: %w", err)
+		}
+		return nil
+	}
+}
+
+// recordTableOrderCheckoutFailure menangani kegagalan Checkout untuk pesanan
+// meja. Kegagalan terminal tidak membatalkan pesanan diam-diam: attempt
+// ditandai failed, pesanan tetap awaiting_payment, dan pelanggan dapat memilih
+// bayar di kasir atau membatalkan. Kegagalan ambigu ditandai unknown dan
+// direkonsiliasi tanpa membuat order kedua.
+func (s *Service) recordTableOrderCheckoutFailure(ctx context.Context, attemptID, orderID string, callErr error) error {
+	switch checkoutFailureKind(callErr) {
+	case "retry":
+		if _, err := s.Pool.Exec(ctx, `
+			UPDATE payment_attempts
+			SET status = 'queued', external_request_id = NULL, request_body = NULL,
+			    attempt_started_at = NULL, updated_at = now()
+			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
+			return fmt.Errorf("kembalikan attempt pesanan meja ke queued: %w", err)
+		}
+		return callErr
+	case "terminal":
+		tx, err := s.Pool.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("transaksi gagal Checkout pesanan meja: %w", err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts SET status = 'failed', updated_at = now()
+			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
+			return fmt.Errorf("tandai attempt pesanan meja failed: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO audit_log (actor, action, entity_type, entity_id, reason)
+			VALUES ('system', 'table_order_payment_failed', 'table_order', $1::uuid, $2)`,
+			orderID, truncateErr(callErr)); err != nil {
+			return fmt.Errorf("audit gagal Checkout pesanan meja: %w", err)
+		}
+		return tx.Commit(ctx)
+	default:
+		if _, err := s.Pool.Exec(ctx, `
+			UPDATE payment_attempts SET status = 'unknown', updated_at = now()
+			WHERE id = $1::uuid AND status = 'creating'`, attemptID); err != nil {
+			return fmt.Errorf("tandai attempt pesanan meja unknown: %w", err)
 		}
 		return nil
 	}

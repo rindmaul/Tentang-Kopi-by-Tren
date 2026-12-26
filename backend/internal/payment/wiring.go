@@ -33,6 +33,7 @@ func NewFromConfig(cfg config.Config, pool *pgxpool.Pool) (*Service, error) {
 			GraceMinutes:   cfg.Reservations.GraceMinutes,
 			PaymentMinutes: cfg.Reservations.PaymentMinutes,
 			ReturnURL:      cfg.PaymentReturnURL,
+			PublicBaseURL:  cfg.PublicBaseURL,
 			NotificationURL: func() string {
 				if cfg.PublicBaseURL == "" {
 					return ""
@@ -74,6 +75,7 @@ func NewFromConfig(cfg config.Config, pool *pgxpool.Pool) (*Service, error) {
 		GraceMinutes:    cfg.Reservations.GraceMinutes,
 		PaymentMinutes:  cfg.Reservations.PaymentMinutes,
 		ReturnURL:       cfg.PaymentReturnURL,
+		PublicBaseURL:   cfg.PublicBaseURL,
 		NotificationURL: notificationURL,
 	}, nil
 }

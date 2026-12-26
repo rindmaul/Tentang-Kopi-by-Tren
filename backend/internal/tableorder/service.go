@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,8 +33,13 @@ type Service struct {
 	// Enabled adalah sakelar pemesanan dari meja.
 	Enabled bool
 	// QRIS adalah QRIS statis kafe dari pengaturan server; nil berarti
-	// pelanggan hanya bisa bayar di kasir.
+	// pelanggan tidak memakai fallback statis. Hanya dipertahankan untuk
+	// kompatibilitas data/tes lama.
 	QRIS *staticqris.Code
+	// QRISEnabled menandakan DOKU Checkout aktif untuk pesanan QRIS baru.
+	// Bila true, setiap pesanan QRIS membuat payment attempt DOKU dan tidak
+	// memakai QRIS statis.
+	QRISEnabled bool
 	// CashierTTL adalah batas menunggu pembayaran di kasir.
 	CashierTTL time.Duration
 }
@@ -90,7 +96,7 @@ func (s *Service) Info(ctx context.Context, token string) (TableInfo, error) {
 		Table:          table,
 		State:          state,
 		Enabled:        s.Enabled,
-		QRISEnabled:    s.QRIS != nil,
+		QRISEnabled:    s.QRISEnabled || s.QRIS != nil,
 		PaymentMinutes: s.PaymentMinutes,
 		AddOns:         AddOnRulesFor(items),
 		ServerTime:     now,
@@ -137,7 +143,7 @@ func (s *Service) Create(ctx context.Context, sessionID, idempotencyKey string, 
 	if !state.Open {
 		return Order{}, &ClosedError{Open: state.Opens, Close: state.Close}
 	}
-	if in.PaymentMethod == MethodQRIS && s.QRIS == nil {
+	if in.PaymentMethod == MethodQRIS && !s.QRISEnabled && s.QRIS == nil {
 		return Order{}, ErrPaymentUnavailable
 	}
 
@@ -289,6 +295,27 @@ func (s *Service) insert(ctx context.Context, p createParams) (Order, error) {
 		}
 	}
 
+	// 5b. Pesanan QRIS baru memakai DOKU Checkout: simpan payment attempt dan
+	// antrekan job pembuatan halaman Checkout. QRIS statis hanya fallback lama.
+	if p.method == MethodQRIS && s.QRISEnabled {
+		merchantRef := fmt.Sprintf("PAY-TO-%s-%03d",
+			strings.ReplaceAll(p.businessDate, "-", ""), orderNo)
+		var attemptID string
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO payment_attempts
+				(table_order_id, merchant_reference, amount, status, expires_at, payment_product)
+			VALUES ($1::uuid, $2, $3, 'queued', $4, 'doku_checkout_qris')
+			RETURNING id::text`,
+			orderID, merchantRef, p.total, p.deadline).Scan(&attemptID); err != nil {
+			return Order{}, fmt.Errorf("simpan payment attempt pesanan meja: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO jobs (kind, entity_id, dedupe_key, run_at)
+			VALUES ('payment_generate', $1::uuid, $2, $3)`,
+			attemptID, "payment_generate:"+attemptID, p.now); err != nil {
+			return Order{}, fmt.Errorf("simpan job Checkout pesanan meja: %w", err)
+		}
+	}
+
 	// 6. Simpan hasil idempoten supaya retry mengembalikan pesanan yang sama.
 	if _, err := tx.Exec(ctx, `
 		UPDATE idempotency_keys SET resource_type = 'table_order', resource_id = $4::uuid
@@ -436,6 +463,11 @@ func cancelTx(ctx context.Context, tx pgx.Tx, id, reason string, refund bool) er
 		WHERE id = $1::uuid`, id, reason, refund); err != nil {
 		return fmt.Errorf("batalkan pesanan: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE payment_attempts SET status = 'expired', updated_at = now()
+		WHERE table_order_id = $1::uuid AND status NOT IN ('paid', 'failed', 'expired')`, id); err != nil {
+		return fmt.Errorf("akhiri payment attempt pesanan: %w", err)
+	}
 	return nil
 }
 
@@ -465,6 +497,17 @@ func (s *Service) ClaimPayment(ctx context.Context, id, sessionID string) (Order
 		return Order{}, fmt.Errorf("baca pesanan: %w", err)
 	}
 	if method != MethodQRIS {
+		return Order{}, ErrInvalidState
+	}
+	var hasDokuPayment bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE table_order_id = $1::uuid)`, id).
+		Scan(&hasDokuPayment); err != nil {
+		return Order{}, fmt.Errorf("cek payment attempt DOKU: %w", err)
+	}
+	if hasDokuPayment {
+		// Pesanan QRIS DOKU dikonfirmasi webhook/rekonsiliasi, bukan klaim
+		// manual "Saya sudah bayar".
 		return Order{}, ErrInvalidState
 	}
 	switch {
@@ -542,6 +585,11 @@ func (s *Service) ExpireUnpaid(ctx context.Context, limit int) (int, error) {
 			UPDATE table_orders SET status = 'expired', version = version + 1
 			WHERE id = $1::uuid AND status = $2`, d.id, d.status); err != nil {
 			return 0, fmt.Errorf("akhiri pesanan: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts SET status = 'expired', updated_at = now()
+			WHERE table_order_id = $1::uuid AND status NOT IN ('paid', 'failed', 'expired')`, d.id); err != nil {
+			return 0, fmt.Errorf("akhiri payment attempt pesanan: %w", err)
 		}
 		reason := "tidak dibayar di kasir"
 		if d.status == StatusAwaitingPayment {

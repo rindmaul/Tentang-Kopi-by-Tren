@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tentang-kopi/backend/internal/apierr"
+	"github.com/tentang-kopi/backend/internal/payment"
 	"github.com/tentang-kopi/backend/internal/tableorder"
 )
 
@@ -80,7 +81,9 @@ type tableOrderLineDTO struct {
 }
 
 type tableOrderPaymentDTO struct {
+	Provider     string `json:"provider"`
 	State        string `json:"state"`
+	CheckoutURL  string `json:"checkoutUrl,omitempty"`
 	QRContent    string `json:"qrContent,omitempty"`
 	MerchantName string `json:"merchantName,omitempty"`
 	ExpiresAt    string `json:"expiresAt,omitempty"`
@@ -245,6 +248,41 @@ func (h *Handler) ClaimTableOrderPayment(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// RefreshTableOrderPayment melayani POST /v1/table-orders/{id}/payment-refresh:
+// mengantrekan rekonsiliasi status pembayaran DOKU untuk pesanan milik sesi.
+func (h *Handler) RefreshTableOrderPayment(w http.ResponseWriter, r *http.Request) {
+	if h.TableOrders == nil || h.Sessions == nil || h.Payments == nil {
+		writeError(w, r, http.StatusServiceUnavailable, apierr.CodeUnavailable, "pembayaran QRIS belum tersedia")
+		return
+	}
+	guest, apiErr := h.requireGuest(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	if !isCSRFValid(r, guest) {
+		writeError(w, r, http.StatusForbidden, apierr.CodeCSRFFailed, "token CSRF tidak cocok")
+		return
+	}
+	id := r.PathValue("id")
+	if !uuidPattern.MatchString(id) {
+		writeError(w, r, http.StatusNotFound, apierr.CodeNotFound, "pesanan tidak ditemukan")
+		return
+	}
+	if _, err := h.Payments.QueueTableOrderRefresh(r.Context(), id, guest.ID); err != nil {
+		if errors.Is(err, payment.ErrNotFound) {
+			writeError(w, r, http.StatusNotFound, apierr.CodeNotFound, "pesanan tidak ditemukan")
+			return
+		}
+		writeError(w, r, http.StatusServiceUnavailable, apierr.CodeUnavailable, "gagal memeriksa status pembayaran")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"status": "queued", "retryAfterSeconds": 10,
+	})
+}
+
 // withOwnOrder menjalankan aksi atas pesanan milik sesi tamu saat ini.
 func (h *Handler) withOwnOrder(w http.ResponseWriter, r *http.Request, mutation bool,
 	run func(id, sessionID string) (tableorder.Order, error)) {
@@ -366,7 +404,8 @@ func tableOrderToDTO(o tableorder.Order) tableOrderResponse {
 	}
 	if p := o.Payment; p != nil {
 		resp.Payment = &tableOrderPaymentDTO{
-			State: p.State, QRContent: p.QRContent, MerchantName: p.MerchantName,
+			Provider: p.Provider, State: p.State, CheckoutURL: p.CheckoutURL,
+			QRContent: p.QRContent, MerchantName: p.MerchantName,
 			ExpiresAt: rfc3339(p.ExpiresAt), ClaimedAt: rfc3339(p.ClaimedAt),
 			MissingAt: rfc3339(p.MissingAt), PaidAt: rfc3339(p.PaidAt),
 		}

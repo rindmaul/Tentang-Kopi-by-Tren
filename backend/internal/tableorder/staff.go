@@ -127,6 +127,12 @@ func (s *Service) ConfirmPayment(ctx context.Context, actor, id string, version 
 			WHERE id = $1::uuid`, id, actor); err != nil {
 			return fmt.Errorf("konfirmasi pembayaran: %w", err)
 		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts
+			SET status = 'paid', paid_at = COALESCE(paid_at, now()), updated_at = now()
+			WHERE table_order_id = $1::uuid AND status <> 'paid'`, id); err != nil {
+			return fmt.Errorf("konfirmasi payment attempt: %w", err)
+		}
 		return audit(ctx, tx, actor, action, id, "",
 			map[string]any{"status": o.status}, map[string]any{"status": StatusQueued})
 	})
@@ -143,6 +149,17 @@ func (s *Service) MarkPaymentMissing(ctx context.Context, actor, id string, vers
 			return err
 		}
 		if o.status != StatusPaymentReview {
+			return ErrInvalidState
+		}
+		var hasDokuPayment bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE table_order_id = $1::uuid)`, id).
+			Scan(&hasDokuPayment); err != nil {
+			return fmt.Errorf("cek payment attempt DOKU: %w", err)
+		}
+		if hasDokuPayment {
+			// Pembayaran DOKU yang masuk sudah tercatat sebagai lunas; kasir
+			// tidak boleh mengembalikannya ke awaiting_payment.
 			return ErrInvalidState
 		}
 		if _, err := tx.Exec(ctx, `

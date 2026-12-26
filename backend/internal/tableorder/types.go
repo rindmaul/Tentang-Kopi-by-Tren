@@ -51,6 +51,22 @@ const (
 	QRISClosed  = "closed"
 )
 
+// Provider pembayaran QRIS. Pesanan baru memakai DOKU Checkout; static hanya
+// untuk baris lama yang dibuat sebelum perubahan ini.
+const (
+	ProviderDoku   = "doku"
+	ProviderStatic = "static"
+)
+
+// Keadaan pembayaran QRIS DOKU Checkout.
+const (
+	DokuPreparing = "preparing"
+	DokuPending   = "pending"
+	DokuUnknown   = "unknown"
+	DokuFailed    = "failed"
+	DokuExpired   = "expired"
+)
+
 // Error domain yang dipetakan handler ke status HTTP.
 var (
 	ErrTableNotFound        = errors.New("meja tidak ditemukan atau tidak aktif")
@@ -172,12 +188,19 @@ type Line struct {
 	Note      string
 }
 
-// PaymentState adalah keadaan pembayaran QRIS statis untuk pelanggan dan staf.
+// PaymentState adalah keadaan pembayaran QRIS untuk pelanggan dan staf. Untuk
+// pesanan baru provider-nya "doku" (DOKU Checkout); "static" hanya untuk baris
+// lama yang memakai QRIS statis kafe.
 type PaymentState struct {
-	// State salah satu konstanta QRIS*.
+	// Provider adalah "doku" atau "static".
+	Provider string
+	// State salah satu konstanta QRIS* (static) atau Doku* / "paid" / "closed".
 	State string
+	// CheckoutURL adalah halaman pembayaran DOKU Checkout untuk pesanan yang
+	// menunggu dibayar; kosong pada mode mock atau sebelum worker selesai.
+	CheckoutURL string
 	// QRContent adalah payload QRIS kafe; hanya diisi selama pesanan menunggu
-	// dibayar dan QRIS aktif.
+	// dibayar pada provider static.
 	QRContent    string
 	MerchantName string
 	// ExpiresAt adalah batas bayar; kosong setelah pelanggan pernah mengklaim.

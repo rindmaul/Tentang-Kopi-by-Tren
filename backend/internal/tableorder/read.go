@@ -44,13 +44,105 @@ func scanOrder(row pgx.Row, now time.Time) (Order, error) {
 	return o, nil
 }
 
-// paymentState menurunkan keadaan QRIS statis dari kolom pesanan. Payload QRIS
-// dari pengaturan server hanya disertakan selama pesanan masih perlu dibayar.
-func (s *Service) paymentState(o Order) *PaymentState {
+// paymentAttempt adalah ringkasan payment attempt DOKU milik satu pesanan.
+type paymentAttempt struct {
+	Status      string
+	CheckoutURL string
+	ExpiresAt   *time.Time
+	PaidAt      *time.Time
+}
+
+// loadPaymentAttempts membaca payment attempt DOKU untuk sekumpulan pesanan.
+// Pesanan kasir/lama tidak memiliki attempt sehingga tidak masuk map.
+func loadPaymentAttempts(ctx context.Context, q queryer, orders []Order) (map[string]paymentAttempt, error) {
+	out := make(map[string]paymentAttempt)
+	if len(orders) == 0 {
+		return out, nil
+	}
+	ids := make([]string, len(orders))
+	for i, o := range orders {
+		ids[i] = o.ID
+	}
+	rows, err := q.Query(ctx, `
+		SELECT table_order_id::text, status, COALESCE(checkout_url, ''), expires_at, paid_at
+		FROM payment_attempts
+		WHERE table_order_id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("baca payment attempt pesanan meja: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			orderID string
+			a       paymentAttempt
+		)
+		if err := rows.Scan(&orderID, &a.Status, &a.CheckoutURL, &a.ExpiresAt, &a.PaidAt); err != nil {
+			return nil, fmt.Errorf("scan payment attempt pesanan meja: %w", err)
+		}
+		out[orderID] = a
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterasi payment attempt pesanan meja: %w", err)
+	}
+	return out, nil
+}
+
+// paymentState menurunkan keadaan pembayaran dari payment attempt DOKU atau,
+// untuk baris lama, dari kolom QRIS statis.
+func (s *Service) paymentState(o Order, attempt *paymentAttempt) *PaymentState {
 	if o.PaymentMethod != MethodQRIS {
 		return nil
 	}
-	p := &PaymentState{ClaimedAt: o.ClaimedAt, MissingAt: o.MissingAt, PaidAt: o.PaidAt}
+	if attempt != nil {
+		p := &PaymentState{
+			Provider: ProviderDoku, ClaimedAt: o.ClaimedAt, MissingAt: o.MissingAt,
+			PaidAt: attempt.PaidAt,
+		}
+		if p.PaidAt == nil {
+			p.PaidAt = o.PaidAt
+		}
+		switch {
+		case o.PaidAt != nil:
+			p.State = QRISPaid
+		case o.Status == StatusCancelled:
+			p.State = QRISClosed
+		case o.Status == StatusExpired:
+			p.State = DokuExpired
+		case o.Status == StatusAwaitingPayment:
+			switch attempt.Status {
+			case "queued", "creating":
+				p.State = DokuPreparing
+				p.ExpiresAt = attempt.ExpiresAt
+			case "pending":
+				p.State = DokuPending
+				p.ExpiresAt = attempt.ExpiresAt
+				p.CheckoutURL = attempt.CheckoutURL
+			case "unknown":
+				p.State = DokuUnknown
+				p.ExpiresAt = attempt.ExpiresAt
+			case "failed":
+				p.State = DokuFailed
+				p.ExpiresAt = attempt.ExpiresAt
+			case "paid":
+				p.State = QRISPaid
+			case "expired":
+				p.State = DokuExpired
+			default:
+				p.State = QRISClosed
+			}
+		case o.Status == StatusPaymentReview:
+			// Pembayaran telat/mismatch sudah masuk; kasir yang memutuskan.
+			p.State = QRISPaid
+		default:
+			p.State = QRISClosed
+		}
+		return p
+	}
+
+	// Fallback kompatibilitas untuk baris QRIS statis lama.
+	p := &PaymentState{
+		Provider: ProviderStatic, ClaimedAt: o.ClaimedAt, MissingAt: o.MissingAt, PaidAt: o.PaidAt,
+	}
 	switch {
 	case o.PaidAt != nil:
 		p.State = QRISPaid
@@ -72,6 +164,18 @@ func (s *Service) paymentState(o Order) *PaymentState {
 			p.QRContent = s.QRIS.Payload
 		}
 	}
+	if s.QRIS == nil && s.QRISEnabled {
+		// DOKU aktif tetapi attempt tidak ditemukan: jangan menampilkan QRIS
+		// statis; tandai gagal agar pelanggan bisa memilih kasir/membatalkan.
+		p.Provider = ProviderDoku
+		if o.Status == StatusAwaitingPayment {
+			p.State = DokuFailed
+		} else if o.PaidAt != nil {
+			p.State = QRISPaid
+		} else {
+			p.State = QRISClosed
+		}
+	}
 	return p
 }
 
@@ -86,8 +190,16 @@ func (s *Service) readOne(ctx context.Context, q queryer, id string, sessionID *
 	if err != nil {
 		return Order{}, fmt.Errorf("baca pesanan: %w", err)
 	}
-	order.Payment = s.paymentState(order)
 	orders := []Order{order}
+	attempts, err := loadPaymentAttempts(ctx, q, orders)
+	if err != nil {
+		return Order{}, err
+	}
+	var attempt *paymentAttempt
+	if a, ok := attempts[order.ID]; ok {
+		attempt = &a
+	}
+	orders[0].Payment = s.paymentState(orders[0], attempt)
 	if err := loadLines(ctx, q, orders); err != nil {
 		return Order{}, err
 	}
@@ -107,12 +219,22 @@ func (s *Service) readMany(ctx context.Context, where string, now time.Time, arg
 			rows.Close()
 			return nil, fmt.Errorf("scan pesanan: %w", err)
 		}
-		order.Payment = s.paymentState(order)
 		orders = append(orders, order)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterasi pesanan: %w", err)
+	}
+	attempts, err := loadPaymentAttempts(ctx, s.Pool, orders)
+	if err != nil {
+		return nil, err
+	}
+	for i := range orders {
+		var attempt *paymentAttempt
+		if a, ok := attempts[orders[i].ID]; ok {
+			attempt = &a
+		}
+		orders[i].Payment = s.paymentState(orders[i], attempt)
 	}
 	if err := loadLines(ctx, s.Pool, orders); err != nil {
 		return nil, err
