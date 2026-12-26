@@ -15,6 +15,7 @@ import {
   loadTable,
   newIdempotencyKey,
   orderErrorMessage,
+  refreshTableOrderPayment,
 } from "@/lib/order-client";
 import {
   addLine,
@@ -33,6 +34,7 @@ import {
 import {
   isActive,
   isChecking,
+  isDokuPayment,
   latestActive,
   needsPayment,
   orderLabel,
@@ -135,21 +137,39 @@ export function TableOrdering({ token }: { token: string }) {
         const previous = before.find((entry) => entry.id === order.id);
         const changed = previous && previous.status !== order.status;
         if (!changed && order.id !== settled?.id) continue;
-        // Klaim "Saya sudah bayar" datang dari HP ini sendiri.
+        const doku = isDokuPayment(order);
+        // Klaim "Saya sudah bayar" hanya ada di QRIS statis dan datang dari HP
+        // ini sendiri. Pembayaran DOKU masuk lewat webhook/rekonsiliasi, jadi
+        // perpindahan ke payment_review perlu diberitahukan.
         if (
           previous?.status === "awaiting_payment" &&
           order.status === "payment_review"
-        )
+        ) {
+          if (doku) notify("Pembayaran QRIS perlu dicek kasir");
           continue;
+        }
         if (previous?.status === "payment_review" && order.status === "queued")
-          notify("Pembayaran diterima kasir");
+          notify(
+            doku ? "Pembayaran QRIS diterima" : "Pembayaran diterima kasir",
+          );
         else if (
           previous?.status === "payment_review" &&
           order.status === "awaiting_payment"
         )
           notify("Kasir belum menemukan pembayaranmu");
         else if (order.id === settled?.id && order.status === "queued")
-          notify("Pembayaran diterima kasir");
+          notify(
+            doku ? "Pembayaran QRIS diterima" : "Pembayaran diterima kasir",
+          );
+        else if (
+          doku &&
+          order.status === "queued" &&
+          (previous?.status === "awaiting_payment" ||
+            previous?.status === "payment_review")
+        )
+          notify("Pembayaran QRIS diterima");
+        else if (doku && order.status === "payment_review")
+          notify("Pembayaran QRIS perlu dicek kasir");
         else if (at !== "status")
           notify(
             `Pesanan ${order.displayNo}: ${orderLabel(order).toLowerCase()}`,
@@ -227,12 +247,16 @@ export function TableOrdering({ token }: { token: string }) {
     };
   }, [attempt, loadCatalog, applyCatalog, refreshOrders]);
 
-  // Selama kasir mengecek, jawabannya ditunggu lebih rapat.
+  // Selama kasir mengecek atau pembayaran DOKU menunggu, jawabannya ditunggu
+  // lebih rapat.
   const checking = orders.some(isChecking);
+  const awaitingDoku = orders.some(
+    (order) => isDokuPayment(order) && needsPayment(order),
+  );
   usePolling(
     refreshOrders,
     catalog !== null && (!synced || orders.some(isActive)),
-    checking ? 2500 : 5000,
+    checking || awaitingDoku ? 2500 : 5000,
   );
 
   const active = useMemo(() => latestActive(orders), [orders]);
@@ -384,9 +408,30 @@ export function TableOrdering({ token }: { token: string }) {
     }
   }
 
-  // "Saya sudah bayar": pesanan pindah ke cek kasir, lalu pelanggan melihat
-  // statusnya. Isi keranjang dikeluarkan oleh trackPayment di applyOrders.
+  // "Periksa status pembayaran": antrekan rekonsiliasi DOKU lalu ambil status
+  // terbaru. Polling tetap berjalan sampai pembayaran terkonfirmasi.
+  async function refreshPayment(order: TableOrder) {
+    if (!isDokuPayment(order)) return;
+    setBusy(true);
+    try {
+      await refreshTableOrderPayment(order.id);
+      await refreshOrders().catch(() => {});
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        await refreshOrders().catch(() => {});
+        notify("Pesanan ini sudah tidak tersedia.");
+      } else {
+        notify(orderErrorMessage(error));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // "Saya sudah bayar": hanya untuk QRIS statis legacy. Pesanan DOKU
+  // dikonfirmasi webhook/rekonsiliasi, jadi payment-claim tidak boleh dipanggil.
   async function claim(order: TableOrder) {
+    if (isDokuPayment(order)) return;
     setBusy(true);
     try {
       const claimed = await claimPayment(order.id);
@@ -471,6 +516,7 @@ export function TableOrdering({ token }: { token: string }) {
           onBack={() => go("pesanan", { replace: true })}
           onMenu={() => go("menu", { replace: true })}
           onClaim={claim}
+          onRefresh={refreshPayment}
           onStatus={() => go("status", { replace: true })}
           onCancel={async (order, toCashier) => {
             if (!(await cancel(order))) return;
@@ -494,6 +540,7 @@ export function TableOrdering({ token }: { token: string }) {
             go("bayar");
           }}
           onClaim={claim}
+          onRefresh={refreshPayment}
           onCancel={cancel}
         />
       )}

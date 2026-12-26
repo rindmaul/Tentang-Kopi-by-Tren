@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AdminTableOrder } from "@/lib/api-types";
-import { lineName } from "@/lib/order-status";
+import {
+  dokuPhase,
+  isDokuPayment,
+  lineName,
+  type DokuPaymentPhase,
+} from "@/lib/order-status";
 import { fmtIDR } from "../format";
 import { TicketForm, type TicketAction } from "./Ticket";
 import s from "./pesanan.module.css";
@@ -23,10 +28,34 @@ const summary = (order: AdminTableOrder) =>
     })
     .join(", ");
 
+/** Keadaan pembayaran QRIS DOKU yang belum lunas di jalur Cek QRIS. */
+function dokuWaitingLabel(phase: DokuPaymentPhase | null): string {
+  switch (phase) {
+    case "preparing":
+      return "Menyiapkan halaman pembayaran";
+    case "pending":
+      return "Menunggu pembayaran QRIS DOKU";
+    case "unknown":
+      return "Status pembayaran belum pasti";
+    case "failed":
+      return "Pembayaran QRIS gagal";
+    case "expired":
+      return "Waktu pembayaran QRIS habis";
+    case "closed":
+      return "Pembayaran QRIS ditutup";
+    case "paid":
+      return "Pembayaran diterima";
+    default:
+      return "Menunggu pembayaran QRIS DOKU";
+  }
+}
+
 /**
- * Satu QRIS yang perlu dicocokkan dengan notifikasi di aplikasi merchant.
- * Nominal paling besar karena itulah yang dicari kasir; isi pesanan cukup satu
- * baris karena tiket lengkapnya muncul di lajur Masuk setelah lunas.
+ * Satu QRIS yang perlu ditangani kasir. Untuk QRIS statis legacy, nominal
+ * dicocokkan dengan notifikasi di aplikasi merchant. Untuk QRIS DOKU, kartu ini
+ * menjadi fallback manual saat pembayaran belum tercatat otomatis (pending)
+ * atau perlu ditinjau (payment_review); QRIS DOKU yang sudah masuk tidak boleh
+ * ditandai "Belum masuk".
  */
 export function QrisCheck({
   order,
@@ -45,13 +74,53 @@ export function QrisCheck({
   onAction: (order: AdminTableOrder, action: TicketAction) => void;
 }) {
   const [cancelling, setCancelling] = useState(false);
-  const claimed = order.status === "payment_review";
-  const missing = order.payment?.state === "missing";
-  const state = claimed ? "claimed" : missing ? "missing" : "unpaid";
+  const doku = isDokuPayment(order);
+  const review = order.status === "payment_review";
+  const phase = dokuPhase(order);
+  const missing = !doku && order.payment?.state === "missing";
+  const state = review ? "claimed" : missing ? "missing" : "unpaid";
   const waited = minutesSince(
-    claimed ? order.payment?.claimedAt : order.payment?.missingAt,
+    review
+      ? (order.payment?.claimedAt ?? order.payment?.paidAt ?? order.createdAt)
+      : order.payment?.missingAt,
     now,
   );
+  const waitingAge = ago(minutesSince(order.createdAt, now));
+
+  let chip: ReactNode;
+  if (review) {
+    chip = (
+      <span
+        className={s.chipWait}
+        data-late={waited >= SLOW_MINUTES || undefined}
+      >
+        {doku ? "Perlu dicek" : "Minta dicek"} · {ago(waited)}
+      </span>
+    );
+  } else if (missing) {
+    chip = (
+      <span className={s.chipReview}>Ditandai belum masuk · {ago(waited)}</span>
+    );
+  } else if (doku) {
+    const label = dokuWaitingLabel(phase);
+    if (phase === "failed" || phase === "expired" || phase === "closed")
+      chip = <span className={s.chipReview}>{label}</span>;
+    else if (phase === "unknown")
+      chip = <span className={s.chipWait}>{label}</span>;
+    else if (phase === "preparing" || phase === "pending")
+      chip = (
+        <span className={s.chipIdle}>
+          {label} · {waitingAge}
+        </span>
+      );
+    else chip = <span className={s.chipIdle}>{label}</span>;
+  } else {
+    chip = <span className={s.chipIdle}>Menunggu pelanggan bayar</span>;
+  }
+
+  // QRIS statis yang sudah diklaim tidak dibatalkan dari kartu ini; QRIS DOKU
+  // di payment_review perlu bisa ditolak kasir (mis. pembayaran terlambat).
+  const cancelVisible = !review || doku;
 
   return (
     <article
@@ -68,20 +137,7 @@ export function QrisCheck({
         {order.customerName} · pesan {ago(minutesSince(order.createdAt, now))}
       </p>
       <p className={s.amount}>{fmtIDR(order.total)}</p>
-      {claimed ? (
-        <span
-          className={s.chipWait}
-          data-late={waited >= SLOW_MINUTES || undefined}
-        >
-          Minta dicek · {ago(waited)}
-        </span>
-      ) : missing ? (
-        <span className={s.chipReview}>
-          Ditandai belum masuk · {ago(waited)}
-        </span>
-      ) : (
-        <span className={s.chipIdle}>Menunggu pelanggan bayar</span>
-      )}
+      {chip}
       {same.length > 0 && (
         <p className={s.same}>
           Nominal sama dengan{" "}
@@ -105,13 +161,13 @@ export function QrisCheck({
           <div className={s.qactions}>
             <button
               type="button"
-              className={claimed ? s.pay : s.ghost}
+              className={review ? s.pay : s.ghost}
               disabled={busy}
               onClick={() => onAction(order, { kind: "pay" })}
             >
-              {claimed ? "Uang masuk" : "Uang sudah masuk"}
+              {review || doku ? "Uang masuk" : "Uang sudah masuk"}
             </button>
-            {claimed && (
+            {review && !doku && (
               <button
                 type="button"
                 className={s.ghost}
@@ -122,7 +178,7 @@ export function QrisCheck({
               </button>
             )}
           </div>
-          {!claimed && (
+          {cancelVisible && (
             <div className={s.small}>
               <button
                 type="button"

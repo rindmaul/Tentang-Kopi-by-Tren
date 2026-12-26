@@ -6,8 +6,11 @@ import { rupiah } from "@/content/format";
 import type { TableOrder } from "@/lib/api-types";
 import {
   canCancel,
+  dokuPhase,
+  isDokuPayment,
   needsPayment,
   orderLabel,
+  paymentCheckoutUrl,
   paymentMissing,
   statusHeadline,
   timeline,
@@ -30,35 +33,163 @@ const itemCount = (order: TableOrder) =>
 
 function PaymentChip({ order }: { order: TableOrder }) {
   const via = order.paymentMethod === "qris" ? "QRIS" : "Kasir";
+  // Pembayaran DOKU yang masuk terlambat juga mengisi paidAt, tetapi statusnya
+  // masih payment_review: tunjukkan "Dicek kasir", bukan "Lunas".
+  if (order.status === "payment_review")
+    return <span className={s.chip}>Dicek kasir · {via}</span>;
   if (order.timeline.paidAt)
     return (
       <span className={s.chip} data-tone="ok">
         Lunas · {via}
       </span>
     );
-  if (order.status === "payment_review")
-    return <span className={s.chip}>Dicek kasir · {via}</span>;
   if (paymentMissing(order))
     return (
       <span className={s.chip} data-tone="error">
         Belum ditemukan · {via}
       </span>
     );
+  if (isDokuPayment(order) && order.status === "awaiting_payment") {
+    const phase = dokuPhase(order);
+    if (phase === "failed" || phase === "expired" || phase === "closed")
+      return (
+        <span className={s.chip} data-tone="error">
+          {phase === "failed" ? "Pembayaran gagal" : "Waktu habis"} · {via}
+        </span>
+      );
+    if (phase === "unknown")
+      return <span className={s.chip}>Status dicek · {via}</span>;
+    if (phase === "paid")
+      return <span className={s.chip}>Pembayaran diterima · {via}</span>;
+  }
   if (["awaiting_cashier", "awaiting_payment"].includes(order.status))
     return <span className={s.chip}>Belum bayar · {via}</span>;
   return null;
 }
 
+/** Keadaan pembayaran QRIS DOKU yang belum lunas di halaman status. */
+function DokuStatusNotice({
+  order,
+  checking,
+  onPay,
+  onCheck,
+}: {
+  order: TableOrder;
+  checking: boolean;
+  onPay: () => void;
+  onCheck: () => void;
+}) {
+  const phase = dokuPhase(order);
+  const amount = rupiah(order.total);
+  const checkoutUrl = paymentCheckoutUrl(order);
+
+  const checkButton = (primary: boolean) => (
+    <button
+      type="button"
+      className={primary ? s.primary : s.secondary}
+      disabled={checking}
+      onClick={onCheck}
+    >
+      {checking ? "Memeriksa…" : "Periksa status pembayaran"}
+    </button>
+  );
+
+  if (phase === "failed")
+    return (
+      <div className={s.missing} role="alert">
+        <strong>Pembayaran QRIS gagal</strong>
+        Halaman pembayaran QRIS belum berhasil dibuat. Coba periksa status, atau
+        lanjutkan untuk ganti ke bayar di kasir.
+        <div className={s.statusActions}>
+          <button type="button" className={s.primary} onClick={onPay}>
+            Lanjutkan pembayaran
+          </button>
+          {checkButton(false)}
+        </div>
+      </div>
+    );
+
+  if (phase === "expired" || phase === "closed")
+    return (
+      <div className={s.missing} role="alert">
+        <strong>
+          {phase === "expired"
+            ? "Waktu pembayaran QRIS habis"
+            : "Pembayaran QRIS ditutup"}
+        </strong>
+        Pesanan ini tidak dikirim ke barista. Kamu bisa memesan lagi dari menu.
+        <div className={s.statusActions}>{checkButton(false)}</div>
+      </div>
+    );
+
+  if (phase === "unknown")
+    return (
+      <div className={s.cashier} role="status">
+        <strong>Status pembayaran belum pasti</strong>
+        Kami sedang memastikan pembayaranmu ke penyedia QRIS. Jangan bayar
+        ulang.
+        <div className={s.statusActions}>
+          {checkButton(true)}
+          <button type="button" className={s.secondary} onClick={onPay}>
+            Lanjutkan pembayaran
+          </button>
+        </div>
+      </div>
+    );
+
+  if (phase === "paid")
+    return (
+      <div className={s.cashier} role="status">
+        <strong>Pembayaran QRIS diterima</strong>
+        Pesananmu sedang diproses.
+        <div className={s.statusActions}>{checkButton(false)}</div>
+      </div>
+    );
+
+  if (checkoutUrl)
+    return (
+      <div className={s.cashier} role="status">
+        <strong>Pesanan ini belum dibayar</strong>
+        Selesaikan pembayaran {amount} di halaman pembayaran QRIS DOKU. Status
+        diperbarui otomatis setelah pembayaran masuk.
+        <div className={s.statusActions}>
+          <a className={s.primary} href={checkoutUrl}>
+            Buka pembayaran QRIS
+          </a>
+          {checkButton(false)}
+        </div>
+      </div>
+    );
+
+  return (
+    <div className={s.cashier} role="status">
+      <strong>Menyiapkan halaman pembayaran QRIS...</strong>
+      Halaman pembayaran QRIS DOKU sedang disiapkan. Kamu bisa memeriksa status
+      pembayaran atau melanjutkan ke halaman pembayaran.
+      <div className={s.statusActions}>
+        <button type="button" className={s.primary} onClick={onPay}>
+          Lanjutkan pembayaran
+        </button>
+        {checkButton(false)}
+      </div>
+    </div>
+  );
+}
+
 function StatusNotice({
   order,
   busy,
+  checking,
   onPay,
   onClaim,
+  onCheck,
 }: {
   order: TableOrder;
   busy: boolean;
+  checking: boolean;
   onPay: () => void;
   onClaim: (order: TableOrder) => void;
+  onCheck: () => void;
 }) {
   const amount = rupiah(order.total);
   switch (order.status) {
@@ -70,6 +201,15 @@ function StatusNotice({
         </p>
       );
     case "awaiting_payment":
+      if (isDokuPayment(order))
+        return (
+          <DokuStatusNotice
+            order={order}
+            checking={checking}
+            onPay={onPay}
+            onCheck={onCheck}
+          />
+        );
       if (paymentMissing(order))
         return (
           <div className={s.missing} role="alert">
@@ -105,8 +245,9 @@ function StatusNotice({
             <i aria-hidden="true" />
             Kasir sedang mengecek pembayaranmu
           </strong>
-          Biasanya kurang dari semenit. Jangan bayar ulang. Kalau lama,
-          tunjukkan nomor {order.displayNo} ke kasir.
+          {isDokuPayment(order)
+            ? `Pembayaran QRIS DOKU yang masuk sedang dipastikan kasir. Jangan bayar ulang. Kalau lama, tunjukkan nomor ${order.displayNo} ke kasir.`
+            : `Biasanya kurang dari semenit. Jangan bayar ulang. Kalau lama, tunjukkan nomor ${order.displayNo} ke kasir.`}
         </p>
       );
     case "cancelled":
@@ -140,6 +281,7 @@ export function StatusView({
   onMenu,
   onPay,
   onClaim,
+  onRefresh,
   onCancel,
 }: {
   order: TableOrder | undefined;
@@ -149,9 +291,11 @@ export function StatusView({
   onMenu: () => void;
   onPay: () => void;
   onClaim: (order: TableOrder) => void;
+  onRefresh: (order: TableOrder) => Promise<void>;
   onCancel: (order: TableOrder) => Promise<boolean>;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   if (!order) {
     return (
@@ -171,6 +315,16 @@ export function StatusView({
         </div>
       </>
     );
+  }
+
+  async function check() {
+    if (!order) return;
+    setChecking(true);
+    try {
+      await onRefresh(order);
+    } finally {
+      setChecking(false);
+    }
   }
 
   const steps = timeline(order);
@@ -199,14 +353,18 @@ export function StatusView({
         <StatusNotice
           order={order}
           busy={busy}
+          checking={checking}
           onPay={onPay}
           onClaim={onClaim}
+          onCheck={check}
         />
-        {needsPayment(order) && !paymentMissing(order) && (
-          <button type="button" className={s.primary} onClick={onPay}>
-            Buka QRIS
-          </button>
-        )}
+        {!isDokuPayment(order) &&
+          needsPayment(order) &&
+          !paymentMissing(order) && (
+            <button type="button" className={s.primary} onClick={onPay}>
+              Buka QRIS
+            </button>
+          )}
 
         {steps.length > 0 && (
           <ol className={s.timeline}>

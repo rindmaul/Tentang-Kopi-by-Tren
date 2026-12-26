@@ -1,8 +1,9 @@
 // Status pesanan meja untuk tampilan pelanggan. Murni (hanya impor tipe).
 //
-// QRIS yang dipakai adalah QRIS statis kafe: pelanggan mengetik nominal
-// sendiri, menekan "Saya sudah bayar", lalu kasir mencocokkan uangnya di
-// aplikasi merchant. Sistem tidak pernah tahu sendiri bahwa uangnya masuk.
+// Pesanan QRIS baru memakai DOKU Checkout: pelanggan membuka halaman pembayaran
+// dari checkoutUrl dan statusnya dikonfirmasi webhook/rekonsiliasi. Pesanan
+// lama tetap memakai QRIS statis (provider "static"): pelanggan mengetik nominal
+// sendiri, menekan "Saya sudah bayar", lalu kasir mencocokkan uangnya.
 import type { TableOrder, TableOrderLine, TableOrderStatus } from "./api-types";
 
 const ENDED: ReadonlySet<TableOrderStatus> = new Set<TableOrderStatus>([
@@ -18,6 +19,50 @@ const idr = new Intl.NumberFormat("id-ID", {
 });
 
 type PaymentView = Pick<TableOrder, "status" | "payment">;
+type PaymentOnly = Pick<TableOrder, "payment">;
+
+/** Keadaan pembayaran QRIS DOKU Checkout. */
+export type DokuPaymentPhase =
+  | "preparing"
+  | "pending"
+  | "unknown"
+  | "failed"
+  | "expired"
+  | "closed"
+  | "paid";
+
+/**
+ * Provider QRIS. Pesanan lama tanpa field provider dianggap QRIS statis;
+ * backend baru selalu mengisi "doku" atau "static".
+ */
+export function isDokuPayment(order: PaymentOnly): boolean {
+  return order.payment?.provider === "doku";
+}
+
+/**
+ * Keadaan pembayaran DOKU untuk tampilan; null untuk pesanan kasir atau QRIS
+ * statis. Nilai state yang tidak dikenal diperlakukan sebagai "unknown" agar
+ * UI tetap menampilkan tombol periksa status, bukan menganggapnya lunas.
+ */
+export function dokuPhase(order: PaymentOnly): DokuPaymentPhase | null {
+  if (!isDokuPayment(order)) return null;
+  switch (order.payment?.state) {
+    case "preparing":
+    case "pending":
+    case "unknown":
+    case "failed":
+    case "expired":
+    case "closed":
+    case "paid":
+      return order.payment.state;
+    default:
+      return "unknown";
+  }
+}
+
+/** URL halaman pembayaran DOKU; kosong untuk QRIS statis atau mode mock. */
+export const paymentCheckoutUrl = (order: PaymentOnly): string | undefined =>
+  isDokuPayment(order) ? order.payment?.checkoutUrl : undefined;
 
 /** Pesanan yang statusnya masih bisa berubah dan perlu dipantau. */
 export const isActive = (order: Pick<TableOrder, "status">) =>
@@ -25,30 +70,45 @@ export const isActive = (order: Pick<TableOrder, "status">) =>
 
 /**
  * QRIS yang masih perlu dibayar: belum diklaim, atau kasir belum menemukan
- * uang dari klaim terakhir.
+ * uang dari klaim terakhir. Untuk DOKU, pesanan tetap di awaiting_payment
+ * selama halaman pembayaran disiapkan, menunggu, gagal, atau belum dipastikan.
  */
 export const needsPayment = (order: Pick<TableOrder, "status">) =>
   order.status === "awaiting_payment";
 
-/** Pelanggan sudah menekan "Saya sudah bayar" dan kasir sedang mencocokkan. */
+/**
+ * Pembayaran sedang ditinjau staf: QRIS statis yang diklaim pelanggan, atau
+ * pembayaran QRIS DOKU yang masuk terlambat/tidak cocok.
+ */
 export const isChecking = (order: Pick<TableOrder, "status">) =>
   order.status === "payment_review";
 
-/** QRIS yang pernah diklaim: uangnya mungkin sudah masuk. */
-export const wasClaimed = (order: Pick<TableOrder, "payment">) =>
+/**
+ * QRIS statis yang pernah diklaim: uangnya mungkin sudah masuk. Untuk DOKU,
+ * backend juga mengisi claimedAt saat membuka telaah staf, tetapi keputusan
+ * tetap mengikuti status dan provider.
+ */
+export const wasClaimed = (order: PaymentOnly) =>
   Boolean(order.payment?.claimedAt);
 
-/** Kasir tidak menemukan uang dari klaim terakhir. */
+/** Kasir tidak menemukan uang dari klaim QRIS statis terakhir. */
 export const paymentMissing = (order: PaymentView) =>
-  order.status === "awaiting_payment" && order.payment?.state === "missing";
+  order.status === "awaiting_payment" &&
+  !isDokuPayment(order) &&
+  order.payment?.state === "missing";
 
 /**
- * Pelanggan boleh membatalkan sendiri selama belum pernah membayar. Setelah
- * "Saya sudah bayar", uangnya mungkin sudah masuk, jadi pembatalan lewat kasir.
+ * Pelanggan boleh membatalkan sendiri selama belum pernah membayar. QRIS
+ * statis yang sudah diklaim hanya bisa dibatalkan kasir; QRIS DOKU boleh
+ * dibatalkan selama belum tercatat lunas (pembayaran terlambat masuk jalur
+ * review staf).
  */
 export const canCancel = (order: PaymentView) =>
   order.status === "awaiting_cashier" ||
-  (order.status === "awaiting_payment" && !wasClaimed(order));
+  (order.status === "awaiting_payment" &&
+    (isDokuPayment(order)
+      ? order.payment?.state !== "paid"
+      : !wasClaimed(order)));
 
 export function statusLabel(status: TableOrderStatus): string {
   switch (status) {
@@ -73,11 +133,30 @@ export function statusLabel(status: TableOrderStatus): string {
   }
 }
 
-/** Label singkat satu pesanan, termasuk QRIS yang belum ditemukan kasir. */
-export const orderLabel = (order: PaymentView) =>
-  paymentMissing(order)
-    ? "Pembayaran belum ditemukan"
-    : statusLabel(order.status);
+/**
+ * Label singkat satu pesanan, termasuk keadaan pembayaran yang perlu perhatian
+ * (QRIS statis belum ditemukan, atau halaman pembayaran DOKU gagal/kedaluwarsa).
+ */
+export const orderLabel = (order: PaymentView) => {
+  if (paymentMissing(order)) return "Pembayaran belum ditemukan";
+  if (order.status === "awaiting_payment") {
+    switch (dokuPhase(order)) {
+      case "failed":
+        return "Pembayaran QRIS gagal";
+      case "expired":
+        return "Waktu pembayaran habis";
+      case "closed":
+        return "Pembayaran ditutup";
+      case "unknown":
+        return "Status pembayaran belum pasti";
+      case "preparing":
+        return "Menyiapkan pembayaran";
+      case "paid":
+        return "Pembayaran diterima";
+    }
+  }
+  return statusLabel(order.status);
+};
 
 /**
  * Nama baris pesanan untuk dibaca orang. Sajian dipisah dari nama: di katalog
@@ -103,9 +182,21 @@ export function lineName(line: Pick<TableOrderLine, "name" | "serving">): {
 export function statusHeadline(order: TableOrder): string {
   switch (order.status) {
     case "awaiting_payment":
-      return paymentMissing(order)
-        ? "Kasir belum menemukan pembayaranmu."
-        : "Selesaikan pembayaran QRIS dulu, ya.";
+      if (paymentMissing(order)) return "Kasir belum menemukan pembayaranmu.";
+      switch (dokuPhase(order)) {
+        case "failed":
+          return "Pembayaran QRIS belum berhasil.";
+        case "expired":
+          return "Waktu pembayaran QRIS habis.";
+        case "closed":
+          return "Pembayaran QRIS ditutup.";
+        case "unknown":
+          return "Status pembayaranmu sedang dipastikan.";
+        case "paid":
+          return "Pembayaran QRIS sedang dikonfirmasi.";
+        default:
+          return "Selesaikan pembayaran QRIS dulu, ya.";
+      }
     case "awaiting_cashier":
       return "Bayar di kasir dulu, ya.";
     case "payment_review":
@@ -135,7 +226,11 @@ export type TimelineStep = {
   at?: string;
 };
 
-/** Langkah pertama: pembayaran, sesuai cara bayar dan keadaan QRIS-nya. */
+/**
+ * Langkah pertama: pembayaran, sesuai provider dan keadaan pembayarannya.
+ * QRIS statis legacy memakai instruksi nominal; QRIS DOKU mengarah ke halaman
+ * pembayaran DOKU tanpa instruksi mengetik nominal.
+ */
 function paymentStep(order: TableOrder, paid: boolean) {
   const amount = idr.format(order.total);
   if (paid)
@@ -144,13 +239,59 @@ function paymentStep(order: TableOrder, paid: boolean) {
       detail:
         order.paymentMethod === "cashier"
           ? "Lunas di kasir."
-          : "Lunas lewat QRIS, sudah dicek kasir.",
+          : isDokuPayment(order)
+            ? "Lunas lewat QRIS DOKU."
+            : "Lunas lewat QRIS, sudah dicek kasir.",
     };
   if (order.paymentMethod === "cashier")
     return {
       title: "Bayar di kasir",
       detail: `Tunjukkan nomor ${order.displayNo} ke kasir.`,
     };
+  if (isDokuPayment(order)) {
+    if (order.status === "payment_review")
+      return {
+        title: "Dicek kasir",
+        detail: `Kasir memeriksa pembayaran ${amount} yang masuk.`,
+      };
+    switch (dokuPhase(order)) {
+      case "preparing":
+        return {
+          title: "Menyiapkan pembayaran QRIS",
+          detail: "Halaman pembayaran QRIS DOKU sedang disiapkan.",
+        };
+      case "unknown":
+        return {
+          title: "Status pembayaran belum pasti",
+          detail: "Kami sedang memeriksa pembayaranmu. Jangan bayar ulang.",
+        };
+      case "failed":
+        return {
+          title: "Pembayaran QRIS gagal",
+          detail: "Coba periksa status atau ganti ke bayar di kasir.",
+        };
+      case "expired":
+        return {
+          title: "Waktu pembayaran habis",
+          detail: "Pesanan tidak dikirim ke barista.",
+        };
+      case "closed":
+        return {
+          title: "Pembayaran ditutup",
+          detail: "Pesanan tidak dikirim ke barista.",
+        };
+      case "paid":
+        return {
+          title: "Pembayaran diterima",
+          detail: "Pesananmu segera masuk ke barista.",
+        };
+      default:
+        return {
+          title: "Bayar dengan QRIS",
+          detail: `Selesaikan pembayaran ${amount} di halaman pembayaran QRIS DOKU.`,
+        };
+    }
+  }
   if (order.status === "payment_review")
     return {
       title: "Dicek kasir",

@@ -14,7 +14,7 @@ import {
   refundTableOrder,
   setTableOrderStatus,
 } from "@/lib/admin-client";
-import { lineName, statusLabel } from "@/lib/order-status";
+import { isDokuPayment, lineName, statusLabel } from "@/lib/order-status";
 import { usePolling } from "@/lib/use-polling";
 import { AdminShell } from "../AdminShell";
 import { fmtDate, fmtIDR } from "../format";
@@ -113,14 +113,18 @@ const isIncoming = (order: AdminTableOrder) =>
   LANES[0].statuses.includes(order.status);
 
 /**
- * QRIS statis yang belum lunas: kasir mencocokkannya dengan aplikasi merchant.
- * Yang belum diklaim ikut tampil karena uangnya bisa masuk lebih dulu.
+ * QRIS yang belum lunas: QRIS DOKU yang belum tercatat otomatis (fallback
+ * kasir) atau QRIS statis legacy yang dicocokkan dengan aplikasi merchant.
+ * Pesanan yang belum diklaim ikut tampil karena uangnya bisa masuk lebih dulu.
  */
 const needsCheck = (order: AdminTableOrder) =>
   order.paymentMethod === "qris" &&
   (order.status === "payment_review" || order.status === "awaiting_payment");
 
-/** Klaim yang menunggu dulu, lalu yang belum ditemukan, lalu yang belum bayar. */
+/**
+ * Yang perlu ditinjau dulu (payment_review), lalu QRIS statis yang belum
+ * ditemukan, lalu yang belum bayar.
+ */
 const checkRank = (order: AdminTableOrder) =>
   order.status === "payment_review"
     ? 0
@@ -130,8 +134,8 @@ const checkRank = (order: AdminTableOrder) =>
 
 const checkSince = (order: AdminTableOrder) =>
   Date.parse(
-    order.payment?.claimedAt && order.status === "payment_review"
-      ? order.payment.claimedAt
+    order.status === "payment_review"
+      ? (order.payment?.claimedAt ?? order.payment?.paidAt ?? order.createdAt)
       : order.createdAt,
   );
 
@@ -166,8 +170,8 @@ function Board() {
       offset.current = Date.parse(response.serverTime) - Date.now();
       setNow(Date.now() + offset.current);
       const before = known.current;
-      // Berbunyi untuk pesanan baru di lajur Masuk dan untuk pelanggan yang
-      // baru menekan "Saya sudah bayar".
+      // Berbunyi untuk pesanan baru di lajur Masuk dan untuk pembayaran QRIS
+      // yang masuk ke payment_review (klaim pelanggan atau pembayaran DOKU).
       const arrived = before
         ? response.orders.filter((order) => {
             const was = before.get(order.id);
@@ -287,7 +291,9 @@ function Board() {
       <div aria-live="polite">
         {claims.length > 0 && (
           <p className={s.flash}>
-            Minta dicek QRIS:{" "}
+            {claims.some(isDokuPayment)
+              ? "Perlu dicek QRIS: "
+              : "Minta dicek QRIS: "}
             {claims
               .map(
                 (order) =>
@@ -316,8 +322,9 @@ function Board() {
                 Cek QRIS <span>{checks.length}</span>
               </h3>
               <p>
-                Cocokkan nominal dan jam dengan notifikasi di aplikasi merchant.
-                Screenshot dari pelanggan bukan bukti.
+                QRIS DOKU biasanya tercatat otomatis. Kalau belum masuk,
+                cocokkan nominal dan jam di aplikasi merchant; screenshot dari
+                pelanggan bukan bukti.
               </p>
             </div>
             {checks.length === 0 ? (

@@ -89,7 +89,7 @@ export function CartView({
       enabled: table.payment.qris,
       title: "QRIS dari HP",
       detail:
-        "Scan QRIS kafe dan ketik sendiri nominalnya. Pesanan dibuat setelah kasir melihat uangnya masuk.",
+        "Bayar lewat halaman pembayaran QRIS DOKU Checkout. Pesanan masuk ke barista setelah pembayaran terkonfirmasi otomatis.",
     },
     {
       id: "cashier",

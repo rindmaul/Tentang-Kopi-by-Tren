@@ -1,9 +1,15 @@
 // Uji pesanan dari meja end-to-end: pelanggan di HP, staf di layar kasir.
 //
-// Prasyarat: PostgreSQL, API dengan ORDER_QRIS_PAYLOAD terisi (ALLOWED_ORIGINS
-// memuat BASE_URL), worker, Next dengan BACKEND_URL, akun staf, dan jam buka.
+// Prasyarat: PostgreSQL, API mode PAYMENT_MODE=mock (DOKU Checkout QRIS; mode
+// mock sengaja tidak mengembalikan checkoutUrl), worker, Next dengan
+// BACKEND_URL, ALLOWED_ORIGINS memuat BASE_URL, akun staf, dan jam buka.
 //   ADMIN_EMAIL=staf@toko.id ADMIN_PASSWORD=rahasia-staf-123 \
 //     BASE_URL=http://127.0.0.1:3000 node tests/order-flow.mjs
+//
+// Mode mock mengonfirmasi pembayaran setelah ±3 detik saat worker
+// merekonsiliasi; tombol "Periksa status pembayaran" mengantrekan rekonsiliasi
+// lebih cepat. Pesanan QRIS DOKU yang belum dibayar hanya tampil di jalur Cek
+// QRIS staf, dan "Uang masuk" tetap menjadi fallback manual.
 //
 // SHOTS=folder menyimpan tangkapan layar tiap langkah.
 import assert from "node:assert/strict";
@@ -75,6 +81,8 @@ const button = (page, name) => page.getByRole("button", { name });
 // exact: kartu Cek QRIS berlabel "Cek QRIS pesanan …" dan bukan tiket barista.
 const ticket = (no) =>
   staff.getByRole("article", { name: `Pesanan ${no}, ${label}`, exact: true });
+const check = (no) =>
+  staff.getByRole("article", { name: `Cek QRIS pesanan ${no}, ${label}` });
 const orderNo = async () => {
   await guest.getByText("Nomor pesanan").waitFor();
   return guest.locator('[class*="statusNumber"]').innerText();
@@ -84,6 +92,11 @@ const addFirst = async (query, name) => {
   await button(guest, new RegExp(`^Tambah ${name}`))
     .first()
     .click();
+};
+const payKicker = guest.getByText(/^Pesanan \d{3} · Meja/);
+const payOrderNo = async () => {
+  await payKicker.waitFor();
+  return (await payKicker.innerText()).match(/\d{3}/)[0];
 };
 
 try {
@@ -198,138 +211,162 @@ try {
   await guest.getByText("Selamat menikmati.").first().waitFor();
   await accessible(guest, "status selesai");
 
-  step = "pesanan QRIS statis";
+  step = "pesanan QRIS DOKU";
   await button(guest, "Pesan lagi").click();
   await addFirst("palm sugar", "Palm Sugar Coffee Latte");
   await button(guest, /Tambah · Rp\s21\.500/).click();
   await button(guest, /Lihat pesanan/).click();
+  await guest.getByText(/QRIS DOKU Checkout/).waitFor();
   await guest.getByRole("radio", { name: /^QRIS dari HP/ }).check();
   await button(guest, /Bayar Rp\s21\.500/).click();
   await guest.getByRole("heading", { name: "Bayar dengan QRIS" }).waitFor();
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
-  await guest.getByRole("img", { name: /^QRIS / }).waitFor();
-  await guest.getByText(/Pastikan penerimanya/).waitFor();
-  await accessible(guest, "bayar");
-  await shot(guest, "10-bayar");
-  const [download] = await Promise.all([
-    guest.waitForEvent("download"),
-    button(guest, "Simpan gambar QRIS").click(),
-  ]);
-  assert.match(download.suggestedFilename(), /^qris-pesanan-\d{3}\.png$/);
-
-  step = "QRIS belum dibayar hanya di jalur Cek QRIS";
-  const payKicker = guest.getByText(/^Pesanan \d{3} · Meja/);
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
+  await guest.getByText(/Bayar dalam \d+:\d{2}/).waitFor();
+  await button(guest, "Periksa status pembayaran").waitFor();
+  // Mode mock tidak memberi checkoutUrl, jadi CTA halaman DOKU belum tampil dan
+  // tidak ada instruksi QRIS statis apa pun.
+  assert.equal(
+    await guest
+      .getByRole("link", { name: "Buka halaman pembayaran QRIS" })
+      .count(),
+    0,
+    "checkoutUrl kosong di mode mock",
+  );
+  for (const forbidden of [
+    "Ketik nominal ini, persis",
+    "Salin angka",
+    "Simpan gambar QRIS",
+    "Saya sudah bayar",
+  ])
+    assert.equal(await guest.getByText(forbidden).count(), 0, forbidden);
+  assert.equal(await guest.getByRole("img", { name: /^QRIS / }).count(), 0);
+  await accessible(guest, "bayar DOKU");
+  await shot(guest, "10-bayar-doku");
   const payOrder = await payKicker.innerText();
-  const check = (no) =>
-    staff.getByRole("article", { name: `Cek QRIS pesanan ${no}, ${label}` });
+  assert.match(payOrder, /^Pesanan \d{3} · /);
   const qrisNo = payOrder.match(/\d{3}/)[0];
+
+  step = "QRIS DOKU belum dibayar hanya di jalur Cek QRIS";
   await staff.reload({ waitUntil: "networkidle" });
-  await check(qrisNo).getByText("Menunggu pelanggan bayar").waitFor();
+  await check(qrisNo)
+    .getByText(/Menunggu pembayaran QRIS DOKU/)
+    .waitFor();
   assert.equal(await ticket(qrisNo).count(), 0, "belum masuk lajur barista");
+  await accessible(staff, "cek QRIS DOKU");
+  await shot(staff, "11-cek-qris-doku");
+
+  step = "halaman status saat QRIS DOKU menunggu";
+  await guest.goto(link + "?v=status", { waitUntil: "networkidle" });
+  await guest.getByText("Selesaikan pembayaran QRIS dulu, ya.").waitFor();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
+  await guest.getByText("Belum bayar · QRIS").waitFor();
+  await button(guest, "Lanjutkan pembayaran").click();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
+  await accessible(guest, "status DOKU menunggu");
 
   step = "kembali dari QRIS tidak membatalkan";
   await button(guest, "Kembali ke pesanan").click();
   await guest.getByText(/belum\s+selesai dibayar/).waitFor();
   await button(guest, /^Bayar Rp\s21\.500/).click();
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
   assert.equal(await payKicker.innerText(), payOrder, "pesanan yang sama");
+  assert.equal(await payOrderNo(), qrisNo);
 
-  step = "mengubah pesanan tidak membatalkan QRIS diam-diam";
+  step = "mengubah pesanan tidak membatalkan QRIS DOKU diam-diam";
   await button(guest, "Kembali ke pesanan").click();
   await button(guest, "Tambah Palm Sugar Coffee Latte").click();
   await button(guest, /^Bayar Rp\s43\.000/).click();
   await guest.getByText(/Bayar atau batalkan dulu/).waitFor();
   await button(guest, "Kurangi Palm Sugar Coffee Latte").click();
   await button(guest, /^Bayar Rp\s21\.500/).click();
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
   assert.equal(
     await payKicker.innerText(),
     payOrder,
     "pesanan lama dilanjutkan",
   );
 
+  step = "QRIS DOKU dikonfirmasi lewat Periksa status";
+  // Mode mock baru melaporkan sukses ±3 detik setelah halaman Checkout dibuat.
+  await guest.waitForTimeout(3500);
+  await button(guest, "Periksa status pembayaran").click();
+  await guest.getByText("Pesananmu sudah masuk.").waitFor({ timeout: 30000 });
+  await guest.getByText("Lunas · QRIS").waitFor();
+  await accessible(guest, "status QRIS DOKU lunas");
+  await shot(guest, "12-status-doku-lunas");
+  await staff.reload({ waitUntil: "networkidle" });
+  await ticket(qrisNo).getByText("Lunas · QRIS").waitFor();
+  assert.equal(await check(qrisNo).count(), 0, "keluar dari jalur Cek QRIS");
+  await shot(staff, "13-layar-kasir-doku-lunas");
+
+  step = "isi keranjang keluar setelah QRIS DOKU lunas";
+  await button(guest, "Pesan lagi").click();
+  await guest.getByRole("heading", { name: "Menu", exact: true }).waitFor();
+  assert.equal(
+    await button(guest, /Lihat pesanan/).count(),
+    0,
+    "isi yang sudah dibayar keluar dari keranjang",
+  );
+
   step = "ganti ke kasir lalu kembali ke QRIS";
+  await addFirst("palm sugar", "Palm Sugar Coffee Latte");
+  await button(guest, /Tambah · Rp\s21\.500/).click();
+  await button(guest, /Lihat pesanan/).click();
+  await guest.getByRole("radio", { name: /^QRIS dari HP/ }).check();
+  await button(guest, /Bayar Rp\s21\.500/).click();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
   await button(guest, "Ganti ke bayar di kasir").click();
   await guest.getByRole("heading", { name: "Pesanan kamu" }).waitFor();
   await button(guest, /Kirim pesanan · Rp\s21\.500/).waitFor();
+  assert.equal(
+    await guest.getByText(/belum\s+selesai dibayar/).count(),
+    0,
+    "pesanan DOKU dibatalkan saat ganti ke kasir",
+  );
   await guest.getByRole("radio", { name: /^QRIS dari HP/ }).check();
   await button(guest, /Bayar Rp\s21\.500/).click();
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
+  await guest.getByText("Menyiapkan halaman pembayaran QRIS...").waitFor();
+  const fallbackOrder = await payOrderNo();
+  const fallbackPayUrl = guest.url();
 
-  step = "QRIS diklaim lalu dicek kasir";
-  // Tab bayar yang dibuka ulang memulihkan pesanan yang sama.
-  await guest.reload({ waitUntil: "networkidle" });
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
-  // Menu yang ditambahkan saat QRIS masih terbuka tidak ikut hilang.
-  await button(guest, "Kembali ke pesanan").click();
-  await button(guest, "Kembali ke menu").click();
-  await addFirst("teh tawar", "Teh Tawar");
-  await guest.goBack();
-  await guest.getByRole("heading", { name: "Pesanan kamu" }).waitFor();
-  await button(guest, "Lanjut bayar").click();
-  const second = (await payKicker.innerText()).match(/\d{3}/)[0];
-  await button(guest, "Saya sudah bayar").click();
-  await guest.getByText("Kasir sedang mengecek pembayaranmu").waitFor();
-  await guest.getByText("Dicek kasir · QRIS").waitFor();
-  await accessible(guest, "status dicek kasir");
-  await shot(guest, "11-status-dicek");
-  await check(second)
-    .getByText(/Minta dicek/)
+  step = "uang masuk saat tab tertutup (fallback manual DOKU)";
+  // Browser HP sering membuang tab selama pelanggan membayar; kasir bisa
+  // mencatat uang masuk manual bila webhook/rekonsiliasi belum mencatatnya.
+  await guest.goto("about:blank");
+  await staff.reload({ waitUntil: "networkidle" });
+  await check(fallbackOrder)
+    .getByText(/Menunggu pembayaran QRIS DOKU/)
     .waitFor();
-  await staff.getByText(/Minta dicek QRIS:/).waitFor();
-  await accessible(staff, "jalur cek QRIS");
-  await shot(staff, "12-cek-qris");
-
-  step = "kasir belum menemukan uangnya";
-  await button(check(second), "Belum masuk").click();
-  await check(second)
-    .getByText(/Ditandai belum masuk/)
-    .waitFor();
-  await guest.getByText("Kasir belum menemukan pembayaranmu.").waitFor();
-  await guest.getByText(/Kasir belum menemukan Rp/).waitFor();
-  await accessible(guest, "status belum ditemukan");
-  await shot(guest, "13-belum-ditemukan");
+  await button(check(fallbackOrder), "Uang masuk").click();
+  await ticket(fallbackOrder).getByText("Lunas · QRIS").waitFor();
+  assert.equal(await check(fallbackOrder).count(), 0);
+  await guest.goto(fallbackPayUrl, { waitUntil: "networkidle" });
   assert.equal(
-    await button(guest, "Batalkan pesanan").count(),
-    0,
-    "pesanan yang pernah diklaim hanya dibatalkan kasir",
+    await orderNo(),
+    fallbackOrder,
+    "langsung ke status, bukan bayar lagi",
   );
-  await button(guest, "Sudah bayar, cek lagi").click();
-  await check(second)
-    .getByText(/Minta dicek/)
-    .waitFor();
-  await button(check(second), "Uang masuk").click();
-  await ticket(second).getByText("Lunas · QRIS").waitFor();
-  await guest.getByText("Pesananmu sudah masuk.").waitFor();
   await guest.getByText("Lunas · QRIS").waitFor();
-
-  step = "tombol kembali HP";
+  assert.equal(
+    await button(guest, "Buka QRIS").count(),
+    0,
+    "tombol Buka QRIS tidak tampil untuk pesanan lunas",
+  );
+  assert.equal(
+    await guest.getByRole("link", { name: "Buka pembayaran QRIS" }).count(),
+    0,
+  );
+  await accessible(guest, "status fallback DOKU lunas");
+  await shot(guest, "14-status-fallback-lunas");
   await button(guest, "Pesan lagi").click();
   await guest.getByRole("heading", { name: "Menu", exact: true }).waitFor();
-  await guest.getByText(`Pesanan ${second}`).waitFor();
-  await button(guest, /^1 .*Rp\s\d/).waitFor();
-  await guest.goBack();
-  await guest.getByText("Nomor pesanan").waitFor();
-
-  step = "staf membatalkan pesanan lunas";
-  await button(ticket(second), "Batalkan").click();
-  await ticket(second).getByLabel("Alasan pembatalan").fill("bahan habis");
-  await button(ticket(second), "Batalkan pesanan").click();
-  await ticket(second)
-    .getByText(/Kembalikan Rp/)
-    .waitFor();
-  await shot(staff, "14-pengembalian");
-  await guest.getByText("Alasan: bahan habis").waitFor();
-  await ticket(second)
-    .getByLabel("Referensi pengembalian")
-    .fill("tunai laci 1");
-  await button(ticket(second), "Uang sudah dikembalikan").click();
-  await ticket(second).waitFor({ state: "detached" });
-  await button(staff, "Riwayat").click();
-  await staff.getByText("Uang kembali: tunai laci 1").first().waitFor();
+  assert.equal(
+    await button(guest, /Lihat pesanan/).count(),
+    0,
+    "isi yang sudah dibayar keluar dari keranjang",
+  );
 
   step = "pelanggan membatalkan sendiri";
-  await button(guest, "Pesan lagi").click();
   await addFirst("iced tea", "Iced Tea");
   await button(guest, /Tambah · Rp\s8\.000/).click();
   await button(guest, /Lihat pesanan/).click();
@@ -340,32 +377,6 @@ try {
   await button(guest, "Ya, batalkan").click();
   await guest.getByText("Pesanan ini dibatalkan.").waitFor();
   await guest.getByText("Kamu belum dikenai biaya apa pun.").waitFor();
-
-  step = "uang masuk saat tab tertutup";
-  // Browser HP sering membuang tab selama pelanggan membayar di e-wallet, dan
-  // uangnya bisa masuk sebelum pelanggan menekan "Saya sudah bayar".
-  await button(guest, "Pesan lagi").click();
-  await addFirst("teh tawar", "Teh Tawar");
-  await button(guest, /Lihat pesanan/).click();
-  await guest.getByRole("radio", { name: /^QRIS dari HP/ }).check();
-  await button(guest, /^Bayar Rp/).click();
-  await guest.getByText("Ketik nominal ini, persis").waitFor();
-  const third = (await payKicker.innerText()).match(/\d{3}/)[0];
-  const payUrl = guest.url();
-  await guest.goto("about:blank");
-  await button(staff, "Berjalan").click();
-  await button(check(third), "Uang sudah masuk").click();
-  await ticket(third).getByText("Lunas · QRIS").waitFor();
-  await guest.goto(payUrl, { waitUntil: "networkidle" });
-  assert.equal(await orderNo(), third, "langsung ke status, bukan bayar lagi");
-  await guest.getByText("Lunas · QRIS").waitFor();
-  await button(guest, "Pesan lagi").click();
-  await guest.getByRole("heading", { name: "Menu", exact: true }).waitFor();
-  assert.equal(
-    await button(guest, /Lihat pesanan/).count(),
-    0,
-    "isi yang sudah dibayar keluar dari keranjang",
-  );
 
   step = "HP lain tidak melihat pesanan ini";
   const other = await browser.newContext({
@@ -387,7 +398,7 @@ try {
   await accessible(stranger, "QR tidak berlaku");
 
   assert.deepEqual(problems, [], "error di console");
-  console.log(`order flow OK (${label}, pesanan ${first} dan ${second})`);
+  console.log(`order flow OK (${label}, pesanan ${first}, ${qrisNo})`);
 } catch (error) {
   console.error(`order flow FAILED pada "${step}":`, error.message);
   if (problems.length) console.error("console:", problems);

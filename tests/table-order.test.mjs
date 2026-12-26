@@ -27,16 +27,20 @@ import {
 } from "../src/lib/order-cart.ts";
 import {
   canCancel,
+  dokuPhase,
   isActive,
   isChecking,
+  isDokuPayment,
   latestActive,
   lineName,
   needsPayment,
   orderLabel,
+  paymentCheckoutUrl,
   paymentMissing,
   statusHeadline,
   statusLabel,
   timeline,
+  wasClaimed,
 } from "../src/lib/order-status.ts";
 
 const categories = JSON.parse(
@@ -322,6 +326,111 @@ test("static QRIS shows who has to act next", () => {
   assert.ok(!canCancel(missing()));
 });
 
+const dokuOrder = (status, payment = {}, extra = {}) =>
+  order(status, {
+    ...extra,
+    payment: { provider: "doku", ...payment },
+  });
+
+test("legacy orders without provider stay on static QRIS", () => {
+  const legacy = order("awaiting_payment", {
+    payment: { state: "unpaid", qrContent: "000201" },
+  });
+  assert.equal(isDokuPayment(legacy), false);
+  assert.equal(dokuPhase(legacy), null);
+  assert.equal(paymentCheckoutUrl(legacy), undefined);
+  assert.match(timeline(legacy)[0].detail, /Ketik .*55\.000/);
+  assert.equal(
+    orderLabel(order("awaiting_payment", { payment: { state: "missing" } })),
+    "Pembayaran belum ditemukan",
+  );
+});
+
+test("DOKU payment phases drive guest copy and actions", () => {
+  const first = (o) => timeline(o)[0];
+
+  const pending = dokuOrder("awaiting_payment", {
+    state: "pending",
+    checkoutUrl: "https://checkout.doku.com/pay/abc",
+    expiresAt: "2026-11-28T07:30:00Z",
+  });
+  assert.equal(isDokuPayment(pending), true);
+  assert.equal(dokuPhase(pending), "pending");
+  assert.equal(
+    paymentCheckoutUrl(pending),
+    "https://checkout.doku.com/pay/abc",
+  );
+  assert.equal(first(pending).title, "Bayar dengan QRIS");
+  assert.match(first(pending).detail, /QRIS DOKU/);
+  assert.doesNotMatch(first(pending).detail, /Ketik/);
+  assert.equal(statusHeadline(pending), "Selesaikan pembayaran QRIS dulu, ya.");
+  assert.ok(needsPayment(pending));
+  assert.ok(!isChecking(pending));
+  assert.ok(!paymentMissing(pending));
+  assert.ok(!wasClaimed(pending));
+  assert.ok(canCancel(pending));
+
+  const preparing = dokuOrder("awaiting_payment", { state: "preparing" });
+  assert.equal(first(preparing).title, "Menyiapkan pembayaran QRIS");
+  assert.equal(paymentCheckoutUrl(preparing), undefined);
+  assert.ok(canCancel(preparing));
+
+  const unknown = dokuOrder("awaiting_payment", { state: "unknown" });
+  assert.equal(first(unknown).title, "Status pembayaran belum pasti");
+  assert.equal(
+    statusHeadline(unknown),
+    "Status pembayaranmu sedang dipastikan.",
+  );
+  assert.equal(orderLabel(unknown), "Status pembayaran belum pasti");
+  assert.ok(canCancel(unknown));
+
+  const failed = dokuOrder("awaiting_payment", { state: "failed" });
+  assert.equal(first(failed).title, "Pembayaran QRIS gagal");
+  assert.equal(statusHeadline(failed), "Pembayaran QRIS belum berhasil.");
+  assert.equal(orderLabel(failed), "Pembayaran QRIS gagal");
+  assert.ok(canCancel(failed));
+
+  const expired = dokuOrder("awaiting_payment", { state: "expired" });
+  assert.equal(first(expired).title, "Waktu pembayaran habis");
+  assert.equal(statusHeadline(expired), "Waktu pembayaran QRIS habis.");
+  assert.equal(orderLabel(expired), "Waktu pembayaran habis");
+  assert.ok(canCancel(expired));
+
+  const closed = dokuOrder("awaiting_payment", { state: "closed" });
+  assert.equal(first(closed).title, "Pembayaran ditutup");
+  assert.equal(statusHeadline(closed), "Pembayaran QRIS ditutup.");
+  assert.equal(orderLabel(closed), "Pembayaran ditutup");
+  assert.ok(canCancel(closed));
+
+  // Sudah tercatat lunas: tidak boleh dianggap perlu dibayar/dibatalkan.
+  assert.ok(!canCancel(dokuOrder("awaiting_payment", { state: "paid" })));
+  const queued = dokuOrder(
+    "queued",
+    { state: "paid", paidAt: claimedAt },
+    { timeline: { paidAt: claimedAt } },
+  );
+  assert.equal(first(queued).title, "Pesanan diterima");
+  assert.equal(first(queued).detail, "Lunas lewat QRIS DOKU.");
+  assert.equal(statusHeadline(queued), "Pesananmu sudah masuk.");
+  assert.ok(!needsPayment(queued));
+
+  // Pembayaran DOKU yang masuk terlambat: backend mengisi paidAt, claimedAt,
+  // dan state paid, tetapi pesanan tetap payment_review sampai kasir memutuskan.
+  const review = dokuOrder(
+    "payment_review",
+    { state: "paid", claimedAt, paidAt: claimedAt },
+    { timeline: { paidAt: claimedAt } },
+  );
+  assert.equal(statusHeadline(review), "Pembayaranmu sedang dicek kasir.");
+  assert.equal(orderLabel(review), "Dicek kasir");
+  assert.equal(first(review).title, "Dicek kasir");
+  assert.match(first(review).detail, /55\.000/);
+  assert.ok(isChecking(review));
+  assert.ok(!needsPayment(review));
+  assert.ok(!paymentMissing(review));
+  assert.ok(!canCancel(review));
+});
+
 test("every status has a label and headline", () => {
   for (const status of [
     "awaiting_payment",
@@ -534,4 +643,74 @@ test("a QRIS order marked missing never takes from the cart twice", () => {
   ]);
   assert.equal(settled.cart.lines.length, 1);
   assert.equal(settled.cart.lines[0].quantity, latte.quantity);
+});
+
+test("DOKU payment settles the cart only when money is confirmed", () => {
+  const withPayment = (status, payment, extra = {}) => ({
+    id: "d1",
+    status,
+    lines: [sentLatte],
+    timeline: {},
+    payment: { provider: "doku", ...payment },
+    ...extra,
+  });
+  const added = addLine(EMPTY_CART, latte, limits).cart;
+  const cart = trackPayment(added, [
+    withPayment("awaiting_payment", { state: "pending" }),
+  ]).cart;
+  assert.equal(cart.pendingOrderId, "d1");
+
+  // Halaman pembayaran disiapkan/dibuka: isi keranjang ditahan.
+  for (const state of ["preparing", "pending", "unknown", "failed"]) {
+    const waiting = trackPayment(cart, [
+      withPayment("awaiting_payment", { state }),
+    ]);
+    assert.equal(waiting.settled, undefined, state);
+    assert.equal(waiting.cart.pendingOrderId, "d1", state);
+    assert.equal(waiting.cart.lines.length, 1, state);
+  }
+
+  // state paid tetapi status belum berpindah: tetap ditahan.
+  const race = trackPayment(cart, [
+    withPayment("awaiting_payment", { state: "paid" }),
+  ]);
+  assert.equal(race.settled, undefined);
+  assert.equal(race.cart.pendingOrderId, "d1");
+
+  // Webhook sukses: pesanan queued + paid_at -> keranjang dikeluarkan.
+  const queued = trackPayment(cart, [
+    withPayment(
+      "queued",
+      { state: "paid", paidAt: claimedAt },
+      { timeline: { paidAt: claimedAt } },
+    ),
+  ]);
+  assert.equal(queued.settled.status, "queued");
+  assert.equal(queued.paid, true);
+  assert.deepEqual(queued.cart.lines, []);
+  assert.equal(queued.cart.pendingOrderId, null);
+
+  // Pembayaran terlambat/tidak cocok: payment_review dengan paidAt/claimedAt.
+  const late = trackPayment(cart, [
+    withPayment(
+      "payment_review",
+      { state: "paid", claimedAt, paidAt: claimedAt },
+      { timeline: { paidAt: claimedAt } },
+    ),
+  ]);
+  assert.equal(late.settled.status, "payment_review");
+  assert.equal(late.paid, true);
+  assert.deepEqual(late.cart.lines, []);
+  assert.equal(late.cart.pendingOrderId, null);
+
+  // Batal/kedaluwarsa sebelum dibayar: isi keranjang kembali bisa dipakai.
+  for (const [status, state] of [
+    ["cancelled", "closed"],
+    ["expired", "expired"],
+  ]) {
+    const ended = trackPayment(cart, [withPayment(status, { state })]);
+    assert.equal(ended.paid, false, status);
+    assert.equal(ended.cart.lines.length, 1, status);
+    assert.equal(ended.cart.pendingOrderId, null, status);
+  }
 });

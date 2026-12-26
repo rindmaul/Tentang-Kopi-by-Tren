@@ -2,6 +2,7 @@ import { apiFetch, ApiError } from "./api";
 import type {
   CreateTableOrderRequest,
   MenuResponse,
+  PaymentRefreshResponse,
   Site,
   TableInfo,
   TableOrder,
@@ -41,19 +42,37 @@ export const createOrder = (
 
 export const cancelOrder = (id: string) =>
   withSession((csrf) =>
-    apiFetch<TableOrder>(`/v1/table-orders/${id}/cancel`, {
+    apiFetch<TableOrder>(`/v1/table-orders/${encodeURIComponent(id)}/cancel`, {
       method: "POST",
       csrf,
     }),
   );
 
-/** Pelanggan menekan "Saya sudah bayar". Pesanan pindah ke cek kasir. */
+/** Pelanggan menekan "Saya sudah bayar". Hanya untuk QRIS statis legacy. */
 export const claimPayment = (id: string) =>
   withSession((csrf) =>
-    apiFetch<TableOrder>(`/v1/table-orders/${id}/payment-claim`, {
-      method: "POST",
-      csrf,
-    }),
+    apiFetch<TableOrder>(
+      `/v1/table-orders/${encodeURIComponent(id)}/payment-claim`,
+      {
+        method: "POST",
+        csrf,
+      },
+    ),
+  );
+
+/**
+ * Meminta rekonsiliasi status pembayaran QRIS DOKU. Hanya mengantrekan job;
+ * status terbaru tetap dibaca lewat listOrders. Hanya untuk provider "doku".
+ */
+export const refreshTableOrderPayment = (id: string) =>
+  withSession((csrf) =>
+    apiFetch<PaymentRefreshResponse>(
+      `/v1/table-orders/${encodeURIComponent(id)}/payment-refresh`,
+      {
+        method: "POST",
+        csrf,
+      },
+    ),
   );
 
 /** UUID v4; randomUUID tidak ada di HTTP non-localhost (uji lewat LAN). */
@@ -92,6 +111,8 @@ export function orderErrorMessage(error: unknown): string {
       return "Masih ada pesanan QRIS yang belum selesai dibayar.";
     case "table_not_found":
       return "QR meja ini sudah tidak berlaku. Panggil staf kami, ya.";
+    case "not_found":
+      return "Pesanan ini sudah tidak tersedia di sesi ini.";
     case "validation_failed":
       return "Ada isian yang perlu diperbaiki.";
     case "invalid_state":

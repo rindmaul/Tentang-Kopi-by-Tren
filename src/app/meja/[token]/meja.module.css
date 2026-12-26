@@ -1183,6 +1183,23 @@
   font-size: 12.5px;
   color: var(--ok);
 }
+.payTimer {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.payTimer[data-expired] {
+  color: var(--error);
+}
+.payHint {
+  color: var(--secondary);
+  font-size: 13px;
+  text-align: center;
+}
 .missing {
   display: grid;
   gap: 4px;

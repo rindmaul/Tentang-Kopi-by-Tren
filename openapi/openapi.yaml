@@ -432,7 +432,10 @@ paths:
               $ref: "#/components/schemas/CreateTableOrderRequest"
       responses:
         "201":
-          description: Pesanan dibuat. Pesanan QRIS menunggu pembayaran, pesanan kasir menunggu dibayar di kasir.
+          description: |
+            Pesanan dibuat. Pesanan QRIS DOKU menunggu pembayaran dan halaman
+            pembayaran QRIS disiapkan worker; pesanan kasir menunggu dibayar di
+            kasir.
           content:
             application/json:
               schema:
@@ -520,7 +523,7 @@ paths:
     get:
       tags: [pesanan]
       operationId: getTableOrder
-      summary: Status pesanan dan payload QR milik tamu
+      summary: Status pesanan dan status pembayaran QRIS milik tamu
       parameters:
         - $ref: "#/components/parameters/TableOrderId"
       responses:
@@ -541,12 +544,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/table-orders/{id}/payment-refresh:
+    post:
+      tags: [pesanan]
+      operationId: refreshTableOrderPayment
+      summary: Meminta rekonsiliasi status pembayaran QRIS DOKU (deduplikasi)
+      description: |
+        Hanya untuk pesanan dengan payment.provider "doku". Mengantrekan job
+        rekonsiliasi status ke DOKU; request pelanggan tidak pernah memanggil
+        DOKU langsung. Pesanan lama dengan QRIS statis tidak memakai endpoint
+        ini. Permintaan dalam 10 detik yang sama dikoaleskan.
+      parameters:
+        - $ref: "#/components/parameters/TableOrderId"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: Job rekonsiliasi diantrekan atau sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRefreshResponse"
+        "403":
+          description: Token CSRF tidak cocok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pesanan tidak ada, bukan milik sesi ini, atau bukan QRIS DOKU
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Database atau layanan pembayaran sedang tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/table-orders/{id}/payment-claim:
     post:
       tags: [pesanan]
       operationId: claimTableOrderPayment
-      summary: Pelanggan menekan "Saya sudah bayar" untuk QRIS statis
+      summary: Pelanggan menekan "Saya sudah bayar" untuk QRIS statis (legacy)
       description: |
+        Hanya untuk pesanan lama dengan payment.provider "static". Pesanan QRIS
+        DOKU tidak memakai endpoint ini; statusnya dikonfirmasi webhook,
+        rekonsiliasi, atau fallback manual staf (409 invalid_state untuk DOKU).
         Klaim tidak melunasi pesanan. Pesanan pindah ke payment_review dan baru
         masuk ke barista setelah staf melihat uangnya di aplikasi merchant.
         Klaim ulang selama masih dicek, atau setelah lunas, tidak mengubah apa pun.
@@ -573,7 +617,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: Bukan pesanan QRIS, atau sudah batal/kedaluwarsa (invalid_state)
+          description: Bukan pesanan QRIS statis (mis. QRIS DOKU), atau sudah batal/kedaluwarsa (invalid_state)
           content:
             application/json:
               schema:
@@ -583,6 +627,11 @@ paths:
       tags: [pesanan]
       operationId: cancelTableOrder
       summary: Batalkan pesanan sendiri yang belum dibayar
+      description: |
+        Berlaku untuk awaiting_cashier dan awaiting_payment, termasuk QRIS DOKU
+        yang masih menunggu pembayaran. Pembayaran DOKU yang masuk setelah
+        pembatalan atau batas waktu akan masuk payment_review dan ditangani
+        staf. Pesanan QRIS statis yang sudah diklaim hanya bisa dibatalkan staf.
       parameters:
         - $ref: "#/components/parameters/TableOrderId"
         - $ref: "#/components/parameters/CsrfToken"
@@ -1097,7 +1146,10 @@ paths:
             format: date
       responses:
         "200":
-          description: Daftar pesanan. Pesanan QRIS yang belum dibayar tidak termasuk.
+          description: |
+            Daftar pesanan berjalan. Pesanan QRIS yang belum dibayar ikut
+            disertakan untuk jalur Cek QRIS; pesanan QRIS belum lunas tidak
+            masuk lajur barista.
           content:
             application/json:
               schema:
@@ -1146,9 +1198,10 @@ paths:
       operationId: adminConfirmTableOrderPayment
       summary: Catat uang yang sudah dilihat staf
       description: |
-        Untuk awaiting_cashier (dibayar di kasir) dan QRIS statis yang
-        nominalnya cocok di aplikasi merchant, baik yang sudah diklaim
-        (payment_review) maupun belum (awaiting_payment).
+        Untuk awaiting_cashier (dibayar di kasir), QRIS statis yang nominalnya
+        cocok di aplikasi merchant (payment_review maupun awaiting_payment),
+        serta fallback manual QRIS DOKU pending/review bila webhook atau
+        rekonsiliasi belum mencatat pembayaran.
       parameters:
         - $ref: "#/components/parameters/TableOrderId"
         - $ref: "#/components/parameters/CsrfToken"
@@ -1193,11 +1246,13 @@ paths:
     post:
       tags: [admin]
       operationId: adminMarkTableOrderPaymentMissing
-      summary: Kasir tidak menemukan uang QRIS yang diklaim pelanggan
+      summary: Kasir tidak menemukan uang QRIS statis yang diklaim pelanggan
       description: |
-        Hanya untuk payment_review. Pesanan kembali ke awaiting_payment dengan
-        payment.state missing; pelanggan bisa membayar lagi atau mengklaim ulang.
-        Pesanan yang pernah diklaim tidak berakhir sendiri.
+        Hanya untuk payment_review QRIS statis (legacy, provider "static").
+        Pesanan kembali ke awaiting_payment dengan payment.state missing;
+        pelanggan bisa membayar lagi atau mengklaim ulang. Pesanan QRIS DOKU
+        ditolak (409 invalid_state) karena pembayaran DOKU yang masuk sudah
+        tercatat lunas.
       parameters:
         - $ref: "#/components/parameters/TableOrderId"
         - $ref: "#/components/parameters/CsrfToken"
@@ -2710,13 +2765,17 @@ components:
       properties:
         qris:
           type: boolean
-          description: QRIS statis kafe sudah dipasang di pengaturan server.
+          description: |
+            QRIS DOKU Checkout aktif untuk pesanan dari meja. Pesanan lama
+            dengan QRIS statis tetap dilayani menurut payment.provider.
         cashier:
           type: boolean
         paymentMinutes:
           type: integer
           minimum: 1
-          description: Batas bayar QRIS sebelum pelanggan menekan "Saya sudah bayar".
+          description: |
+            Batas bayar QRIS (DOKU Checkout atau QRIS statis legacy) sebelum
+            halaman pembayaran atau batas klaim kedaluwarsa.
     TableOrderLimits:
       type: object
       additionalProperties: false
@@ -2788,11 +2847,13 @@ components:
           expired,
         ]
       description: |
-        awaiting_payment menunggu QRIS statis dibayar (atau kasir belum
-        menemukan uangnya); payment_review pelanggan menekan "Saya sudah bayar"
-        dan kasir perlu mencocokkan nominalnya; awaiting_cashier menunggu
-        dibayar di kasir; queued sudah lunas dan menunggu dibuat. Hanya queued
-        ke atas yang tampil di lajur barista.
+        awaiting_payment menunggu pembayaran QRIS DOKU (halaman pembayaran
+        disiapkan atau dibuka), atau QRIS statis legacy; pembayaran DOKU yang
+        terkonfirmasi otomatis memindahkan pesanan ke queued. payment_review
+        adalah pembayaran yang perlu dicocokkan kasir: QRIS statis yang
+        diklaim pelanggan, atau pembayaran DOKU yang masuk terlambat/tidak
+        cocok. awaiting_cashier menunggu dibayar di kasir; queued sudah lunas
+        dan menunggu dibuat. Hanya queued ke atas yang tampil di lajur barista.
     TablePaymentMethod:
       type: string
       enum: [qris, cashier]
@@ -2886,35 +2947,78 @@ components:
     TableOrderPayment:
       type: object
       additionalProperties: false
-      required: [state]
-      description: Pembayaran QRIS statis; null untuk pesanan bayar di kasir.
+      required: [provider, state]
+      description: |
+        Pembayaran QRIS; null untuk pesanan bayar di kasir. Pesanan baru memakai
+        DOKU Checkout (provider doku); pesanan lama tetap memakai QRIS statis
+        (provider static) dengan qrContent dan merchantName.
       properties:
+        provider:
+          type: string
+          enum: [doku, static]
+          description: |
+            doku untuk DOKU Checkout QRIS-only; static untuk QRIS statis legacy
+            yang dicocokkan kasir.
         state:
           type: string
-          enum: [unpaid, claimed, missing, paid, closed]
+          enum:
+            [
+              preparing,
+              pending,
+              unknown,
+              failed,
+              paid,
+              expired,
+              closed,
+              unpaid,
+              claimed,
+              missing,
+            ]
           description: |
-            unpaid belum diklaim; claimed sedang dicek kasir; missing kasir
-            belum menemukan uangnya; paid sudah diterima staf; closed berakhir
-            tanpa dibayar.
-        qrContent:
+            Untuk provider doku: preparing halaman pembayaran sedang dibuat;
+            pending halaman siap dibayar (checkoutUrl ada bila DOKU
+            mengembalikan URL); unknown status ke DOKU belum pasti; failed
+            pembuatan halaman pembayaran gagal; paid pembayaran diterima; expired
+            batas bayar habis; closed pembayaran ditutup. Untuk provider static
+            (legacy): unpaid belum diklaim; claimed sedang dicek kasir; missing
+            kasir belum menemukan uangnya; paid sudah diterima staf; closed
+            berakhir tanpa dibayar.
+        checkoutUrl:
           type: string
-          description: Payload QRIS statis kafe; hanya ada selama pesanan menunggu dibayar.
-        merchantName:
-          type: string
-          description: Nama penerima dari QRIS, untuk dicocokkan pelanggan di aplikasinya.
+          format: uri
+          description: |
+            URL halaman pembayaran DOKU Checkout (QRIS-only). Hanya ada saat
+            provider doku, state pending, pesanan masih awaiting_payment, dan
+            URL dari DOKU sudah tersimpan. Mode mock tidak mengembalikan URL
+            ini.
         expiresAt:
           type: string
           format: date-time
-          description: Batas bayar; hilang setelah pelanggan pernah mengklaim.
-        claimedAt:
-          type: string
-          format: date-time
-        missingAt:
-          type: string
-          format: date-time
+          description: Batas bayar DOKU Checkout atau batas QRIS statis legacy.
         paidAt:
           type: string
           format: date-time
+          description: Waktu pembayaran diterima.
+        claimedAt:
+          type: string
+          format: date-time
+          description: |
+            Waktu pelanggan menekan "Saya sudah bayar" (legacy static), atau
+            waktu pembayaran DOKU terlambat dibuka untuk ditinjau staf.
+        missingAt:
+          type: string
+          format: date-time
+          description: Waktu kasir menandai pembayaran QRIS statis belum masuk.
+        qrContent:
+          type: string
+          description: |
+            Payload QRIS statis kafe; hanya ada selama pesanan menunggu dibayar
+            pada provider static. Tidak pernah diisi untuk provider doku.
+        merchantName:
+          type: string
+          description: |
+            Nama penerima dari QRIS statis, untuk dicocokkan pelanggan di
+            aplikasinya. Tidak dipakai untuk provider doku.
     TableOrderTimeline:
       type: object
       additionalProperties: false
@@ -2992,7 +3096,9 @@ components:
           items:
             $ref: "#/components/schemas/TableOrderLine"
         payment:
-          description: Pembayaran QRIS; null untuk pesanan kasir.
+          description: |
+            Pembayaran QRIS (DOKU Checkout atau QRIS statis legacy); null untuk
+            pesanan kasir.
           oneOf:
             - $ref: "#/components/schemas/TableOrderPayment"
             - type: "null"

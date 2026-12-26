@@ -514,13 +514,25 @@ export type TableOrderListResponse = {
 };
 
 export type TableOrderPayment = {
-  state: "unpaid" | "claimed" | "missing" | "paid" | "closed";
-  qrContent?: string;
-  merchantName?: string;
+  provider: "doku" | "static";
+  state:
+    | "preparing"
+    | "pending"
+    | "unknown"
+    | "failed"
+    | "paid"
+    | "expired"
+    | "closed"
+    | "unpaid"
+    | "claimed"
+    | "missing";
+  checkoutUrl?: string;
   expiresAt?: string;
+  paidAt?: string;
   claimedAt?: string;
   missingAt?: string;
-  paidAt?: string;
+  qrContent?: string;
+  merchantName?: string;
 };
 
 export type TableOrderRefundRequest = {
@@ -699,6 +711,14 @@ export interface ApiOperations {
     responses: {
       200: TableOrder;
       404: ErrorEnvelope;
+    };
+  };
+  "post /v1/table-orders/{id}/payment-refresh": {
+    responses: {
+      202: PaymentRefreshResponse;
+      403: ErrorEnvelope;
+      404: ErrorEnvelope;
+      503: ErrorEnvelope;
     };
   };
   "post /v1/table-orders/{id}/payment-claim": {
