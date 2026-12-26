@@ -1,19 +1,22 @@
 # Tentang Kopi by TREN
 
 Situs kedai kopi di Tangerang Selatan sekaligus sistem reservasi meeting room
-(DOKU Checkout QRIS) dan pemesanan dari meja (scan QR, QRIS statis kafe) berbasis
+(DOKU Checkout QRIS) dan pemesanan dari meja (scan QR, DOKU Checkout QRIS atau kasir) berbasis
 PostgreSQL.
 Frontend Next.js membaca data dari backend Go: harga, ketersediaan, status
 pembayaran, dan QR check-in tiket berasal dari server.
 
 **Status rilis:** implementasi DOKU Checkout QRIS selesai dan E2E sandbox lulus
-pada 24 Desember 2026 (reservasi `TK-1224-KA5` confirmed/paid, webhook, tiket +
-QR check-in). Domain production `tentangkopibytren.web.id` sudah di-route,
-kredensial production sudah tervalidasi, backup pre-cutover tersedia, dan DB
-staging sudah bersih. **Cutover production belum dilakukan** karena layanan QRIS
-production masih `UPDATING` (probe Checkout production: `PAYMENT CHANNEL IS
-INACTIVE`); production domain sementara menyajikan staging mode sandbox. Bukti
-dan sisa langkah ada di
+pada 24 Desember 2026 untuk reservasi (`TK-1224-KA5` confirmed/paid, webhook,
+tiket + QR check-in) dan pada 26 Desember 2026 untuk **pesanan dari meja**
+(order uji `002`/`003`, invoice `PAY-TO-20261226-002/003`, QRIS Simulator,
+webhook, status `queued`/`Lunas · QRIS`; data uji dibersihkan setelah backup).
+Staging berjalan dengan image `20261226-6e86956` dan schema v13. Domain
+production `tentangkopibytren.web.id` sudah di-route, kredensial production
+sudah tervalidasi, backup pre-cutover tersedia. **Cutover production belum
+dilakukan** karena layanan QRIS production masih `UPDATING` (probe Checkout
+production: `PAYMENT CHANNEL IS INACTIVE`); production domain sementara
+menyajikan staging mode sandbox. Bukti dan sisa langkah ada di
 [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md).
 
 ## Daftar isi
@@ -67,45 +70,62 @@ dan sisa langkah ada di
 - Tiap meja punya QR berisi token acak (`/meja/<token>`). Nomor meja tidak ada
   di tautan; staf bisa mencetak ulang atau mengganti QR kapan saja.
 - Pelanggan memilih menu, sajian, tambahan, dan catatan, lalu membayar dengan
-  QRIS atau di kasir. Barista baru membuat pesanan setelah staf melihat uangnya
-  masuk.
-- QRIS yang dipakai adalah **QRIS statis kafe** dari `ORDER_QRIS_PAYLOAD`,
-  bukan DOKU. Pelanggan mengetik nominal sendiri lalu menekan **Saya sudah
-  bayar**. Kasir mencocokkan nominal dan jam di aplikasi merchant lewat jalur
-  **Cek QRIS**, lalu menekan **Uang masuk** atau **Belum masuk**. Klaim tidak
-  pernah melunasi pesanan, jadi membayar Rp1 tidak membuat pesanan dibuat.
-- Payload QRIS diperiksa saat start (CRC, statis, rupiah, tanpa nominal) dan
-  hanya bisa diganti lewat pengaturan server, bukan dari panel staf.
+  **QRIS lewat DOKU Checkout** atau **di kasir**. Barista baru membuat pesanan
+  setelah pembayaran terkonfirmasi.
+- Pesanan QRIS baru membuat payment attempt DOKU dan job `payment_generate`;
+  worker menyiapkan halaman **DOKU Checkout QRIS-only**. Pelanggan membuka
+  tombol **Buka halaman pembayaran QRIS**, membayar di halaman DOKU, lalu
+  kembali ke halaman status meja. Webhook (atau rekonsiliasi) menandai lunas
+  dan pesanan otomatis masuk antrean barista. Pelanggan tidak mengetik nominal
+  atau menekan "Saya sudah bayar" untuk pesanan baru.
+- Tombol **Periksa status pembayaran** mengantrekan rekonsiliasi status ke
+  DOKU tanpa membuat order kedua. Pembayaran yang masuk terlambat atau
+  nominalnya tidak cocok masuk `payment_review` untuk diputuskan kasir.
+- Kasir tetap punya fallback manual **Uang masuk** di `/admin/pesanan` bila
+  webhook/rekonsiliasi belum mencatat pembayaran DOKU. **Belum masuk** hanya
+  untuk QRIS statis legacy; pembayaran DOKU yang sudah tercatat tidak dapat
+  dikembalikan ke belum bayar dari layar staf.
+- QRIS statis kafe (`ORDER_QRIS_PAYLOAD`) **tidak dipakai untuk pesanan baru**.
+  Baris lama dengan provider `static` tetap didukung (pelanggan mengetik
+  nominal, menekan "Saya sudah bayar", lalu kasir mencocokkan di jalur **Cek
+  QRIS**). Server dengan DOKU aktif selalu memakai provider `doku`.
 - Total dihitung server dari katalog, tanpa pajak atau service charge. Total
   yang berbeda dari yang dilihat pelanggan ditolak (`price_changed`).
 - Pesanan hanya diterima pada jam buka; paling banyak 3 pesanan belum dibayar
   per sesi, satu QRIS belum lunas per sesi, dan 12 pesanan per meja per 10
   menit.
-- QRIS yang tidak pernah diklaim batal sendiri setelah **30 menit**. QRIS yang
-  pernah diklaim hanya bisa diakhiri staf karena uangnya mungkin sudah masuk.
-- Layar staf: `/admin/pesanan` (Cek QRIS, lalu Masuk → Dibuat → Diantar,
-  bunyi, riwayat, pencatatan pengembalian uang) dan `/admin/meja` (tambah meja,
-  cetak QR).
-- Env: `TABLE_ORDERING_ENABLED`, `ORDER_QRIS_PAYLOAD`, `ORDER_PAYMENT_MINUTES`,
-  `ORDER_CASHIER_TTL_MINUTES`.
+- Pesanan QRIS yang tidak dibayar berakhir setelah **30 menit** (mengikuti batas
+  bayar DOKU). Pesanan kasir yang tidak dibayar berakhir setelah **180 menit**.
+  Pembayaran DOKU yang masuk setelah pesanan berakhir masuk `payment_review`.
+- Layar staf: `/admin/pesanan` (jalur Cek QRIS termasuk fallback DOKU, lalu
+  Masuk → Dibuat → Diantar, bunyi, riwayat, pencatatan pengembalian uang) dan
+  `/admin/meja` (tambah meja, cetak QR).
+- Env: `TABLE_ORDERING_ENABLED`, `ORDER_PAYMENT_MINUTES`,
+  `ORDER_CASHIER_TTL_MINUTES`, `PUBLIC_BASE_URL` (return URL
+  `/meja/<token>?v=status`). `ORDER_QRIS_PAYLOAD` hanya untuk fallback QRIS
+  statis legacy dan tidak memengaruhi pesanan baru saat DOKU aktif.
 
 ### Pembayaran QRIS
 
-- Reservasi memakai **DOKU Checkout API** (`POST /checkout/v1/payment`) dengan
-  `payment_method_types: ["QRIS"]`. Pelanggan diarahkan ke halaman Checkout DOKU;
-  QR ditampilkan oleh DOKU, bukan dirender di aplikasi.
+- Reservasi dan pesanan dari meja memakai **DOKU Checkout API**
+  (`POST /checkout/v1/payment`) dengan `payment_method_types: ["QRIS"]`.
+  Pelanggan diarahkan ke halaman Checkout DOKU; QR ditampilkan oleh DOKU, bukan
+  dirender di aplikasi.
 - Auth Checkout: Client ID + Secret Key dan signature HMAC-SHA256 non-SNAP.
   QRIS Direct (B2B token RSA, generate/query SNAP) sudah tidak dipakai.
 - Backend menyimpan `checkout_url`, `payment_product`, Request-Id, body persis,
   dan expiry pada `payment_attempts`; URL dirender sebagai tombol menuju DOKU.
+  Satu tabel attempt melayani reservasi (`reservation_id`) dan pesanan meja
+  (`table_order_id`, migrasi `000013`); invoice reservasi `PAY-<kode>` dan
+  pesanan meja `PAY-TO-YYYYMMDD-NNN`.
 - Callback menggunakan path tetap `/v1/payments/doku/notification`; signature
   diverifikasi sebelum parsing. Hanya `transaction.status=SUCCESS` yang dapat
   mengubah state finansial.
 - Hasil ambigu dari provider ditandai `unknown`, tidak dianggap sukses.
 - Webhook masuk ke inbox idempoten; event ganda/balapan menghasilkan satu
   keputusan.
-- Rekonsiliasi manual dan otomatis tersedia; pembayaran telat saat slot sudah
-  hilang masuk ke `payment_review` untuk diputuskan staf.
+- Rekonsiliasi manual dan otomatis tersedia; pembayaran telat saat slot/meja
+  sudah tidak aktif masuk ke `payment_review` untuk diputuskan staf.
 - Mode `mock` hanya untuk development/test dan tidak pernah aktif di produksi.
 - QR check-in pada tiket tetap ada; ini bukan QR pembayaran. Lihat
   [Docs/doku-checkout.md](Docs/doku-checkout.md) dan
@@ -369,7 +389,7 @@ Detail metode dan rencana query: [Docs/performance.md](Docs/performance.md).
 | 10   | Selesai: email durabel, template, retry, capture                                                                |
 | 11   | Selesai: uji beban 100 ribu, indeks, uji DB mati                                                                |
 | 12   | VPS + Cloudflare Tunnel berjalan; smoke Caddy dan backup scripts tersedia                                        |
-| 13   | **DOKU Checkout QRIS**: sandbox E2E lulus; QRIS production masih UPDATING; cutover production belum dilakukan     |
+| 13   | **DOKU Checkout QRIS**: sandbox E2E reservasi dan pesanan meja lulus; QRIS production masih UPDATING; cutover production belum dilakukan |
 | 14   | Selesai: README, runbook, dokumentasi handoff                                                                   |
 
 Batasan yang diketahui:
@@ -383,8 +403,9 @@ Batasan yang diketahui:
   production sudah tervalidasi; DB staging sudah dibersihkan dan backup tersedia.
   Production domain sementara menyajikan staging sandbox. Backup off-site belum
   aktif (user memilih backup lokal untuk sekarang).
-- Pesanan meja memakai QRIS statis kafe yang dicek manual oleh kasir. Belum
-  dicoba dengan QRIS kafe asli dan e-wallet sungguhan.
+- Pesanan meja memakai DOKU Checkout QRIS; transaksi QRIS production nyata
+  belum diuji karena layanan QRIS production masih belum aktif. QRIS statis
+  legacy tidak dipakai untuk pesanan baru.
 - Tambahan per kategori menu di `backend/internal/tableorder/rules.go` masih
   tebakan dan perlu dicocokkan dengan kedai.
 - Backup off-site (`RCLONE_REMOTE`) belum aktif di server; backup manual ke disk
@@ -404,6 +425,6 @@ Batasan yang diketahui:
 - [Docs/performance.md](Docs/performance.md) — uji beban dan rencana query.
 - [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD rilis (lihat addendum DOKU Checkout).
 - [Docs/adr/0001-doku-checkout-qris.md](Docs/adr/0001-doku-checkout-qris.md) — keputusan DOKU Checkout QRIS-only.
-- [Docs/doku-checkout.md](Docs/doku-checkout.md) — integrasi pembayaran reservasi.
+- [Docs/doku-checkout.md](Docs/doku-checkout.md) — integrasi pembayaran reservasi dan pesanan meja.
 - [Docs/plans/2026-12-24-doku-checkout-qris.md](Docs/plans/2026-12-24-doku-checkout-qris.md) — rencana dan bukti eksekusi.
 - [openapi/openapi.yaml](openapi/openapi.yaml) — kontrak API.

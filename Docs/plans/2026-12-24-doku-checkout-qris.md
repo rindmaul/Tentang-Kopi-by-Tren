@@ -6,6 +6,15 @@
 **Pelaksana rencana:** Agent (implementasi, migrasi data, deployment, pengujian)  
 **Baseline kode:** clone bersih `main` commit `da065e91daef27844e55c393a536e4618abee679` (23 Des 2026)
 
+> **Addendum 26 Desember 2026 — QRIS pesanan meja.** User meminta QRIS pada
+> pemesanan menu dari meja (`/meja/<token>`) dilanjutkan dengan keputusan:
+> **DOKU Checkout QRIS-only** untuk pesanan baru, opsi **bayar di kasir** tetap,
+> dan **QRIS statis tidak dipakai untuk pesanan baru**. Implementasi
+> (`payment_attempts.table_order_id`, migrasi `000013`, UI pelanggan/admin,
+> webhook/rekonsiliasi/expiry, test, E2E sandbox) dijelaskan di §14. Semua
+> pernyataan lama di dokumen ini bahwa pesanan meja tetap memakai QRIS statis
+> dianggap **superseded**.
+
 ---
 
 ## 0. Ringkasan eksekutif
@@ -147,7 +156,7 @@ Data non-transaksi di atas harus dipertahankan. Tidak ada transaksi pelanggan ya
 
 ### 2.2 Out of scope untuk rilis ini
 
-- **Pesanan dari meja** (`/meja`, QRIS statis kafe) — tetap seperti sekarang; QR `QrImage` di `PayView` tidak diubah.
+- **Pesanan dari meja** (`/meja`, QRIS statis kafe) — *superseded 26 Des 2026*: pesanan baru kini memakai DOKU Checkout QRIS-only (lihat §14). QR `QrImage` di `PayView` hanya dipertahankan untuk baris legacy provider `static`.
 - **QR check-in pada tiket** (`StepDone`) — tetap dipertahankan; ini bukan QR pembayaran.
 - **Legacy `/v1/orders`** (VA/DOKU Wallet, in-memory) — tetap ada sementara, tidak dipakai UI reservasi. Pensiun terpisah nanti.
 - **Refund otomatis DOKU** — tetap refund manual yang dicatat staf.
@@ -492,7 +501,7 @@ Catatan penting:
 | CSS reservasi (jika perlu) | Gaya CTA/link pembayaran, state skeleton; jangan merusak mobile/a11y |
 | `src/app/meeting-room/reservasi/ReservationFlow.tsx` | Umumnya tetap; pastikan restore reservation setelah kembali dari DOKU tetap bekerja (localStorage + guest session); `?done=1` tetap dari konfirmasi |
 | `src/app/meeting-room/reservasi/StepDone.tsx` | **Tidak diubah** untuk QR check-in; copy dapat dicek ulang |
-| `src/app/meja/**`, `PayView`, `QrImage` | Tidak diubah; QRIS statis meja tetap |
+| `src/app/meja/**`, `PayView`, `QrImage` | *Superseded 26 Des 2026*: pesanan meja kini memakai DOKU Checkout; lihat §14. Jalur QRIS statis dipertahankan hanya untuk baris legacy. |
 | `tests/reservation-flow.mjs` | Sesuaikan: tidak ada img QR pembayaran; verifikasi CTA/status, mock auto-confirm; E2E sandbox dilakukan terpisah |
 | `src/app/admin/reservations/[id]/page.tsx` | Opsional: tampilkan info/metode checkout; minimal tetap menampilkan status, events, aksi. Jangan memblokir alur |
 
@@ -576,7 +585,8 @@ Frontend:
 ### 6.4 Regression check
 
 - Tiket check-in QR tetap valid.
-- Pesanan meja dengan QRIS statis tetap berjalan seperti sekarang.
+- Pesanan meja dengan QRIS statis legacy tetap berjalan; pesanan meja **baru**
+  memakai DOKU Checkout QRIS-only dan opsi kasir (lihat §14).
 - Reservasi F&B dan reguler sama-sama menghasilkan Checkout QRIS-only.
 - Login staf, blokir jadwal, cancel, reconcile, review, refund, email retry tetap berfungsi.
 - Halaman publik/read-only tidak memanggil DOKU; latency polling tetap terjaga.
@@ -830,3 +840,109 @@ Ikuti §7.3; ringkas: backup DB+env terbaru → siapkan domain/kredensial/off-si
 - Temuan UX pra-ada: link “Reservasi” di dropdown “Tentang Kopi” terhalang overlay hero di viewport 1440×900 dan Chrome yang diuji; jalur CTA bagian Meeting Room berfungsi. Tidak diubah dalam scope pembayaran; perlu perbaikan terpisah.
 - Restore drill: `db-staging-precutover.dump` dipulihkan ke DB sementara `kopi_restore_drill` → schema 12, `TK-1224-KA5` confirmed/paid, seed utuh; DB drill dihapus. Bukti di `/home/serverops/backups/doku-checkout-20261224-precutover/restore-drill.txt`.
 - Watcher cutover tetap berjalan; QRIS production masih `UPDATING` saat bukti ini dicatat.
+
+## 14. Addendum 26 Desember 2026 — DOKU Checkout QRIS untuk pesanan meja
+
+### 14.1 Keputusan user
+
+- Target: pemesanan menu/minuman dari meja `/meja/<token>`.
+- Metode: **DOKU Checkout QRIS-only** untuk pesanan QRIS baru, ditambah opsi
+  **bayar di kasir** yang sudah ada.
+- **QRIS statis kafe tidak dipakai untuk pesanan baru**; kode/field legacy hanya
+  dipertahankan untuk baris lama dan tes kompatibilitas.
+- Server tetap mode `sandbox`; cutover production tidak dilakukan. QRIS
+  production masih `PAYMENT CHANNEL IS INACTIVE` per 26 Des 2026.
+
+### 14.2 Implementasi
+
+- **Data:** migrasi `000013_table_order_checkout` membuat `payment_attempts`
+  polymorphic: `reservation_id` nullable (unik tetap), kolom baru
+  `table_order_id` unik + FK, FK komposit `(table_order_id, amount)` ke
+  `table_orders(id, total)`, dan check tepat satu target. Tidak ada backfill.
+- **Backend payment:** invoice `PAY-TO-YYYYMMDD-NNN`; customer nama saja; return
+  URL `PUBLIC_BASE_URL/meja/<token>?v=status`; Checkout/CheckStatus/webhook
+  memakai `payment.Service` yang sama (`Generate`, `Reconcile`,
+  `ProcessWebhook`, `applyEvidence` bercabang reservasi/pesanan meja);
+  `QueueTableOrderRefresh` + endpoint `POST /v1/table-orders/{id}/payment-refresh`.
+- **Status pesanan:** sukses valid + nominal cocok + `awaiting_payment` →
+  attempt `paid`, pesanan `queued`, `paid_by=doku`, `paid_at`; telat/mismatch →
+  `payment_review` + `payment_attempts paid`; gagal terminal create → attempt
+  `failed`, pesanan tetap `awaiting_payment` (pelanggan dapat memilih kasir);
+  pembatalan/expiry menandai attempt `expired`; klaim "Saya sudah bayar" dan
+  "Belum masuk" ditolak untuk pesanan DOKU. Fallback manual kasir "Uang masuk"
+  tetap bekerja.
+- **API/UI:** `payment.provider` (`doku`/`static`), `payment.checkoutUrl`,
+  state DOKU (`preparing|pending|unknown|failed|paid|expired|closed`); PayView
+  menampilkan CTA DOKU + "Periksa status pembayaran" (tanpa QR gambar/ketik
+  nominal/klaim); StatusView, TableOrdering, CartView, admin QrisCheck
+  disesuaikan; OpenAPI + api-types diperbarui.
+- **Legacy:** wiring `cmd/api` tidak lagi memuat QRIS statis untuk pesanan baru;
+  `order.payment.provider=static` + QRIS statis/klaim tetap didukung untuk
+  baris lama. `ORDER_QRIS_PAYLOAD` tidak memengaruhi pesanan baru saat DOKU
+  aktif.
+- **Dokumen:** README, `Docs/doku-checkout.md`, HANDOFF, AIMEMORY,
+  `deploy/.env.example`, `backend/.env.example`, `Docs/DEPLOY-CLOUDFLARE.md`.
+
+### 14.3 Test
+
+- Backend: test baru `payment/table_order_payment_test.go` (Generate + webhook
+  ganda, rekonsiliasi, expiry + pembayaran telat, kegagalan terminal + fallback
+  kasir), `tableorder/doku_test.go` (attempt/job, state, klaim ditolak, batal
+  mengakhiri attempt, QRIS nonaktif tanpa gateway),
+  `httpapi/doku_table_order_integration_test.go` (DTO, refresh 202, CSRF,
+  isolasi sesi, klaim 409). `go test ./...` dan `go vet ./...` lulus.
+- Frontend: `api:types:check`, `typecheck`, `lint`, unit (34/34), `build` lulus;
+  `tests/order-flow.mjs` diperbarui untuk alur DOKU mock.
+- E2E sandbox nyata: **lihat 14.4**.
+
+### 14.4 Deploy staging + bukti E2E sandbox
+
+- **Backup pre-deploy:** `/home/serverops/backups/doku-checkout-20261226-185750-tableorder-predeploy`
+  (dump DB, env, secrets, status git/image). Baseline sebelum deploy: schema 12,
+  10 meja, 4 reservasi, 1 order kasir (`Taya`, Rp32.000, `awaiting_cashier`),
+  4 payment attempt reservasi, 1 admin, 77 menu.
+- **Deploy staging 26 Des 2026 19:08 WIB:** `git pull --ff-only` ke `6e86956`,
+  image `kopi-backend/kopi-web:20261226-6e86956`, migrasi schema **v13**,
+  seed idempotent, smoke publik lulus, API/worker/web healthy. Data pengguna
+  tetap 10 meja, 4 reservasi, 1 order; `payment.qris=true`, `cashier=true`,
+  `paymentMinutes=30` untuk Meja 01.
+- **E2E order 002 (API + browser + simulator):** dibuat lewat UI
+  `/meja/<token>` Meja 01, total Rp21.500, invoice `PAY-TO-20261226-002`;
+  halaman DOKU Checkout QRIS-only tampil di Chrome asli; QR dibayar lewat
+  QRIS Simulator sandbox, referensi `TW20261226191433049921`. Webhook masuk
+  inbox `processed` (signature valid), attempt `paid`, order `queued`,
+  `paid_at=19:14:33 WIB`, `paid_by=doku`, `queued_at=19:14:34 WIB`;
+  audit `table_order_qris_confirmed`, event webhook `paid`. Rekonsiliasi
+  periodik juga mencatat event `pending` selama halaman menunggu.
+- **E2E order 003 (alur UI penuh di Chrome asli):** dibuat lewat UI, invoice
+  `PAY-TO-20261226-003`; QRIS Simulator referensi
+  `TW20261226191609043996`; webhook `processed` 19:16:10 WIB; order `queued`.
+  Setelah kembali, pelanggan otomatis diarahkan ke
+  `/meja/<token>?v=status` dan UI menampilkan “Pesananmu sudah masuk.”,
+  “Lunas · QRIS”, serta “Lunas lewat QRIS DOKU.” tanpa error console.
+  Tangkapan layar di `tmp/meja-live-shots/` (workspace):
+  `full-01-pay.png`, `full-02-doku.png`, `full-03-qr.png`,
+  `full-04-sim-paid.png`, `full-05-status-paid.png`.
+- **Cleanup data uji:** setelah dump post-E2E
+  (`db-post-e2e-with-test-orders.dump`), hanya order uji `002`/`003`
+  beserta attempt/event/audit/inbox/job-nya yang dihapus dengan ID eksplisit;
+  counter harian dikembalikan ke 1. Verifikasi pasca-cleanup: schema 13,
+  10 meja, 4 reservasi, 1 order (`Taya`), 4 attempt reservasi, 1 admin,
+  77 menu; inbox 0. Bukti di
+  `/home/serverops/backups/doku-checkout-20261226-185750-tableorder-predeploy/`
+  (`e2e-evidence-preliminary.txt`, `e2e-cleanup-verification.txt`,
+  screenshot E2E).
+- **Catatan:** login admin live tidak diuji karena kredensial staf tidak
+  tersedia di sesi ini; jalur admin (Cek QRIS DOKU pending/review, fallback
+  “Uang masuk”, `Belum masuk` ditolak untuk DOKU) diverifikasi lewat test
+  backend + UI mock Playwright. QRIS production masih nonaktif; tidak ada
+  transaksi production.
+
+### 14.5 Gate yang tersisa
+
+- QRIS production masih nonaktif; cutover production tetap ditunda.
+- Belum ada transaksi QRIS production nyata untuk reservasi maupun pesanan
+  meja. Setelah DOKU mengaktifkan QRIS production, ulangi E2E dengan uang nyata
+  kecil dan verifikasi tiket/antrean/admin.
+- QRIS statis legacy tetap ada di kode untuk kompatibilitas; penghapusan total
+  dapat dilakukan terpisah setelah dipastikan tidak ada baris lama.

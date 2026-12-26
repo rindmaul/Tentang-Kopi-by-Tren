@@ -171,9 +171,12 @@ DOKU/Resend, atau `RCLONE_REMOTE`; lengkapi nilai itu secara manual sesuai
 tahap (demo vs produksi).
 
 Variabel pesan-per-meja (scan QR) tersedia di `deploy/.env.example`:
-`TABLE_ORDERING_ENABLED`, `ORDER_QRIS_PAYLOAD`, `ORDER_PAYMENT_MINUTES`, dan
-`ORDER_CASHIER_TTL_MINUTES`. Biarkan `ORDER_QRIS_PAYLOAD` kosong bila kafe
-hanya menerima pembayaran di kasir.
+`TABLE_ORDERING_ENABLED`, `ORDER_PAYMENT_MINUTES`, dan
+`ORDER_CASHIER_TTL_MINUTES`. Pesanan QRIS baru memakai DOKU Checkout
+(`PAYMENT_MODE`, Client ID/Secret DOKU, dan `PUBLIC_BASE_URL` untuk return URL
+`/meja/<token>?v=status`). `ORDER_QRIS_PAYLOAD` adalah fallback QRIS statis
+legacy dan tidak dipakai untuk pesanan baru; biarkan kosong. Opsi bayar di
+kasir tetap tersedia walau DOKU nonaktif.
 
 Catatan keamanan:
 

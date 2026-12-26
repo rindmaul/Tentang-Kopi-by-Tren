@@ -9,7 +9,7 @@ Spesifikasi lengkap ada di AIMEMORY.md dan openapi/openapi.yaml.
 | ---- | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | 0–11 | Selesai       | Baseline, kontrak, DB, katalog, reservasi, worker, DOKU adapter, pembayaran, pelanggan, staf, email, performa |
 | 12   | Berjalan      | VPS + Cloudflare Tunnel + Caddy; smoke; backup lokal manual (off-site belum aktif)                              |
-| 13   | **Sebagian**  | Sandbox E2E lulus; domain/secret/backup/DB siap; QRIS production masih UPDATING; cutover belum dilakukan            |
+| 13   | **Sebagian**  | Sandbox E2E reservasi + pesanan meja lulus (schema v13, image 20261226-6e86956); QRIS production masih UPDATING; cutover belum dilakukan |
 | 14   | Selesai       | Dokumen handoff ini                                                                                           |
 
 ## 2. Yang dibutuhkan sebelum go-live
@@ -33,7 +33,7 @@ Variabel penting (template: `deploy/.env.example`, lokal: `backend/.env.example`
 | `APP_ENV`                | `development` atau `production`; produksi menolak mode mock |
 | `DATABASE_URL`           | PostgreSQL; password wajib di produksi                      |
 | `PAYMENT_MODE`           | `mock` (development/test), `sandbox`, atau `production`     |
-| `PUBLIC_BASE_URL`        | origin publik untuk callback/override notification          |
+| `PUBLIC_BASE_URL`        | origin publik untuk callback/override notification dan return URL pesanan meja `/meja/<token>?v=status` |
 | `PAYMENT_RETURN_URL`     | halaman kembali setelah Checkout (`/meeting-room/reservasi`)|
 | `ALLOWED_ORIGINS`        | origin dashboard tambahan di belakang proxy                 |
 | `DOKU_CLIENT_ID`         | Client ID DOKU Checkout (sandbox/production)                |
@@ -118,6 +118,36 @@ rahasia, atau isi QR.
 
 ## 9. Bukti pengujian
 
+### 26 Desember 2026 — QRIS DOKU pesanan meja (staging sandbox)
+
+- Backup pre-deploy: `/home/serverops/backups/doku-checkout-20261226-185750-tableorder-predeploy`
+  (DB, env, secrets, status image/git). Baseline data pengguna: 10 meja,
+  4 reservasi, 1 order kasir (`Taya`, Rp32.000).
+- Deploy staging `6e86956` → image `kopi-backend/kopi-web:20261226-6e86956`,
+  schema **v13**, smoke publik lulus; data pengguna utuh.
+- E2E order `002` (Meja 01, Rp21.500, `PAY-TO-20261226-002`): Checkout
+  QRIS-only DOKU → QRIS Simulator sandbox `TW20261226191433049921` → webhook
+  `processed` → attempt `paid`, order `queued`, `paid_by=doku`, audit
+  `table_order_qris_confirmed`.
+- E2E order `003` (`PAY-TO-20261226-003`): alur UI penuh di Chrome asli →
+  simulator `TW20261226191609043996` → pelanggan otomatis kembali ke
+  `/meja/<token>?v=status` dan melihat “Pesananmu sudah masuk.”, “Lunas · QRIS”,
+  “Lunas lewat QRIS DOKU.” tanpa error console.
+- Setelah dump post-E2E, hanya order/attempt/event/audit/inbox/job uji
+  `002`/`003` dihapus dengan ID eksplisit; counter harian dikembalikan ke 1.
+  Verifikasi pasca-cleanup: 10 meja, 4 reservasi, 1 order (`Taya`), 4 attempt
+  reservasi, 1 admin, 77 menu, inbox 0. Bukti di folder backup:
+  `e2e-evidence-preliminary.txt`, `e2e-cleanup-verification.txt`, screenshot
+  `full-01-pay.png`–`full-05-status-paid.png`.
+- Test backend: `go test ./...` dan `go vet ./...` lulus; test baru untuk
+  generate/webhook/duplikat, rekonsiliasi, expiry + pembayaran telat, kegagalan
+  terminal + fallback kasir, DTO/refresh/CSRF/isolasi sesi. Frontend:
+  `api:types:check`, `typecheck`, `lint`, unit 34/34, `build` lulus; UI mock
+  Playwright (termasuk admin Cek QRIS DOKU) lulus.
+- Belum: login admin live (kredensial tidak tersedia), `tests/order-flow.mjs`
+  terhadap stack nyata, transaksi QRIS production (channel production belum
+  aktif), cutover production.
+
 ### 24 Desember 2026 — DOKU Checkout QRIS (staging sandbox)
 
 - Backend `go test -count=1 -p 1 ./...` hijau; `go vet ./...` bersih.
@@ -161,6 +191,9 @@ rahasia, atau isi QR.
   404 `data_not_found`), DB staging sudah bersih, dan backup pre-cutover tersedia.
   Production domain sementara menyajikan staging sandbox. Backup off-site belum
   aktif (user memilih backup lokal) dan email masih `disabled`.
+- QRIS pesanan meja sudah aktif di staging sandbox (schema v13); transaksi
+  production untuk reservasi maupun pesanan meja belum diuji karena layanan QRIS
+  production masih belum aktif. QRIS statis legacy hanya untuk baris lama.
 - VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
   belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.
