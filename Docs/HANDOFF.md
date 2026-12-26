@@ -118,36 +118,43 @@ rahasia, atau isi QR.
 
 ## 9. Bukti pengujian
 
-### 26 Desember 2026 — Persiapan wiring production (belum cutover)
+### 26 Desember 2026 — Persiapan wiring production + Tailscale sandbox (cutover menunggu QRIS)
 
 - **Arsitektur disetujui user:** 2 stack terpisah — production baru
-  (`tentang-kopi-prod`) dan sandbox lama (`tentang-kopi`) yang nanti hanya
-  diakses lewat Tailscale; production menyalin config + 10 meja + admin tanpa
-  transaksi uji.
-- **Production siap secara internal:** image
+  (`tentang-kopi-prod`) dan sandbox lama (`tentang-kopi`) yang hanya diakses
+  lewat Tailscale; production menyalin config + 10 meja + admin tanpa transaksi
+  uji.
+- **Production siap internal:** image
   `kopi-backend/kopi-web:20261226-prod-6e86956`, env `.env.production`
   (domain/URL production, `PAYMENT_MODE=production`, DOKU production cocok
-  dengan secrets, token Cloudflare disalin, password DB baru), DB production
-  `tentang-kopi-prod_pgdata` dengan schema v13, 1 admin, 10 meja, 77 menu,
+  dengan secrets, token Cloudflare disalin, password DB baru), DB
+  `tentang-kopi-prod_pgdata` schema v13 dengan 1 admin, 10 meja, 77 menu,
   2 paket, 11 opsi, 1 resource, 1 site_settings, dan **0 transaksi/reservasi/
-  payment/audit/inbox**.
-- **Pratinjau internal production (tanpa cloudflared) lulus:** healthz 200,
-  host sandbox ditolak 404 oleh `Caddyfile.prod`, metrics 404, webhook tanpa
-  signature 401, `/meja/<token>` 200, `payment.qris=true`.
-- **Sandbox:** data utuh (10 meja, 4 reservasi, 1 order Taya, 4 attempt);
-  proxy dipublikasikan di `127.0.0.1:18080`; `ALLOWED_ORIGINS` ditambah
-  `https://trenserver.tail5b64a2.ts.net`. Tailscale Serve belum aktif.
-- **Temuan tailnet:** `trenserver` dimiliki tailnet `eightgpt8080@gmail.com`
-  (tailnet ID `TLz8ZbMvCk11CNTRL`), sedangkan laptop user berada di tailnet
-  `akbarrudinkr@gmail.com` (`100.87.114.48`, laptop `laptop-o2cdccqo`);
-  `trenserver` hanya di-share ke tailnet user. Chrome login sebagai
-  `akbarrudinkr@gmail.com` sudah berhasil mengaktifkan Serve untuk tailnet-nya,
-  tetapi CLI di server tetap menolak karena Serve harus diaktifkan di tailnet
-  pemilik `trenserver` (`eightgpt8080@gmail.com`). MagicDNS
-  `trenserver.tail5b64a2.ts.net` bisa di-resolve dari laptop ke `100.91.143.101`.
-- **Belum / gate:** QRIS production masih `UPDATING` (probe Checkout 400
-  `PAYMENT CHANNEL IS INACTIVE`), Tailscale Serve belum aktif, dan cutover
-  publik belum dilakukan — domain production/sandbox masih menyajikan staging.
+  payment/audit/inbox**. Pratinjau internal (proxy loopback 18081, tanpa
+  cloudflared) lulus: health 200, host sandbox 404, metrics 404, webhook 401,
+  meja 200, `payment.qris=true`.
+- **Tailscale sandbox aktif via sidecar:** owner `eightgpt8080@gmail.com` sedang
+  tidur sehingga Serve di tailnet pemilik tidak bisa diaktifkan; solusinya
+  sidecar `tailscale/tailscale:v1.106.6` (`kopi-sandbox`, `100.95.238.32`) di
+  tailnet user `akbarrudinkr@gmail.com` (suffix `tail68324b.ts.net`) dengan
+  Serve ke `http://proxy:80`. Node `trenserver`/SSH di tailnet lama tidak
+  diubah. Auth key sekali pakai sudah dikonsumsi dan dihapus dari `.env`/
+  secrets/backup; sidecar memakai volume `ts_state` dan sudah diuji restart
+  tanpa auth key.
+- **Akses sandbox:** `https://kopi-sandbox.tail68324b.ts.net` lulus dari laptop
+  (health/meja/API 200, browser tanpa error); `Caddyfile.sandbox` +
+  `docker-compose.sandbox-restrict.yml` membuat host publik
+  `sandbox.tentangkopibytren.web.id` ditolak **404**. URL sandbox
+  (`PUBLIC_BASE_URL`, `PAYMENT_RETURN_URL`, `ALLOWED_ORIGINS`) menunjuk ke URL
+  Tailscale; DOKU sandbox memakai rekonsiliasi karena webhook tidak bisa
+  menjangkau URL tailnet. Domain production masih menyajikan staging (200).
+- **Data sandbox utuh:** 10 meja, 4 reservasi, 1 order Taya, 4 attempt.
+- **Preflight cutover:** `deploy/preflight-cutover.sh` lulus untuk DB
+  production bersih, image, container, sidecar Tailscale, Serve, host-guard
+  sandbox 404; **satu-satunya gate tersisa adalah QRIS production** (probe
+  Checkout 20:0x WIB masih `400 PAYMENT CHANNEL IS INACTIVE`).
+- **Belum / gate:** QRIS production masih `UPDATING`; cloudflared production
+  belum dijalankan; cutover publik + uji QRIS production nyata belum dilakukan.
   Backup: `/home/serverops/backups/doku-checkout-20261226-prodprep`
   (`prep-state.txt`, dump, env, verifikasi). Runbook:
   `Docs/DEPLOY-PRODUCTION.md`; verifikasi: `deploy/verify-prod.sh`.
@@ -229,9 +236,10 @@ rahasia, atau isi QR.
   production untuk reservasi maupun pesanan meja belum diuji karena layanan QRIS
   production masih belum aktif. QRIS statis legacy hanya untuk baris lama.
 - Persiapan wiring production (2 stack + Tailscale sandbox) selesai 26 Des 2026;
-  cutover publik belum dilakukan karena QRIS production masih `UPDATING` dan
-  Tailscale Serve belum diaktifkan. Domain publik masih menyajikan staging;
-  sandbox publik belum diblokir sampai cutover.
+  sandbox kini hanya lewat Tailscale sidecar (`https://kopi-sandbox.tail68324b.ts.net`)
+  dan host publik sandbox ditolak 404. Domain production masih menyajikan
+  staging; cutover publik belum dilakukan karena QRIS production masih
+  `UPDATING`/`PAYMENT CHANNEL IS INACTIVE`.
 - VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
   belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.

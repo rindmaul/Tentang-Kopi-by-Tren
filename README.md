@@ -11,9 +11,11 @@ pada 24 Desember 2026 untuk reservasi (`TK-1224-KA5` confirmed/paid, webhook,
 tiket + QR check-in) dan pada 26 Desember 2026 untuk **pesanan dari meja**
 (order uji `002`/`003`, invoice `PAY-TO-20261226-002/003`, QRIS Simulator,
 webhook, status `queued`/`Lunas · QRIS`; data uji dibersihkan setelah backup).
-Staging berjalan dengan image `20261226-6e86956` dan schema v13. Domain
-production `tentangkopibytren.web.id` sudah di-route, kredensial production
-sudah tervalidasi, backup pre-cutover tersedia. **Cutover production belum
+Staging berjalan dengan image `20261226-6e86956` dan schema v13. Sandbox kini
+hanya dapat diakses lewat Tailscale (`https://kopi-sandbox.tail68324b.ts.net`);
+host publik `sandbox.tentangkopibytren.web.id` ditolak 404. Domain production
+`tentangkopibytren.web.id` sudah di-route, kredensial production sudah
+tervalidasi, backup pre-cutover tersedia. **Cutover production belum
 dilakukan** karena layanan QRIS production masih `UPDATING` (probe Checkout
 production: `PAYMENT CHANNEL IS INACTIVE`); production domain sementara
 menyajikan staging mode sandbox. Bukti dan sisa langkah ada di
