@@ -3,6 +3,7 @@
    untuk HP; di layar lebar isinya tetap satu kolom di tengah. Satu tema terang. */
 .page {
   --paper: #f2ece2;
+  --outside: #f1f3f4;
   --card: #fbf7f0;
   --panel: #e9dfd1;
   --ink: #2d211b;
@@ -24,10 +25,19 @@
   --scrim: rgb(29 21 17 / 0.5);
   --display: Georgia, "Times New Roman", serif;
   --width: 560px;
+  --half-width: 280px;
   --bar: calc(68px + env(safe-area-inset-top, 0px));
   color-scheme: light;
   min-height: 100dvh;
-  background: var(--paper);
+  /* Kolom tengah kertas krem; warnanya melebur halus ke samping sampai habis
+     menjadi putih natural di tepi layar. */
+  background: linear-gradient(
+    to right,
+    var(--outside) 0,
+    var(--paper) calc(50% - var(--half-width)),
+    var(--paper) calc(50% + var(--half-width)),
+    var(--outside) 100%
+  );
   color: var(--ink);
   font-size: 15px;
   line-height: 1.5;
@@ -53,6 +63,7 @@
   max-width: var(--width);
   min-height: 100dvh;
   margin-inline: auto;
+  background: var(--paper);
 }
 .srOnly {
   position: absolute;
@@ -71,8 +82,12 @@
   place-content: center;
   justify-items: center;
   gap: 12px;
+  width: 100%;
+  max-width: var(--width);
   min-height: 100dvh;
+  margin-inline: auto;
   padding: 24px;
+  background: var(--paper);
   text-align: center;
   color: var(--secondary);
 }
@@ -616,10 +631,17 @@
   color: var(--secondary);
 }
 .price {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
   margin-top: 2px;
   font-size: 14.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.priceOption {
+  white-space: nowrap;
 }
 .price i {
   font-style: normal;
@@ -1564,9 +1586,6 @@
   .sheet {
     margin: auto;
     border-radius: 26px;
-  }
-  .shell {
-    border-inline: 1px solid var(--rule);
   }
 }
 @media (prefers-reduced-motion: reduce) {
