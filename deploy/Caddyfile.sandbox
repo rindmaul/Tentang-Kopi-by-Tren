@@ -1,0 +1,82 @@
+# Caddy sandbox — hanya host yang diizinkan.
+#
+# Dipakai bersama docker-compose.sandbox-restrict.yml. Host publik sandbox
+# (`sandbox.tentangkopibytren.web.id`) sengaja TIDAK diizinkan; sandbox hanya
+# lewat Tailscale sidecar (`kopi-sandbox.tail68324b.ts.net`) atau host Tailscale
+# lama (`trenserver.tail5b64a2.ts.net`) bila Serve-nya diaktifkan.
+# Domain production tetap diizinkan selama cutover belum dilakukan (sebelum
+# cloudflared production dijalankan, domain production masih diarahkan ke stack
+# sandbox ini).
+{
+	admin off
+	auto_https off
+
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	@allowed host tentangkopibytren.web.id kopi-sandbox.tail68324b.ts.net trenserver.tail5b64a2.ts.net
+	handle @allowed {
+		handle /metrics {
+			respond 404
+		}
+
+		handle /healthz {
+			reverse_proxy api:8080 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+				}
+			}
+		}
+
+		handle /v1/* {
+			reverse_proxy api:8080 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+					response_header_timeout 450ms
+				}
+			}
+		}
+
+		handle {
+			reverse_proxy web:3000 {
+				header_up X-Forwarded-Proto https
+				header_up X-Real-IP {client_ip}
+				transport http {
+					dial_timeout 3s
+				}
+			}
+		}
+	}
+
+	# Termasuk sandbox.tentangkopibytren.web.id: ditolak.
+	handle {
+		respond 404
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

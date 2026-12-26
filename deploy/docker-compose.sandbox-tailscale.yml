@@ -1,9 +1,42 @@
-# Override akses sandbox lewat Tailscale.
+# Override akses sandbox lewat Tailscale (sidecar di tailnet user).
 #
-# Caddy sandbox tetap internal untuk cloudflared; port loopback ini dipakai
-# `tailscale serve` agar sandbox dapat diakses dari perangkat di tailnet tanpa
-# membuka port ke internet. Project tetap tentang-kopi (sandbox).
+# Sidecar `tailscale` bergabung ke tailnet akun user (bukan tailnet pemilik
+# trenserver), sehingga Serve dapat diaktifkan tanpa mengubah tailnet/SSH server.
+# Caddy sandbox tetap internal; Tailscale Serve di sidecar mengarah ke
+# http://proxy:80. Port loopback 18080 dipertahankan untuk fallback/diagnostik.
 services:
   proxy:
     ports:
       - "127.0.0.1:${SANDBOX_LOOPBACK_PORT:-18080}:80"
+
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    hostname: kopi-sandbox
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: kopi-sandbox
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_ACCEPT_DNS: "false"
+      TZ: Asia/Jakarta
+    volumes:
+      - ts_state:/var/lib/tailscale
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+volumes:
+  ts_state:

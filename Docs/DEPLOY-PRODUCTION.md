@@ -78,12 +78,22 @@ sh tailscale-sandbox.sh   # hanya untuk sandbox
 
 ## 4. Gate cutover
 
+Jalankan preflight read-only sebelum cutover:
+
+```sh
+sh preflight-cutover.sh
+```
+
+Skrip memeriksa file/env production, image production, DB production bersih,
+DB sandbox, container cloudflared, Tailscale Serve + health sandbox, dan
+menjalankan probe QRIS production (order Rp1.000 tidak dibayar). Gate:
+
 1. **QRIS production ACTIVE:** probe Checkout production harus HTTP 200 dengan
-   `payment.url` (lihat `deploy.env.production.pending`/probe script). QRIS
-   production masih `UPDATING` sejak 24 Des 2026 20:25 WIB.
-2. **Tailscale Serve aktif:** admin tailnet mengaktifkan Serve lewat link
-   `https://login.tailscale.com/f/serve?node=...`; `tailscale serve status`
-   harus menampilkan target `http://127.0.0.1:18080`.
+   `payment.url` (`deploy/probe-prod-checkout.py`). QRIS production masih
+   `UPDATING` sejak 24 Des 2026 20:25 WIB.
+2. **Tailscale Serve aktif:** Serve harus diaktifkan di tailnet pemilik
+   `trenserver` (`eightgpt8080@gmail.com`); `tailscale serve status` harus
+   menampilkan target `http://127.0.0.1:18080` dan health MagicDNS 200.
 3. Konfirmasi user untuk cutover dan transaksi QRIS production nyata (nominal
    kecil; usulan pesanan meja Meja 01 Rp21.500).
 

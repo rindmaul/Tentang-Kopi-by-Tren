@@ -1,30 +1,54 @@
 #!/bin/sh
-# Ekspos sandbox Tentang Kopi hanya lewat Tailscale MagicDNS.
+# Ekspos sandbox Tentang Kopi hanya lewat Tailscale (sidecar di tailnet user).
 #
 #   sh deploy/tailscale-sandbox.sh
 #
-# Prasyarat: tailscaled aktif, HTTPS/MagicDNS tailnet aktif, stack sandbox
-# (project tentang-kopi) berjalan. Script hanya menambah port loopback pada
-# proxy sandbox lalu mengatur Tailscale Serve; cloudflared sandbox tidak diubah
-# (hentikan terpisah saat cutover production).
+# Prasyarat: TS_AUTHKEY di deploy/.env (auth key tailnet user; Serve sudah
+# aktif di tailnet user) dan image tailscale/tailscale:v1.106.6 tersedia.
+# Script menyalakan proxy + sidecar, menunggu node Running, lalu mengatur
+# Serve di dalam sidecar menuju http://proxy:80. Tailscale/SSH server (tailnet
+# pemilik trenserver) tidak diubah.
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR" || exit 1
 
-PORT=${SANDBOX_LOOPBACK_PORT:-18080}
-export SANDBOX_LOOPBACK_PORT="$PORT"
-if ! command -v tailscale >/dev/null 2>&1; then
-	printf 'tailscale tidak ada di PATH\n' >&2
+if ! grep -q '^TS_AUTHKEY=.\+' .env 2>/dev/null; then
+	printf 'TS_AUTHKEY belum diisi di deploy/.env.\n' >&2
+	printf 'Buat auth key di Tailscale admin (tailnet user, Settings -> Keys), lalu tambahkan:\n' >&2
+	printf '  TS_AUTHKEY=tskey-auth-...\n' >&2
 	exit 1
 fi
 
-printf '== Publikasikan proxy sandbox di 127.0.0.1:%s ==\n' "$PORT"
-docker compose -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml up -d proxy
+COMPOSE="docker compose --env-file .env -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml"
 
-printf '== Arahkan Tailscale Serve HTTPS ke proxy sandbox ==\n'
-tailscale serve --bg --https=443 --yes "http://127.0.0.1:${PORT}"
+printf '== Nyalakan proxy + sidecar Tailscale sandbox ==\n'
+$COMPOSE up -d proxy tailscale
 
-printf '== Status Tailscale Serve ==\n'
-tailscale serve status
-printf '\nAkses sandbox: https://%s\n' "$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("Self",{}).get("DNSName","").rstrip("."))' 2>/dev/null || printf 'trenserver.tail5b64a2.ts.net')"
+STATE=""
+i=0
+while [ "$i" -lt 45 ]; do
+	STATE=$($COMPOSE exec -T tailscale tailscale status --json 2>/dev/null || true)
+	case "$STATE" in
+		*'"BackendState": "Running"'*) break ;;
+	esac
+	i=$((i + 1))
+	sleep 2
+done
+if [ "$i" -ge 45 ]; then
+	printf 'Sidecar Tailscale tidak Running; log:\n' >&2
+	$COMPOSE logs --tail=40 tailscale >&2 || true
+	exit 1
+fi
+
+printf '== Atur Serve sidecar -> http://proxy:80 ==\n'
+$COMPOSE exec -T tailscale tailscale serve --bg --https=443 --yes http://proxy:80
+printf '\n== Status Serve sidecar ==\n'
+$COMPOSE exec -T tailscale tailscale serve status
+
+DNS=$($COMPOSE exec -T tailscale tailscale status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("Self") or {}).get("DNSName","").rstrip("."))' 2>/dev/null || true)
+if [ -n "$DNS" ]; then
+	printf '\nAkses sandbox: https://%s\n' "$DNS"
+else
+	printf '\nAkses sandbox: https://kopi-sandbox.tail68324b.ts.net\n'
+fi

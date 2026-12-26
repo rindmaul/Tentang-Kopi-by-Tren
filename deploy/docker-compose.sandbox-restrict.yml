@@ -1,0 +1,11 @@
+# Batasi sandbox ke host Tailscale (+ domain production selama cutover belum
+# dilakukan). Dipakai setelah sidecar Tailscale aktif:
+#   docker compose -f docker-compose.yml \
+#     -f docker-compose.sandbox-tailscale.yml \
+#     -f docker-compose.sandbox-restrict.yml up -d proxy
+services:
+  proxy:
+    volumes: !override
+      - ./Caddyfile.sandbox:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
