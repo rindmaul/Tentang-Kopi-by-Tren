@@ -249,7 +249,7 @@ Panduan lengkap: [Docs/DEPLOY.md](Docs/DEPLOY.md) dan
 ## Menjalankan lokal
 
 Prasyarat: Go 1.25.7, Node 24, PostgreSQL lokal (skrip menyediakan kluster
-tanpa root di port 55432).
+tanpa root di port 15432).
 
 ### Satu perintah (semua OS)
 
@@ -260,7 +260,7 @@ tanpa root di port 55432).
 > `%LOCALAPPDATA%\kopi-pg`, Linux/macOS: `~/.local/share/kopi-pg` — bukan
 > otomatis memakai kluster PostgreSQL lain yang sudah ada. Gunakan
 > `--external-db` dengan `DATABASE_URL`, atau set `KOPI_PGDATA`, jika ingin
-> memakai database yang sudah berjalan. Pastikan port 55432, 8080, dan 3000
+> memakai database yang sudah berjalan. Pastikan port 15432, 8080, dan 3000
 > bebas; hentikan stack dev lain dulu.
 
 ```bash
@@ -311,7 +311,7 @@ Admin: http://localhost:3000/admin — login dengan akun yang dibuat CLI.
 
 ```bash
 cd backend
-TEST_DATABASE_URL='postgres://kopi@127.0.0.1:55432/kopi_test?sslmode=disable' \
+TEST_DATABASE_URL='postgres://kopi@127.0.0.1:15432/kopi_test?sslmode=disable' \
   GOTOOLCHAIN=go1.25.7 go test ./... -count=1
 GOTOOLCHAIN=go1.25.7 go vet ./...
 

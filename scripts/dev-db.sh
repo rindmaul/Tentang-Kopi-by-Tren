@@ -11,7 +11,7 @@ set -euo pipefail
 PGBIN="${PGBIN:-/usr/lib/postgresql/14/bin}"
 DATA="${KOPI_PGDATA:-$HOME/.local/share/kopi-pg}"
 SOCK="${KOPI_PGSOCKET:-/tmp/kopi-pg}"
-PORT="${KOPI_PGPORT:-55432}"
+PORT="${KOPI_PGPORT:-15432}"
 DBUSER="kopi"
 DBNAME="${KOPI_DBNAME:-kopi}"
 TESTDB="${KOPI_TEST_DBNAME:-kopi_test}"

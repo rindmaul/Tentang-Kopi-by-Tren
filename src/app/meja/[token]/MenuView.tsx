@@ -37,9 +37,8 @@ function Price({ card }: { card: OrderCard }) {
     );
   return (
     <span className={s.price}>
-      {card.options.map((option, index) => (
-        <span key={option.item.id}>
-          {index > 0 && <i aria-hidden="true"> · </i>}
+      {card.options.map((option) => (
+        <span key={option.item.id} className={s.priceOption}>
           <i>{option.serving && SERVING_LABEL[option.serving]}</i>{" "}
           {number.format(option.item.price)}
         </span>

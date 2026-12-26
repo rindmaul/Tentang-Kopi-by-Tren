@@ -97,7 +97,7 @@ Filter tanggal dashboard diubah dari ekspresi `AT TIME ZONE` menjadi rentang
 
 ```bash
 cd backend
-DATABASE_URL=postgres://kopi@127.0.0.1:55432/kopi?sslmode=disable \
+DATABASE_URL=postgres://kopi@127.0.0.1:15432/kopi?sslmode=disable \
   go run ./cmd/loadtest -mode seed -count 100000
 go run ./cmd/loadtest -mode run -base http://127.0.0.1:8080 \
   -rps 50 -duration 60s -clients 100
