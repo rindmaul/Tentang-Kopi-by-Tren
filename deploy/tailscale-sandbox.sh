@@ -1,26 +1,31 @@
 #!/bin/sh
-# Ekspos sandbox Tentang Kopi hanya lewat Tailscale (sidecar di tailnet user).
+# Ekspos sandbox Tentang Kopi hanya lewat Tailscale (sidecar di tailnet user),
+# dengan Caddy allowlist yang menolak host publik sandbox.
 #
 #   sh deploy/tailscale-sandbox.sh
 #
-# Prasyarat: TS_AUTHKEY di deploy/.env (auth key tailnet user; Serve sudah
-# aktif di tailnet user) dan image tailscale/tailscale:v1.106.6 tersedia.
-# Script menyalakan proxy + sidecar, menunggu node Running, lalu mengatur
-# Serve di dalam sidecar menuju http://proxy:80. Tailscale/SSH server (tailnet
-# pemilik trenserver) tidak diubah.
+# Prasyarat: sidecar pernah join (state volume tentang-kopi_ts_state) atau
+# TS_AUTHKEY di deploy/.env; Serve sudah aktif di tailnet user. Script
+# menyalakan proxy + sidecar dengan Caddyfile.sandbox, menunggu node Running,
+# lalu mengatur Serve di dalam sidecar menuju http://proxy:80. Tailscale/SSH
+# server (tailnet pemilik trenserver) tidak diubah.
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR" || exit 1
 
 if ! grep -q '^TS_AUTHKEY=.\+' .env 2>/dev/null; then
-	printf 'TS_AUTHKEY belum diisi di deploy/.env.\n' >&2
-	printf 'Buat auth key di Tailscale admin (tailnet user, Settings -> Keys), lalu tambahkan:\n' >&2
-	printf '  TS_AUTHKEY=tskey-auth-...\n' >&2
-	exit 1
+	if docker volume inspect tentang-kopi_ts_state >/dev/null 2>&1; then
+		printf 'TS_AUTHKEY kosong; memakai state sidecar yang sudah ada.\n'
+	else
+		printf 'TS_AUTHKEY belum diisi dan state sidecar belum ada.\n' >&2
+		printf 'Buat auth key di Tailscale admin (tailnet user, Settings -> Keys), lalu tambahkan:\n' >&2
+		printf '  TS_AUTHKEY=tskey-auth-...\n' >&2
+		exit 1
+	fi
 fi
 
-COMPOSE="docker compose --env-file .env -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml"
+COMPOSE="docker compose --env-file .env -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml -f docker-compose.sandbox-restrict.yml"
 
 printf '== Nyalakan proxy + sidecar Tailscale sandbox ==\n'
 $COMPOSE up -d proxy tailscale

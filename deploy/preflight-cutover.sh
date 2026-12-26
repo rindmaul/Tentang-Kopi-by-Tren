@@ -60,7 +60,7 @@ else
 fi
 
 PROD_COMPOSE="docker compose --env-file .env.production -p tentang-kopi-prod -f docker-compose.yml -f docker-compose.prod.yml"
-SB_COMPOSE="docker compose --env-file .env -f docker-compose.yml"
+SB_COMPOSE="docker compose --env-file .env -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml -f docker-compose.sandbox-restrict.yml"
 
 prod_q() {
 	$PROD_COMPOSE exec -T postgres psql -U "$PROD_USER" -d "$PROD_DB" -At -c "$1" 2>/dev/null | tr -d '[:space:]'
@@ -102,9 +102,16 @@ if docker ps --format '{{.Names}}' | grep -qx 'tentang-kopi-prod-cloudflared-1';
 if docker ps --format '{{.Names}}' | grep -qx 'tentang-kopi-prod-postgres-1'; then pass "postgres production berjalan"; else fail "postgres production belum berjalan"; fi
 
 printf '\n-- Tailscale Serve sandbox --\n'
-if tailscale serve status 2>/dev/null | grep -q '127.0.0.1:18080'; then pass "Serve mengarah ke proxy sandbox 127.0.0.1:18080"; else fail "Tailscale Serve belum mengarah ke 127.0.0.1:18080"; fi
-TS_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$TAILSCALE_URL/healthz" 2>/dev/null || printf '000')
-if [ "$TS_CODE" = "200" ]; then pass "sandbox Tailscale health 200 ($TAILSCALE_URL)"; else fail "sandbox Tailscale health=$TS_CODE ($TAILSCALE_URL)"; fi
+if docker inspect --format '{{.State.Running}}' tentang-kopi-tailscale-1 2>/dev/null | grep -q true; then pass "sidecar Tailscale sandbox berjalan"; else fail "sidecar Tailscale sandbox tidak berjalan"; fi
+SIDE_SERVE=$($SB_COMPOSE exec -T tailscale tailscale serve status 2>/dev/null || true)
+if printf '%s' "$SIDE_SERVE" | grep -q 'kopi-sandbox.tail68324b.ts.net' && printf '%s' "$SIDE_SERVE" | grep -q 'proxy http://proxy:80'; then
+	pass "Serve sidecar mengarah ke http://proxy:80"
+else
+	fail "Serve sidecar belum mengarah ke http://proxy:80"
+fi
+SB_PUBLIC_HOST_EXPECT=${SANDBOX_PUBLIC_HOST:-sandbox.tentangkopibytren.web.id}
+SB_PUB_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://$SB_PUBLIC_HOST_EXPECT/healthz" 2>/dev/null || printf '000')
+if [ "$SB_PUB_CODE" = "404" ]; then pass "sandbox publik ditolak 404 ($SB_PUBLIC_HOST_EXPECT)"; else fail "sandbox publik health=$SB_PUB_CODE (harap 404)"; fi
 
 printf '\n-- Gate QRIS production DOKU --\n'
 PROBE_OUT=$(python3 ./probe-prod-checkout.py 2>&1)
