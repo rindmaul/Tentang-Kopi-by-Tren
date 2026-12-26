@@ -23,7 +23,7 @@ printf '== Publikasikan proxy sandbox di 127.0.0.1:%s ==\n' "$PORT"
 docker compose -f docker-compose.yml -f docker-compose.sandbox-tailscale.yml up -d proxy
 
 printf '== Arahkan Tailscale Serve HTTPS ke proxy sandbox ==\n'
-tailscale serve --bg --https=443 "http://127.0.0.1:${PORT}"
+tailscale serve --bg --https=443 --yes "http://127.0.0.1:${PORT}"
 
 printf '== Status Tailscale Serve ==\n'
 tailscale serve status
