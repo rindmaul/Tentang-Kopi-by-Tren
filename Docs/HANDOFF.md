@@ -118,6 +118,33 @@ rahasia, atau isi QR.
 
 ## 9. Bukti pengujian
 
+### 26 Desember 2026 — Persiapan wiring production (belum cutover)
+
+- **Arsitektur disetujui user:** 2 stack terpisah — production baru
+  (`tentang-kopi-prod`) dan sandbox lama (`tentang-kopi`) yang nanti hanya
+  diakses lewat Tailscale; production menyalin config + 10 meja + admin tanpa
+  transaksi uji.
+- **Production siap secara internal:** image
+  `kopi-backend/kopi-web:20261226-prod-6e86956`, env `.env.production`
+  (domain/URL production, `PAYMENT_MODE=production`, DOKU production cocok
+  dengan secrets, token Cloudflare disalin, password DB baru), DB production
+  `tentang-kopi-prod_pgdata` dengan schema v13, 1 admin, 10 meja, 77 menu,
+  2 paket, 11 opsi, 1 resource, 1 site_settings, dan **0 transaksi/reservasi/
+  payment/audit/inbox**.
+- **Pratinjau internal production (tanpa cloudflared) lulus:** healthz 200,
+  host sandbox ditolak 404 oleh `Caddyfile.prod`, metrics 404, webhook tanpa
+  signature 401, `/meja/<token>` 200, `payment.qris=true`.
+- **Sandbox:** data utuh (10 meja, 4 reservasi, 1 order Taya, 4 attempt);
+  proxy dipublikasikan di `127.0.0.1:18080`; `ALLOWED_ORIGINS` ditambah
+  `https://trenserver.tail5b64a2.ts.net`. Tailscale Serve belum aktif karena
+  fitur Serve belum diizinkan di tailnet (perlu login admin tailnet).
+- **Belum / gate:** QRIS production masih `UPDATING` (probe Checkout 400
+  `PAYMENT CHANNEL IS INACTIVE`), Tailscale Serve belum aktif, dan cutover
+  publik belum dilakukan — domain production/sandbox masih menyajikan staging.
+  Backup: `/home/serverops/backups/doku-checkout-20261226-prodprep`
+  (`prep-state.txt`, dump, env, verifikasi). Runbook:
+  `Docs/DEPLOY-PRODUCTION.md`; verifikasi: `deploy/verify-prod.sh`.
+
 ### 26 Desember 2026 — QRIS DOKU pesanan meja (staging sandbox)
 
 - Backup pre-deploy: `/home/serverops/backups/doku-checkout-20261226-185750-tableorder-predeploy`
@@ -194,6 +221,10 @@ rahasia, atau isi QR.
 - QRIS pesanan meja sudah aktif di staging sandbox (schema v13); transaksi
   production untuk reservasi maupun pesanan meja belum diuji karena layanan QRIS
   production masih belum aktif. QRIS statis legacy hanya untuk baris lama.
+- Persiapan wiring production (2 stack + Tailscale sandbox) selesai 26 Des 2026;
+  cutover publik belum dilakukan karena QRIS production masih `UPDATING` dan
+  Tailscale Serve belum diaktifkan. Domain publik masih menyajikan staging;
+  sandbox publik belum diblokir sampai cutover.
 - VPS + Cloudflare Tunnel sudah berjalan, tetapi backup off-site (`RCLONE_REMOTE`)
   belum aktif; aktifkan sebelum go-live production.
 - Tanpa HA; satu VPS. RPO target 1 jam, RTO 2 jam.

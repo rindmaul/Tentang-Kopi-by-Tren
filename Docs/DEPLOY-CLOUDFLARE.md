@@ -9,6 +9,12 @@ Status: konfigurasi di repo sudah diverifikasi lokal (Compose render, Caddyfile
 valid, build Next, smoke runtime). Eksekusi tunnel/DNS nyata dan kredensial DOKU
 tetap dilakukan operator.
 
+> **Production 2 stack (26 Des 2026):** pemisahan stack production
+> (`tentang-kopi-prod`) + sandbox Tailscale, clone DB config, host-guard Caddy,
+> dan urutan cutover dijelaskan di
+> [DEPLOY-PRODUCTION.md](DEPLOY-PRODUCTION.md). Dokumen ini tetap menjadi acuan
+> dasar Cloudflare Tunnel/Caddy.
+
 ---
 
 ## 1. Arsitektur

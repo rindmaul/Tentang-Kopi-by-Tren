@@ -422,6 +422,7 @@ Batasan yang diketahui:
 - [AIMEMORY.md](AIMEMORY.md) — keputusan, status, dan bukti per fase.
 - [Docs/HANDOFF.md](Docs/HANDOFF.md) — runbook operator dan diagnosis.
 - [Docs/DEPLOY.md](Docs/DEPLOY.md) — deployment, backup, restore, rollback.
+- [Docs/DEPLOY-PRODUCTION.md](Docs/DEPLOY-PRODUCTION.md) — wiring production 2 stack + sandbox Tailscale.
 - [Docs/performance.md](Docs/performance.md) — uji beban dan rencana query.
 - [Docs/PRD-reservasi-doku-postgres.md](Docs/PRD-reservasi-doku-postgres.md) — PRD rilis (lihat addendum DOKU Checkout).
 - [Docs/adr/0001-doku-checkout-qris.md](Docs/adr/0001-doku-checkout-qris.md) — keputusan DOKU Checkout QRIS-only.
