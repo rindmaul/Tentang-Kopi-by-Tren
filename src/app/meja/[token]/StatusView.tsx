@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { CaretRightIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { CoffeeChatIcon } from "@/components/CoffeeChatIcon";
+import { WHATSAPP_CONTACT_URL } from "@/content/contact";
 import { rupiah } from "@/content/format";
 import type { TableOrder } from "@/lib/api-types";
 import {
@@ -22,6 +24,17 @@ const time = (iso?: string) =>
         timeZone: "Asia/Jakarta",
         hour: "2-digit",
         minute: "2-digit",
+      }).format(new Date(iso))
+    : "";
+
+const date = (iso?: string) =>
+  iso
+    ? new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
       }).format(new Date(iso))
     : "";
 
@@ -174,6 +187,17 @@ export function StatusView({
   }
 
   const steps = timeline(order);
+  const confirmHref =
+    order.timeline.paidAt && WHATSAPP_CONTACT_URL
+      ? `${WHATSAPP_CONTACT_URL}?text=${encodeURIComponent(
+          [
+            `Halo Kasir Tentang Kopi, saya sudah menyelesaikan pembayaran pesanan ${order.displayNo} di ${order.table.label} dan ingin konfirmasi pesanan.`,
+            `Nama pemesan: ${order.customerName}`,
+            `Tanggal/jadwal: ${date(order.createdAt)} · ${time(order.createdAt)} WIB`,
+            `Total pembayaran: ${rupiah(order.total)}`,
+          ].join("\n"),
+        )}`
+      : null;
   return (
     <>
       <AppBar
@@ -304,6 +328,18 @@ export function StatusView({
               </button>
             ))}
           </section>
+        )}
+
+        {confirmHref && (
+          <a
+            className={`${s.secondary} ${s.confirmWa}`}
+            href={confirmHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <CoffeeChatIcon size={24} tone="on-light" />
+            Konfirmasi Pesanan via WhatsApp
+          </a>
         )}
       </div>
       <div className={s.bottomBar}>

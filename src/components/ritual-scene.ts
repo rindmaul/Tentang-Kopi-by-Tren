@@ -153,9 +153,7 @@ export const ritualSvg = String.raw`<svg id="svg" viewBox="0 0 800 600" preserve
                       <path d="M 252 236 Q 252 220 270 218 L 330 218 Q 348 220 348 236 L 352 470 L 248 470 Z" fill="#efe3cb"/>
                       <path d="M 262 262 L 338 262 L 342 470 L 258 470 Z" fill="#3b261b"/>
                       <path d="M 272 224 L 284 262 M 330 224 L 322 262" stroke="#3b261b" stroke-width="5" stroke-linecap="round"/>
-                      <rect x="268" y="280" width="64" height="38" rx="7" fill="none" stroke="#f1e3c8" stroke-opacity=".6" stroke-dasharray="3 3"/>
-                      <text x="300" y="296" text-anchor="middle" font-family="Outfit, sans-serif" font-size="9" font-weight="500" fill="#f1e3c8">logo</text>
-                      <text x="300" y="309" text-anchor="middle" font-family="Outfit, sans-serif" font-size="9" font-weight="500" fill="#f1e3c8">tentang kopi</text>
+                      <image href="/images/ritual/apron-logo.png" x="274" y="279" width="52" height="42" preserveAspectRatio="xMidYMid meet" opacity=".95"/>
                       <rect x="284" y="372" width="36" height="28" rx="4" fill="#2c1a11"/>
                       <circle cx="290" cy="162" r="34" fill="#b9825c"/>
                       <ellipse cx="305" cy="168" rx="6" ry="8" fill="#a06f4c"/>

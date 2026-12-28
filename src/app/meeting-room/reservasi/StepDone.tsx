@@ -8,6 +8,7 @@ import {
   DownloadSimpleIcon,
   ShareNetworkIcon,
 } from "@phosphor-icons/react";
+import { WHATSAPP_CONTACT_URL } from "@/content/contact";
 import type { Reservation, Site } from "@/lib/api-types";
 import { formatIDR } from "@/lib/reservation-client";
 import {
@@ -117,9 +118,15 @@ export function StepDone({
       : "Paket F&B · Free Meeting Room By TREN 2 jam";
   const customerName = reservation.customer?.name?.trim() || "";
 
-  const adminHref = site?.whatsapp
-    ? `${site.whatsapp}?text=${encodeURIComponent(
-        `Halo admin, saya ingin menanyakan reservasi ${reservation.code}.`,
+  const whatsappBase = site?.whatsapp || WHATSAPP_CONTACT_URL;
+  const confirmHref = whatsappBase
+    ? `${whatsappBase}?text=${encodeURIComponent(
+        [
+          `Halo Admin Tentang Kopi, saya sudah menyelesaikan pembayaran reservasi ${reservation.code} dan ingin konfirmasi reservasi.`,
+          `Nama pemesan: ${customerName || "-"}`,
+          `Tanggal/jadwal: ${schedule}`,
+          `Total pembayaran: ${formatIDR(reservation.total)}`,
+        ].join("\n"),
       )}`
     : null;
 
@@ -237,15 +244,15 @@ export function StepDone({
           <DownloadSimpleIcon size={18} aria-hidden="true" />
           {busy ? "Menyiapkan…" : "Unduh e-ticket"}
         </button>
-        {adminHref && (
+        {confirmHref && (
           <a
-            className={s.ghost}
-            href={adminHref}
+            className={`${s.ghost} ${s.confirmWa}`}
+            href={confirmHref}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
-            <ChatCircleIcon size={18} aria-hidden="true" />
-            Hubungi admin
+            <ChatCircleIcon size={32} aria-hidden="true" />
+            Konfirmasi Reservasi via WhatsApp
           </a>
         )}
       </div>

@@ -1274,6 +1274,9 @@
   min-height: 48px;
   font-size: 13.5px;
 }
+.ticketToolbar .confirmWa {
+  max-width: 320px;
+}
 .doneFoot {
   display: flex;
   flex-wrap: wrap;

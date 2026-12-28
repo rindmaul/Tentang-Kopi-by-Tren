@@ -160,8 +160,13 @@ body,
 /* Header (November 2026): bar transparan di paling atas, menjadi pill gelap
    melayang setelah digulir, sembunyi saat scroll turun. State dari Header.tsx. */
 .site-header {
-  padding-inline: max(12px, env(safe-area-inset-left))
-    max(12px, env(safe-area-inset-right));
+  --header-pad-start: max(12px, env(safe-area-inset-left));
+  --header-pad-end: max(12px, env(safe-area-inset-right));
+  /* Ruang di ujung kanan bar penuh untuk tombol Contact us WA: lebar tombol
+     sekitar 141px (padding 20px, ikon 22px, gap 10px, border 1px) + jarak
+     10px ke CTA Kunjungi kami. */
+  --header-contact-space: 151px;
+  padding-inline: var(--header-pad-start) var(--header-pad-end);
   pointer-events: none;
   transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -355,6 +360,59 @@ body,
 .header-cta:hover span {
   transform: translate(2px, -2px);
 }
+/* Contact us WhatsApp: diposisikan terhadap header (bukan header-grid) supaya
+   tetap di pojok kanan bar penuh saat header-grid menyusut menjadi pil. */
+.header-contact {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 14px);
+  right: calc(
+    var(--header-pad-end) +
+      max(
+        (100% - var(--header-pad-start) - var(--header-pad-end) - 1400px) / 2,
+        0px
+      ) +
+      clamp(8px, 2vw, 28px) + 1px
+  );
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid rgba(230, 181, 74, 0.7);
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.55);
+  color: #e6b54a;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.25s ease;
+}
+.header-contact:hover {
+  background: rgba(20, 14, 10, 0.8);
+}
+/* Saat navbar berada di area terang, tombol memakai latar solid agar teks
+   emas tetap terbaca. */
+.site-header[data-ink="dark"] .header-contact,
+.site-header[data-surface="light"] .header-contact {
+  background: #140e0a;
+}
+.site-header[data-ink="dark"] .header-contact:hover,
+.site-header[data-surface="light"] .header-contact:hover {
+  background: #140e0a;
+}
+.header-contact:active {
+  transform: scale(0.98);
+}
+.header-contact svg {
+  flex: none;
+}
 /* Menu mobile: drawer yang masuk dari kanan. Sisa layar di kirinya tetap
    terlihat, hanya diburamkan oleh .nav-backdrop. */
 .site-header .mobile-nav {
@@ -409,7 +467,8 @@ body,
   pointer-events: auto;
 }
 /* Saat drawer terbuka hanya tombol tutup yang tersisa di header. */
-.site-header[data-open="true"] :is(.brand-lockup, .header-cta) {
+.site-header[data-open="true"]
+  :is(.brand-lockup, .header-cta, .header-contact) {
   opacity: 0;
   visibility: hidden;
 }
@@ -443,6 +502,11 @@ body,
     left: 0;
     transform: none;
   }
+  /* Bar penuh menyisakan ruang di kanan untuk tombol Contact us; saat pil,
+     ruang itu dilepas agar menu + CTA kembali di tengah pil. */
+  .site-header:not([data-pill="true"]) .header-grid {
+    padding-right: calc(clamp(8px, 2vw, 28px) + var(--header-contact-space));
+  }
 }
 @media (max-width: 900px) {
   .site-header .header-grid {
@@ -452,9 +516,28 @@ body,
   }
   .site-header[data-pill="true"] .header-grid {
     gap: 6px;
-    max-width: 208px;
+    /* Di layar sangat sempit pil menyusut agar tidak menyentuh tombol WA
+       yang tetap di pojok kanan. */
+    max-width: min(208px, calc(100% - 114px));
     height: 56px;
     padding-inline: 8px;
+  }
+  /* Ponsel/tablet: Contact us tampil sebagai tombol ikon bulat di pojok kanan,
+     tetap di tempatnya saat pil menyusut. */
+  .header-contact {
+    top: calc(max(12px, env(safe-area-inset-top)) + 10px);
+    right: calc(var(--header-pad-end) + 9px);
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .header-contact-label {
+    display: none;
+  }
+  .site-header:not([data-pill="true"]) .header-grid {
+    padding-right: calc(8px + 40px + 8px);
   }
   .brand-lockup {
     gap: 9px;
@@ -497,7 +580,8 @@ body,
     font-size: 14px;
   }
 }
-@media (max-width: 384px) {
+@media (max-width: 460px) {
+  /* Logo saja (tanpa teks brand) supaya CTA, tombol WA, dan menu tetap muat. */
   .brand-text {
     display: none;
   }
