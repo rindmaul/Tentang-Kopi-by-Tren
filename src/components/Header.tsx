@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CaretDownIcon, ListIcon, XIcon } from "@phosphor-icons/react";
+import { whatsappContactHref } from "@/content/contact";
 
 const links = [
   { href: "/#beranda", label: "Beranda" },
@@ -174,6 +175,7 @@ export function Header() {
       </div>
     </div>
   );
+  const contactHref = whatsappContactHref();
   return (
     <header
       className="site-header"
@@ -227,6 +229,36 @@ export function Header() {
           </button>
         </div>
       </div>
+      {contactHref && (
+        <a
+          className="header-contact"
+          href={contactHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Contact us via WhatsApp"
+          onClick={() => setOpen(false)}
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="9.5" r="4.6" />
+            <path
+              d="M5 11V9a7 7 0 0 1 14 0v2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <rect x="3.6" y="8.5" width="3.2" height="5.2" rx="1.6" />
+            <rect x="17.2" y="8.5" width="3.2" height="5.2" rx="1.6" />
+            <path d="M3.5 22c0-4 4-6.3 8.5-6.3s8.5 2.3 8.5 6.3z" />
+          </svg>
+          <span className="header-contact-label">Contact us</span>
+        </a>
+      )}
       <div
         className="nav-backdrop"
         aria-hidden="true"

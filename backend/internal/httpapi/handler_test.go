@@ -62,7 +62,7 @@ func TestMenuSearchQuery(t *testing.T) {
 	}
 }
 
-func TestSiteNullableFieldsRemainNull(t *testing.T) {
+func TestSiteWhatsAppConfirmedAndMapsNull(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/v1/site", nil)
 	rec := httptest.NewRecorder()
 	testHandler(t).Site(rec, req)
@@ -70,8 +70,11 @@ func TestSiteNullableFieldsRemainNull(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &site); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if site.WhatsApp != nil || site.Maps != nil {
-		t.Fatal("whatsapp dan maps harus null sampai dikonfirmasi")
+	if site.WhatsApp == nil || *site.WhatsApp != "https://wa.me/6281927359515" {
+		t.Fatalf("whatsapp harus berisi nomor resmi yang dikonfirmasi, dapat %v", site.WhatsApp)
+	}
+	if site.Maps != nil {
+		t.Fatal("maps harus null sampai dikonfirmasi")
 	}
 	if len(site.Featured) != 3 || len(site.Hours) != 4 {
 		t.Fatalf("data site tidak lengkap: %+v", site)
